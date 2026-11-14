@@ -1,0 +1,3 @@
+# Base URL of the MSYS2 repository this build fetches its Windows GTK stack from.
+# Any reachable MSYS2 mirror works; this is the official repository.
+https://repo.msys2.org
