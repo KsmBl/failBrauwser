@@ -186,6 +186,11 @@ impl Volume {
 /// them: `/boot/efi`).
 const SYSTEM_MOUNTS: &[&str] = &["/boot", "/efi", "/usr", "/var", "/opt", "/srv", "/tmp", "/root", "/nix", "/gnu", "/snap", "/recovery", "/swap"];
 
+/// The timeout of a UDisks2 call that may ask for the administrator password: none (`G_MAXINT`), since
+/// it waits for a person at polkit's prompt, not for a machine. D-Bus's default (`-1`, 25 s) cut such a
+/// call off while the prompt was still open.
+pub const AUTH_TIMEOUT_MS: i32 = i32::MAX;
+
 pub fn is_system_mount(m: &Path) -> bool {
     SYSTEM_MOUNTS.iter().any(|s| m.starts_with(s))
 }
@@ -395,7 +400,13 @@ pub fn parse_udisks(reply: &glib::Variant) -> Vec<Volume> {
         let Some(block) = ifaces.get("org.freedesktop.UDisks2.Block") else { continue };
         let usage = s(block, "IdUsage");
         let fs = ifaces.get("org.freedesktop.UDisks2.Filesystem");
-        if usage != "filesystem" && usage != "crypto" {
+        // A partition whose contents nothing on this machine recognises is listed too, to be opened
+        // through failBrauwser's own readers (README: *Drives this computer cannot mount*); an extended
+        // partition's container and a disk's partition table are not.
+        let unknown = usage.is_empty()
+            && ifaces.get("org.freedesktop.UDisks2.Partition").is_some_and(|p| !b(p, "IsContainer"))
+            && !ifaces.contains_key("org.freedesktop.UDisks2.PartitionTable");
+        if usage != "filesystem" && usage != "crypto" && !unknown {
             continue;
         }
         let mount_points: Vec<PathBuf> = fs
@@ -644,6 +655,14 @@ pub fn read_mountinfo() -> Vec<Volume> {
 mod tests {
     use super::*;
 
+    /// Given a UDisks2 call that may show polkit's password prompt, when a person takes longer than
+    /// D-Bus's default 25 s to type it, then the call still waits for them: measured 2026-11-30, an
+    /// `OpenDevice` with the default timeout answered "Timeout was reached" while the prompt was open.
+    #[test]
+    fn a_call_that_asks_for_a_password_waits_for_the_person() {
+        assert_eq!(AUTH_TIMEOUT_MS, i32::MAX, "G_MAXINT is GDBus's \"no timeout\"; -1 would be the 25 s default");
+    }
+
     #[test]
     fn mountinfo_real_devices_only() {
         let text = "\
@@ -675,6 +694,23 @@ mod tests {
         assert_eq!(s.drive_name, "SanDisk Ultra");
         assert_eq!(s.icon_names()[0], "drive-removable-media-usb");
         assert_eq!(drive_kind(s), "USB drive");
+    }
+
+    #[test]
+    fn partitions_nothing_recognises_are_listed_to_be_opened_unmounted() {
+        // Given a stick with a partition blkid knows nothing about, an extended partition's container,
+        // and a disk with only its partition table.
+        let text = "({objectpath '/o/b/sdc1': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/sdc1'>, 'IdUsage': <''>, 'IdType': <''>, 'Size': <uint64 4000000000>, 'HintIgnore': <false>, 'Drive': <objectpath '/o/d/stick'>}, 'org.freedesktop.UDisks2.Partition': {'Number': <uint32 1>, 'IsContainer': <false>, 'Type': <'0xaf'>}}, \
+            objectpath '/o/b/sdc2': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/sdc2'>, 'IdUsage': <''>, 'HintIgnore': <false>, 'Drive': <objectpath '/o/d/stick'>}, 'org.freedesktop.UDisks2.Partition': {'Number': <uint32 2>, 'IsContainer': <true>, 'Type': <'0x05'>}}, \
+            objectpath '/o/b/sdc': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/sdc'>, 'IdUsage': <''>, 'HintIgnore': <false>, 'Drive': <objectpath '/o/d/stick'>}, 'org.freedesktop.UDisks2.PartitionTable': {'Type': <'dos'>}}, \
+            objectpath '/o/d/stick': {'org.freedesktop.UDisks2.Drive': {'Vendor': <'Kingston'>, 'Model': <'DT'>, 'Removable': <true>, 'ConnectionBus': <'usb'>, 'Ejectable': <true>}}},)";
+        let v = glib::Variant::parse(Some(glib::VariantTy::new("(a{oa{sa{sv}}})").unwrap()), text).unwrap();
+        // When the volumes are read, then only the unknown partition is there, unmountable, offered to the readers.
+        let vols = parse_udisks(&v);
+        assert_eq!(vols.iter().map(|v| v.device.as_str()).collect::<Vec<_>>(), vec!["/dev/sdc1"]);
+        assert!(!vols[0].mountable && vols[0].fs_type.is_empty());
+        assert!(crate::blockdev::opens_unmounted(&vols[0]));
+        assert_eq!(user_volumes(&vols, Path::new("/home/me")).len(), 1, "the side panel lists it");
     }
 
     #[test]
