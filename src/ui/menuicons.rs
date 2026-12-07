@@ -29,6 +29,7 @@ pub fn icon_names(label: &str) -> &'static [&'static str] {
         "Compress" => &["archive-insert", "package-x-generic", "application-x-archive"],
         "Compare" => &["view-split-left-right", "view-dual", "edit-find-replace"],
         "Mount as Drive" | "Mount" => &["media-mount", "drive-harddisk", "drive-removable-media"],
+        "Open Without Mounting" => &["drive-harddisk", "document-open"],
         "Unmount" => &["media-eject", "drive-harddisk"],
         "Eject" => &["media-eject"],
         "Unlock" => &["changes-allow", "dialog-password", "system-lock-screen"],
