@@ -15,6 +15,7 @@ pub mod art;
 pub mod ico;
 pub mod icon;
 pub mod mkfs;
+pub mod wipe;
 
 use crate::drives::Volume;
 
