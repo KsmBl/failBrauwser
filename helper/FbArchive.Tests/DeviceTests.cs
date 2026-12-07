@@ -576,4 +576,40 @@ public class DeviceTests {
       root.Delete(true);
     }
   }
+  /// <summary>
+  /// An edit's changed blocks wait in memory and nowhere else: no file appears in the temporary folder while
+  /// they are held, only the blocks that differ reach the device at <c>Commit</c>, and an edit past the limit is
+  /// refused with the device untouched.
+  /// </summary>
+  [Test]
+  public void StagedBlocksAreHeldInMemoryAndNeverInATemporaryFile() {
+    const int B = DeviceStream.BlockSize;
+    var disk = new byte[B * 8];
+    var blocks = new StrictBlocks(disk);
+    var tmp = Path.GetTempPath();
+    var before = Directory.GetFiles(tmp, "fb-archive-staged-*").Length;
+    using (var staged = new StagedBlocks(blocks)) {
+      var changed = new byte[B * 2];
+      changed.AsSpan().Fill(0x5A);
+      staged.Write(B * 3, changed);
+      staged.Write(B * 6, new byte[B]); // as the device holds it: not held
+      Assert.That(staged.HeldBytes, Is.EqualTo(B * 2));
+      Assert.That(Directory.GetFiles(tmp, "fb-archive-staged-*").Length, Is.EqualTo(before), "nothing of the drive goes to a temporary file");
+      var read = new byte[B * 8];
+      staged.Read(0, read);
+      Assert.That(read.Skip(B * 3).Take(B * 2).All(b => b == 0x5A), Is.True, "reads see the held blocks");
+      Assert.That(disk.All(b => b == 0), Is.True, "nothing reaches the device before Commit");
+      staged.Commit();
+    }
+    Assert.That(disk.Skip(B * 3).Take(B * 2).All(b => b == 0x5A), Is.True);
+    Assert.That(disk.Take(B * 3).Concat(disk.Skip(B * 5)).All(b => b == 0), Is.True);
+
+    var untouched = new byte[B * 4];
+    using var small = new StagedBlocks(new StrictBlocks(untouched), limit: B);
+    var two = new byte[B * 2];
+    two.AsSpan().Fill(1);
+    var why = Assert.Throws<NotSupportedException>(() => small.Write(0, two))!;
+    Assert.That(why.Message, Does.Contain("nothing was written"));
+    Assert.That(untouched.All(b => b == 0), Is.True);
+  }
 }

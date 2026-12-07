@@ -1994,7 +1994,6 @@ pub fn no_storage(v: &Volume) -> bool {
     v.device_kind() == Some(DeviceKind::Phone) && v.mount_point().is_some() && v.label.is_empty()
 }
 
-/// Moves every tab showing a folder below one of `mounts` to the drives page.
 /// Closes the drives among `vols` that are open without mounting; tabs showing them go to the drives
 /// page first (README: *Drives this computer cannot mount*).
 fn let_go<'a>(w: &Window, vols: impl IntoIterator<Item = &'a Volume>) {
@@ -2015,6 +2014,7 @@ fn let_go<'a>(w: &Window, vols: impl IntoIterator<Item = &'a Volume>) {
     }
 }
 
+/// Moves every tab showing a folder below one of `mounts` to the drives page.
 fn leave(w: &Window, mounts: &[PathBuf]) {
     for win in w.app.windows() {
         for p in win.panes() {

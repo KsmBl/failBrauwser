@@ -212,28 +212,23 @@ public sealed class DeviceStream(IBlockAccess blocks, long length, bool writable
 /// Block access that holds every write back, block by block, over the device it reads through: reads
 /// see the held blocks, a block written as the device already holds it is not held at all, and only
 /// <see cref="Commit"/> writes the held blocks onto the device, in the order they lie there. The held
-/// blocks wait in a scratch file that is deleted when this is disposed, so an edit that writes a large
-/// file holds no more memory than one that writes a small one.
+/// blocks stay in memory and are never written anywhere else: what a drive's file system holds — a drive
+/// inside an encrypted container among them — must not reach a temporary file. An edit whose changed
+/// blocks would hold more than <see cref="Nested.MemoryLimit"/> is refused before anything is written.
 /// </summary>
-public sealed class StagedBlocks(IBlockAccess device) : IBlockAccess, IDisposable {
+public sealed class StagedBlocks(IBlockAccess device, long? limit = null) : IBlockAccess, IDisposable {
   private const int BlockSize = DeviceStream.BlockSize;
-  private readonly SortedDictionary<long, (long Slot, int Length)> _held = [];
-  private FileStream? _spool;
-  private long _slots;
-
-  private FileStream Spool => _spool ??= new FileStream(
-    Path.Combine(Path.GetTempPath(), $"fb-archive-staged-{Guid.NewGuid():N}.bin"),
-    FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BlockSize, FileOptions.DeleteOnClose);
+  private readonly SortedDictionary<long, byte[]> _held = [];
+  private readonly long _limit = limit ?? Nested.MemoryLimit;
+  private long _bytes;
 
   public int Read(long offset, Span<byte> buffer) {
     var n = device.Read(offset, buffer);
-    var block = new byte[BlockSize];
     for (var at = offset - offset % BlockSize; at < offset + n; at += BlockSize) {
       if (!_held.TryGetValue(at, out var held)) continue;
-      RandomAccess.Read(Spool.SafeFileHandle, block.AsSpan(0, held.Length), held.Slot * BlockSize);
       var from = Math.Max(at, offset);
       var to = Math.Min(at + held.Length, offset + n);
-      if (to > from) block.AsSpan((int)(from - at), (int)(to - from)).CopyTo(buffer[(int)(from - offset)..]);
+      if (to > from) held.AsSpan((int)(from - at), (int)(to - from)).CopyTo(buffer[(int)(from - offset)..]);
     }
     return n;
   }
@@ -247,17 +242,26 @@ public sealed class StagedBlocks(IBlockAccess device) : IBlockAccess, IDisposabl
       var at = offset + done;
       var got = device.Read(at, onDevice.AsSpan(0, piece.Length));
       if (got == piece.Length && piece.SequenceEqual(onDevice.AsSpan(0, piece.Length))) {
-        _held.Remove(at); // its slot stays unused; the scratch file goes as a whole
+        if (_held.Remove(at, out var dropped)) _bytes -= dropped.Length;
         continue;
       }
-      var slot = _held.TryGetValue(at, out var held) ? held.Slot : _slots++;
-      RandomAccess.Write(Spool.SafeFileHandle, piece, slot * BlockSize);
-      _held[at] = (slot, piece.Length);
+      if (_held.TryGetValue(at, out var held) && held.Length == piece.Length) {
+        piece.CopyTo(held);
+        continue;
+      }
+      if (held != null) _bytes -= held.Length;
+      if (_bytes + piece.Length > _limit)
+        throw new NotSupportedException($"This change to the drive is larger than the {_limit / (1024 * 1024)} MiB failBrauwser holds in memory before it writes a drive, so nothing was written. Change it in smaller steps.");
+      _held[at] = piece.ToArray();
+      _bytes += piece.Length;
     }
   }
 
   /// <summary>Nothing to flush while held; <see cref="Commit"/> is what writes.</summary>
   public void Flush() { }
+
+  /// <summary>How many bytes are held, waiting for <see cref="Commit"/>.</summary>
+  public long HeldBytes => _bytes;
 
   /// <summary>Writes every held block onto the device, neighbours together up to a mebibyte a write, and lets go of them.</summary>
   public void Commit() {
@@ -269,12 +273,19 @@ public sealed class StagedBlocks(IBlockAccess device) : IBlockAccess, IDisposabl
     foreach (var (at, held) in _held) {
       if (used > 0 && (at != start + used || used + held.Length > Run || used % BlockSize != 0)) Out();
       if (used == 0) start = at;
-      RandomAccess.Read(Spool.SafeFileHandle, run.AsSpan(used, held.Length), held.Slot * BlockSize);
+      held.CopyTo(run.AsSpan(used));
       used += held.Length;
     }
     Out();
-    _held.Clear();
+    Clear();
   }
 
-  public void Dispose() => _spool?.Dispose();
+  private void Clear() {
+    // What was held was the drive's contents: it is wiped, not merely let go of.
+    foreach (var held in _held.Values) Array.Clear(held);
+    _held.Clear();
+    _bytes = 0;
+  }
+
+  public void Dispose() => Clear();
 }
