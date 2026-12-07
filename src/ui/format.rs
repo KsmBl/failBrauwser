@@ -220,6 +220,10 @@ struct Page {
     /// the machine reported beside it (README: *Device icons*).
     icon: gtk::CheckButton,
     shape: gtk::ComboBoxText,
+    /// Whether every byte of the volume is overwritten before the format, and with what (README: *Overwriting
+    /// a volume first*).
+    #[cfg(not(windows))]
+    wipe: gtk::ComboBoxText,
     button: gtk::Button,
     /// Every row of the option grid: its option, the values it was filled from (which is how it is read
     /// back), the control itself, and the words in front of it — both of which answer to [`Page::carries`].
@@ -319,8 +323,27 @@ impl Page {
         grid.attach(&key("Device shape:"), 0, 6, 1, 1);
         grid.attach(&shape, 1, 6, 2, 1);
         grid.attach(&evidence, 1, 7, 2, 1);
-        grid.attach(&asking, 0, 8, 1, 1);
-        grid.attach(&typed, 1, 8, 1, 1);
+        // Over there the volume can be overwritten whole before the tool writes it: once with zeros, or once with
+        // random bytes. It takes as long as writing the whole volume, which the words below the choice say.
+        #[cfg(not(windows))]
+        let wipe = {
+            let wipe = gtk::ComboBoxText::new();
+            wipe.set_widget_name("wipe-choice");
+            wipe.append(Some("none"), "No, only format");
+            wipe.append(Some(failbrauwser::fsformat::wipe::Wipe::Zeros.word()), "With zeros");
+            wipe.append(Some(failbrauwser::fsformat::wipe::Wipe::Random.word()), "With random bytes");
+            wipe.set_active_id(Some("none"));
+            let cost = words(&wipe_cost(if v.size > 0 { v.size } else { v.drive_size }), false);
+            cost.set_widget_name("wipe-cost");
+            cost.style_context().add_class("dim-label");
+            cost.set_max_width_chars(52);
+            grid.attach(&key("Overwrite first:"), 0, 8, 1, 1);
+            grid.attach(&wipe, 1, 8, 2, 1);
+            grid.attach(&cost, 1, 9, 2, 1);
+            wipe
+        };
+        grid.attach(&asking, 0, 10, 1, 1);
+        grid.attach(&typed, 1, 10, 1, 1);
 
         let button = gtk::Button::with_mnemonic("_Format");
 
@@ -337,6 +360,8 @@ impl Page {
             typed,
             icon,
             shape,
+            #[cfg(not(windows))]
+            wipe,
             button,
             #[cfg(windows)]
             controls: RefCell::new(Vec::new()),
@@ -560,7 +585,8 @@ impl Page {
             (mkfs::spelling(&switch.row).to_string(), value)
         }).collect();
         let icon = if self.icon.is_active() { self.shape.active_id().and_then(|id| Shape::parse(id.as_str())) } else { None };
-        Some(ToolChoice { program: tool.program, picks, name: self.name.text().to_string(), icon })
+        let wipe = self.wipe.active_id().and_then(|id| failbrauwser::fsformat::wipe::Wipe::parse(id.as_str()));
+        Some(ToolChoice { program: tool.program, picks, name: self.name.text().to_string(), icon, wipe })
     }
 
     /// The words beside the name entry, and whether *Format* answers: a name the file system cannot carry
@@ -685,6 +711,30 @@ impl Page {
                 });
             }
         }
+    }
+}
+
+/// What overwriting the whole volume costs, in the time it takes at the speed of a slow card and a fast stick.
+#[cfg(not(windows))]
+fn wipe_cost(size: u64) -> String {
+    if size == 0 {
+        return "Every byte of the volume is written once before it is formatted. That takes as long as filling it.".into();
+    }
+    let minutes = |speed: u64| (size / speed / 60).max(1);
+    format!(
+        "Every byte of the {} volume is written once before it is formatted: about {} at 20 MB/s, {} at 100 MB/s.",
+        human_size(size),
+        duration(minutes(20_000_000)),
+        duration(minutes(100_000_000))
+    )
+}
+
+#[cfg(not(windows))]
+fn duration(minutes: u64) -> String {
+    match minutes {
+        0..=1 => "a minute".into(),
+        2..=89 => format!("{minutes} minutes"),
+        _ => format!("{} hours", (minutes + 30) / 60),
     }
 }
 

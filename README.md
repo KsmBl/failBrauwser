@@ -1122,6 +1122,19 @@ right one, every program names its rows in under a quarter of a second with the 
 and every command built for FAT, FAT32, exFAT and UDF wrote that file system onto an image file; mkfs.ntfs
 refuses an image file as no block device, as it should.
 
+**Overwriting a volume first.** Over there the format window has an *Overwrite first* choice: *No, only
+format* (the default), *With zeros* or *With random bytes*. With either of the two, the privileged run writes
+every byte of the volume once after it unmounted it and before the tool writes the file system, so nothing that
+was on it can be read back from the device afterwards. The random bytes come from the kernel's random source,
+the one `/dev/random` reads, which on a current kernel never blocks once the machine has started. The words
+below the choice say what it costs: writing the whole volume once, about 53 minutes for a 64 GB card at
+20 MB/s. The device is opened exclusively, so one that something still holds is refused by the kernel and
+nothing is written. It is written in runs of 4 MiB and asked to keep what it took every 64 MiB, and the run
+reports how far it is in a file beside its answer file. A window shows that progress and the speed, with a
+*Stop* button. Closing that window stops nothing. *Stop* leaves the volume overwritten up to where it stopped
+and not formatted, and says so. On Windows the format tool's own passes overwrite a volume, so the choice is
+not offered there.
+
 The allocation-unit row follows what the tool **takes**, and on this build that is far less than what its
 usage text lists. Measured on 2026-11-19 by asking `/A:` of the tool on a letter that holds no volume, so the
 answer came from its own parameter check and no volume was reached: 512, 1024, 2048, 4096 and 8192 get as far
