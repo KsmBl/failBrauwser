@@ -1516,6 +1516,10 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
             let (title, item) = arg.split_once(" : ").ok_or("usage: drives-menu <title> : <item>")?;
             super::drives::menu_item(&w.current_pane(), title.trim(), "", item.trim())?;
         }
+        "drives-menu-show" => {
+            // drives-menu-show <title>: pops up the right-click menu of that drive (for a screenshot).
+            super::drives::show_menu(&w.current_pane(), arg.trim())?;
+        }
         "fake-phone" => {
             // fake-phone <name> = <folder>: a phone whose storages are the folder's subfolders.
             let (name, dir) = arg.split_once(" = ").ok_or("usage: fake-phone <name> = <folder>")?;
