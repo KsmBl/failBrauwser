@@ -225,5 +225,12 @@ dialog-button taken away from : Close
 !unix fake-wipe Photos = random : 1073741824 : 8000000000
 !unix wait-dialog Overwriting “Photos” with random bytes
 !unix expect-dialog-label Overwriting “Photos” with random bytes : Overwriting “Photos” with random bytes
+# One report gives no speed yet; a second one 2 s and 64 MB later does, with the time the rest takes at it.
+!unix sleep 700
+!unix expect-dialog-label Overwriting “Photos” with random bytes : Measuring the speed…
+!unix sleep 1500
+!unix fake-wipe-progress 1140850688 : 8000000000
+!unix sleep 700
+!unix expect-dialog-label-has Overwriting “Photos” with random bytes : MB/s · about
 !unix dialog-button Overwriting “Photos” with random bytes : Stop
 !unix wait-dialog Overwriting “Photos” with random bytes

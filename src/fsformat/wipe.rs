@@ -86,6 +86,29 @@ pub fn read_progress(path: &Path) -> Option<(u64, u64)> {
     Some((done, total))
 }
 
+/// How long the progress window measures the speed over: long enough to even out the pauses while the device
+/// takes what was written, short enough that a card slowing down once its own cache is full shows at once.
+pub const PACE_WINDOW: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The words under the progress bar: the speed the recent reports show (`moved` bytes in `seconds`) and the
+/// time the `left` bytes take at it. Without a measured speed yet it says it is measuring.
+pub fn pace_words(moved: u64, seconds: f64, left: u64) -> String {
+    if moved == 0 || seconds < 1.0 {
+        return "Measuring the speed…".into();
+    }
+    let speed = moved as f64 / seconds;
+    let rest = (left as f64 / speed).ceil() as u64;
+    let time = match rest {
+        0..=59 => "less than a minute left".to_string(),
+        60..=5399 => format!("about {} minutes left", rest.div_ceil(60)),
+        _ => {
+            let minutes = rest.div_ceil(60);
+            format!("about {} h {} min left", minutes / 60, minutes % 60)
+        }
+    };
+    format!("{}/s · {time}", crate::fs::format::human_size(speed as u64))
+}
+
 /// Overwrites every byte of `device` with `with`. `progress` is a file already made for the report (the
 /// privileged run makes it as it makes its answer file), and the run stops before its next write once
 /// `stop` stands. The device is opened exclusively: a device something still holds open or mounted is refused
@@ -151,6 +174,16 @@ fn fill_random(buffer: &mut [u8]) -> Result<(), String> {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pace_names_the_speed_and_the_time_left_at_it() {
+        assert_eq!(pace_words(0, 0.0, 8_000_000_000), "Measuring the speed…");
+        assert_eq!(pace_words(64_000_000, 0.5, 8_000_000_000), "Measuring the speed…");
+        // 20 MB/s: 3 GB take 150 s, 9 GB 450 s, 120 GB 6000 s.
+        assert_eq!(pace_words(200_000_000, 10.0, 600_000_000), "20.0 MB/s · less than a minute left");
+        assert_eq!(pace_words(200_000_000, 10.0, 9_000_000_000), "20.0 MB/s · about 8 minutes left");
+        assert_eq!(pace_words(200_000_000, 10.0, 120_000_000_000), "20.0 MB/s · about 1 h 40 min left");
+    }
 
     fn device(len: usize) -> (tempfile::TempDir, PathBuf) {
         let here = tempfile::tempdir().unwrap();

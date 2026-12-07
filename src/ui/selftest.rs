@@ -574,6 +574,16 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
                 return Err(format!("labels: {texts:?}"));
             }
         }
+        "expect-dialog-label-has" => {
+            // expect-dialog-label-has <dialog text> : <words>: a label of that dialog holds these words,
+            // for a label whose rest is measured while the test runs.
+            let (dialog, want) = arg.split_once(" : ").ok_or("usage: expect-dialog-label-has <dialog> : <words>")?;
+            let d = find_dialog(dialog.trim()).ok_or("no such dialog")?;
+            let texts = label_texts(d.upcast_ref());
+            if !texts.iter().any(|t| t.contains(want)) {
+                return Err(format!("labels: {texts:?}"));
+            }
+        }
         "batch-set" => {
             // batch-set <widget name> = <value>: a field of the batch rename dialog.
             let (name, value) = arg.split_once(" = ").map(|(n, v)| (n.trim(), v)).ok_or("need <field> = <value>")?;
@@ -1530,6 +1540,16 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
             let [with, done, total] = parts.as_slice() else { return Err(usage.into()) };
             let with = failbrauwser::fsformat::wipe::Wipe::parse(with).ok_or(usage)?;
             super::drives::show_fake_wipe(&w, label.trim(), with, done.parse().map_err(|_| usage)?, total.parse().map_err(|_| usage)?)?;
+        }
+        #[cfg(not(windows))]
+        "fake-wipe-progress" => {
+            // fake-wipe-progress <done> : <total>: a later report of the overwrite fake-wipe showed, as the
+            // privileged run writes it, so the window measures a speed between the two.
+            let usage = "usage: fake-wipe-progress <done> : <total>";
+            let (done, total) = arg.split_once(" : ").ok_or(usage)?;
+            let (done, total): (u64, u64) = (done.trim().parse().map_err(|_| usage)?, total.trim().parse().map_err(|_| usage)?);
+            let (progress, _) = failbrauwser::fsformat::act::wipe_files();
+            std::fs::write(&progress, format!("{done:020} {total:020}\n")).map_err(|e| e.to_string())?;
         }
         "fake-phone" => {
             // fake-phone <name> = <folder>: a phone whose storages are the folder's subfolders.
