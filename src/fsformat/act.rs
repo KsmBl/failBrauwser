@@ -35,6 +35,9 @@ pub const UNICON: &str = "--remove-device-icon";
 /// argument of the format act that is no switch, because `/V:` answers *invalid parameter* for a value
 /// holding a space (measured; README). The run writes that name itself once the format has worked.
 pub const NAME: &str = "--volume-name";
+/// The flag that asks the privileged run to overwrite the whole volume first, followed by what it writes
+/// (`zeros` or `random`; README: *Overwriting a volume first*).
+pub const WIPE: &str = "--wipe-first";
 /// The flag telling a format run to mark the new root so that the files added afterwards are encrypted —
 /// the one thing this machine's format tool names no switch for. Like [`NAME`] it is no switch, and it is
 /// taken out of the list before the tool starts; the run asks this machine's own encryption tool for the
@@ -144,6 +147,8 @@ pub struct ToolChoice {
     pub picks: Vec<(String, Option<String>)>,
     pub name: String,
     pub icon: Option<Shape>,
+    /// Every byte of the volume overwritten before the tool writes the file system, and with what.
+    pub wipe: Option<super::wipe::Wipe>,
 }
 
 /// The format of one volume over there: the gate, the command of the chosen tool, and the privileged run of
@@ -153,7 +158,10 @@ pub fn format_with(volume: &Volume, choice: &ToolChoice) -> Result<String, Strin
     if let Some(why) = refusal(volume) { return Err(format!("This volume cannot be formatted: {why}.")); }
     let image = std::env::current_exe().map_err(|e| format!("failBrauwser cannot name its own file: {e}"))?;
     if holds_our_own_image(volume, &image) { return Err("This volume holds the file failBrauwser runs from, so formatting it here would end this program mid-format.".into()); }
-    let (word, arguments) = tool_format_arguments(volume, choice)?;
+    let (word, mut arguments) = tool_format_arguments(volume, choice)?;
+    if let Some(wipe) = choice.wipe {
+        arguments.splice(0..0, [WIPE.to_string(), wipe.word().to_string()]);
+    }
     let answer = elevated(FORMAT, &arguments)?;
     let mut chosen = vec![(FormatOption::VolumeName, Value::Text(choice.name.clone()))];
     if let Some(shape) = choice.icon { chosen.push((FormatOption::DeviceIcon, Value::Text(shape.asset().to_string()))); }
@@ -385,9 +393,22 @@ pub fn outcome_path(act: &str) -> PathBuf {
     dir.join(format!("failbrauwser-{act}-{}.out", std::process::id()))
 }
 
+/// The progress file and the stop file of this instance's overwrite before a format (README: *Overwriting a
+/// volume first*): the window reads the one and puts the other there to stop it.
+pub fn wipe_files() -> (PathBuf, PathBuf) {
+    let outcome = outcome_path(FORMAT);
+    (super::wipe::progress_path(&outcome), super::wipe::stop_path(&outcome))
+}
+
 /// Writes the answer as a new file: never through a link and never into a file that is already there
 /// (the window takes the old one away before it starts the privileged run).
 pub(crate) fn write_outcome(path: &str, text: &str) -> std::io::Result<()> {
+    std::io::Write::write_all(&mut handed_over(path)?, text.as_bytes())
+}
+
+/// A new file for the window to read, made by the privileged run and handed to the owner of the folder it
+/// lies in: never through a link and never into a file that is already there.
+fn handed_over(path: &str) -> std::io::Result<std::fs::File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -395,7 +416,7 @@ pub(crate) fn write_outcome(path: &str, text: &str) -> std::io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW).mode(0o600);
     }
-    let mut file = options.open(path)?;
+    let file = options.open(path)?;
     // The run that writes this is the administrator's and the window that reads it is not: the file goes to
     // whoever owns the folder it lies in, which is the user's own runtime folder.
     #[cfg(unix)]
@@ -403,7 +424,7 @@ pub(crate) fn write_outcome(path: &str, text: &str) -> std::io::Result<()> {
         && let Some((uid, gid)) = answer_owner(unsafe { libc::geteuid() }, &folder) {
         std::os::unix::fs::fchown(&file, Some(uid), Some(gid))?;
     }
-    std::io::Write::write_all(&mut file, text.as_bytes())
+    Ok(file)
 }
 
 /// Who an answer file is handed to: the owner of its folder, where this run is the administrator — the only
@@ -512,7 +533,7 @@ pub fn execute(args: &[String]) -> i32 {
     let (outcome, rest) = split_arguments(args);
     let answer = match rest.first().map(String::as_str) {
         Some(RENAME) => write_label_as_admin(&rest[1..]),
-        Some(FORMAT) => run_format(&rest[1..]),
+        Some(FORMAT) => run_format(&rest[1..], outcome.as_deref()),
         Some(ICON) => run_icon(&rest[1..]),
         Some(UNICON) => run_unicon(&rest[1..]),
         other => Err(format!("Nothing to answer for {:?}.", other.unwrap_or_default())),
@@ -554,9 +575,10 @@ fn write_label_as_admin(arguments: &[String]) -> Result<String, String> {
 /// the table. The list is checked here again, because the privileged run is a separate start and its
 /// arguments travelled through the machine's command line: a list naming no drive letter, or carrying
 /// anything that is no switch, never reaches the tool.
-fn run_format(arguments: &[String]) -> Result<String, String> {
+fn run_format(arguments: &[String], outcome: Option<&str>) -> Result<String, String> {
     let (with_name, named) = take_carried_name(arguments)?;
-    let (command, mark) = take_carried_mark(&with_name)?;
+    let (with_wipe, mark) = take_carried_mark(&with_name)?;
+    let (command, wipe) = take_carried_wipe(&with_wipe)?;
     #[cfg(windows)]
     {
         // The marker at the head of the switches is the act's own: it sends the privileged run to this
@@ -567,6 +589,8 @@ fn run_format(arguments: &[String]) -> Result<String, String> {
         // Asked by its own file name: a start without an extension gets `.exe` appended, and the tool on
         // this build is `format.com` (measured; docs\TOOL-STARTS.md). The engine is no tool: the elevated
         // self asks it directly, and the engine's answer is this run's answer.
+        if wipe.is_some() { return Err(format!("{WIPE} is not taken here: format.com's own passes overwrite a volume.")); }
+        let _ = outcome;
         let words = if engine { engine_run(&command)? } else { act_tool("format.com", &command)? };
         let letter = command[0].as_bytes()[0] as char;
         let root = format!("{}:\\", command[0][..1].to_uppercase());
@@ -586,11 +610,40 @@ fn run_format(arguments: &[String]) -> Result<String, String> {
         // *Formatting a volume*).
         let tool = super::mkfs::find(program).filter(|tool| tool.program == *program).ok_or_else(|| format!("{program:?} is not a format program this machine has."))?;
         super::mkfs::guard(&command, &super::mkfs::named_switches(&tool))?;
-        unmount_all(command.last().map(String::as_str).unwrap_or_default())?;
+        let device = command.last().map(String::as_str).unwrap_or_default();
+        unmount_all(device)?;
+        let wiped = match wipe {
+            Some(with) => Some(overwrite_first(device, with, outcome)?),
+            None => None,
+        };
         let mut run = command.clone();
         run[0] = tool.path.to_string_lossy().to_string();
-        run_tool_as_read(&run)
+        let words = run_tool_as_read(&run)?;
+        Ok(match wiped {
+            Some(sentence) => format!("{sentence}\n{words}"),
+            None => words,
+        })
     }
+}
+
+/// The overwrite before the format, reporting into the progress file beside the answer and stopping where the
+/// window put the stop file there; its answer is the sentence the format's words are told after.
+#[cfg(not(windows))]
+fn overwrite_first(device: &str, with: super::wipe::Wipe, outcome: Option<&str>) -> Result<String, String> {
+    let progress = outcome.and_then(|o| handed_over(&super::wipe::progress_path(Path::new(o)).to_string_lossy()).ok());
+    let stop = outcome.map(|o| super::wipe::stop_path(Path::new(o)));
+    let total = super::wipe::overwrite(Path::new(device), with, progress, stop.as_deref())?;
+    Ok(format!("Every byte of {device} ({}) was overwritten with {}.", crate::fs::format::human_size(total), with.bytes()))
+}
+
+/// The list the privileged run was handed, split into the format command and what the volume is overwritten
+/// with first, if anything: the flag and its word, once, with a word this run knows.
+fn take_carried_wipe(arguments: &[String]) -> Result<(Vec<String>, Option<super::wipe::Wipe>), String> {
+    let Some(at) = arguments.iter().position(|argument| argument == WIPE) else { return Ok((arguments.to_vec(), None)) };
+    let word = arguments.get(at + 1).ok_or_else(|| format!("{WIPE} was named without what to write."))?;
+    let with = super::wipe::Wipe::parse(word).ok_or_else(|| format!("{WIPE} names nothing this run writes: {word:?}."))?;
+    if arguments.iter().skip(at + 2).any(|argument| argument == WIPE) { return Err(format!("{WIPE} was named more than once.")); }
+    Ok((arguments.iter().enumerate().filter(|(n, _)| *n != at && *n != at + 1).map(|(_, argument)| argument.clone()).collect(), Some(with)))
 }
 
 /// The list the privileged run was handed, split into the command the tool is started with and the name it
@@ -962,6 +1015,56 @@ mod tests {
         assert_eq!(mounts_of("/dev/mmcblk0p1", linked, |source| if source == "/dev/disk/by-label/SD" { "/dev/mmcblk0p1".into() } else { source.into() }), vec![PathBuf::from("/run/media/me/SD")]);
     }
 
+    /// The overwrite travels as one flag of the act with its word, is taken out before the format command is
+    /// checked, and a word this run does not know, a missing one or the flag twice refuses the whole list.
+    #[test]
+    fn the_overwrite_travels_as_one_flag_of_the_act() {
+        let list: Vec<String> = [WIPE, "random", "mkfs.fat", "-F", "32", "/dev/sdz1"].map(String::from).to_vec();
+        let (command, with) = take_carried_wipe(&list).expect("a list the window builds");
+        assert_eq!(command, ["mkfs.fat", "-F", "32", "/dev/sdz1"]);
+        assert_eq!(with, Some(super::super::wipe::Wipe::Random));
+        assert_eq!(take_carried_wipe(&command).expect("no overwrite asked").1, None);
+        for bad in [vec![WIPE, "ones", "mkfs.fat", "/dev/sdz1"], vec!["mkfs.fat", "/dev/sdz1", WIPE], vec![WIPE, "zeros", WIPE, "zeros", "mkfs.fat", "/dev/sdz1"]] {
+            let bad: Vec<String> = bad.into_iter().map(String::from).collect();
+            assert!(take_carried_wipe(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    /// The privileged half end to end, on an image file instead of a device: the overwrite with random bytes
+    /// reports its progress beside the answer, then the machine's own mkfs.fat writes the file system, and the
+    /// answer names both. The data area mkfs.fat leaves alone holds the random bytes, not what was there.
+    #[cfg(not(windows))]
+    #[test]
+    fn the_privileged_run_overwrites_the_volume_then_formats_it() {
+        if super::super::mkfs::find("mkfs.fat").is_none() {
+            eprintln!("no mkfs.fat on this machine: the overwrite before a format is not run end to end here");
+            return;
+        }
+        let here = tempfile::tempdir().expect("a folder of its own");
+        let image = here.path().join("card.img");
+        std::fs::write(&image, vec![0xA5u8; 40 << 20]).expect("a 40 MB card");
+        let outcome = here.path().join("answer.out");
+        let args: Vec<String> = [FORMAT, OUTCOME, &outcome.to_string_lossy(), WIPE, "random", "mkfs.fat", &image.to_string_lossy()].map(String::from).to_vec();
+        let code = execute(&args);
+        let (ok, words) = read_outcome(&std::fs::read_to_string(&outcome).expect("the answer"));
+        assert!(ok && code == 0, "{words}");
+        assert!(words.contains("overwritten with random bytes"), "{words}");
+        assert_eq!(super::super::wipe::read_progress(&super::super::wipe::progress_path(&outcome)), Some((40 << 20, 40 << 20)));
+        let bytes = std::fs::read(&image).expect("the card");
+        assert_eq!(&bytes[510..512], &[0x55, 0xAA], "a boot sector stands");
+        let tail = &bytes[bytes.len() - (1 << 20)..];
+        assert!(tail.iter().filter(|b| **b == 0xA5).count() < tail.len() / 100, "the old bytes are gone");
+    }
+
+    /// The window asks for the overwrite, and it reaches the privileged run in front of the format command.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_format_that_overwrites_first_names_it_in_front_of_the_command() {
+        let (progress, stop) = wipe_files();
+        assert!(progress.to_string_lossy().ends_with(".out.progress") && stop.to_string_lossy().ends_with(".out.stop"));
+        assert_eq!(progress.parent(), outcome_path(FORMAT).parent(), "both lie beside the answer file");
+    }
+
     #[test]
     fn an_answer_round_trips_both_verdicts_and_their_words() {
         let written = outcome_text(true, "The volume was formatted.\nEverything on it is gone.");
@@ -1019,11 +1122,11 @@ mod tests {
     #[test]
     fn only_a_command_of_the_table_reaches_the_format_tool() {
         for not in ["", "F:\\", "FF:", "1:", "/F:", "F: extra"] {
-            let why = run_format(&[not.into(), "/FS:NTFS".into(), "/Y".into()]).unwrap_err();
+            let why = run_format(&[not.into(), "/FS:NTFS".into(), "/Y".into()], None).unwrap_err();
             assert!(why.contains("drive letter") || why.contains("is not a format program"), "{not:?}: {why}");
         }
         #[cfg(windows)]
-        assert!(run_format(&["F:".into(), "/V:a \"b".into()]).unwrap_err().contains("not a switch of the format table"), "a quote cannot travel into the parameter string");
+        assert!(run_format(&["F:".into(), "/V:a \"b".into()], None).unwrap_err().contains("not a switch of the format table"), "a quote cannot travel into the parameter string");
         // What does reach the tool is never run here: the authorized verification step of docs\WINDOWS.md
         // is the only place a format of this feature is measured, on the stick it names. Over there the named
         // program is no longer the refusal — its own usage is the switch list, and a switch that list does
@@ -1031,7 +1134,7 @@ mod tests {
         // A machine without that tool refuses it before its usage is asked; either way nothing runs.
         #[cfg(not(windows))]
         {
-            let why = run_format(&["mkfs.exfat".into(), "-fb-not-a-real-switch".into(), "/dev/fake-photos".into()]).unwrap_err();
+            let why = run_format(&["mkfs.exfat".into(), "-fb-not-a-real-switch".into(), "/dev/fake-photos".into()], None).unwrap_err();
             assert!(why.contains("is not a switch") || why.contains("is not a format program this machine has"), "a switch the tool's usage does not name is refused, not run: {why}");
         }
         // The mark travels as a flag of the act and is taken out before the tool exists; that it never
@@ -1140,7 +1243,7 @@ mod tests {
         let rows = crate::fsformat::mkfs::parse("Usage: mkfs.fat [OPTIONS] TARGET\n  -F SIZE   Select FAT size SIZE (12, 16 or 32)\n  -c        Check for bad blocks\n  -n LABEL  Set volume name to LABEL (up to 11 characters long)\n");
         let fat = crate::fsformat::mkfs::Tool { kind: "vfat".into(), program: "mkfs.vfat".into(), path: PathBuf::from("/usr/bin/mkfs.vfat") };
         let stick = Volume { device: "/dev/sdb1".into(), fs_type: "vfat".into(), ..Default::default() };
-        let choice = ToolChoice { program: "mkfs.vfat".into(), picks: vec![("-F".into(), Some("32".into())), ("-c".into(), None)], name: "Family Pictures 2026".into(), icon: None };
+        let choice = ToolChoice { program: "mkfs.vfat".into(), picks: vec![("-F".into(), Some("32".into())), ("-c".into(), None)], name: "Family Pictures 2026".into(), icon: None, wipe: None };
         let command = command_of(&fat, &rows, &stick, &choice).unwrap();
         assert_eq!(command[..5], ["mkfs.vfat", "-F", "32", "-c", "-n"], "{command:?}");
         assert_eq!(command.last().map(String::as_str), Some("/dev/sdb1"));

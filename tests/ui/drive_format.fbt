@@ -125,6 +125,10 @@ expect-format-text Device shape:
 expect-format-text detected:
 format-set device-shape = msd
 format-set device-icon = on
+# Over there the volume can be overwritten whole first, with zeros or with random bytes, and the window says what
+# that costs before anything is pressed. The overwrite rides with the format into the same refusal below.
+!unix format-set wipe-choice = zeros
+!unix expect-format-text is written once before it is formatted
 # Pressing it hands the choice to the act, which answers for a stand-in naming no drive: on Windows there
 # is no letter to format, and over there the device the format would be written on is asked before this
 # machine's tools are — the stand-in's device stands on no machine, so the same words answer there on every
@@ -216,3 +220,10 @@ wait-file-text $T/inside/autorun.inf = icon=folder.ico
 drives-menu backup.ntfs : Remove device icon
 wait-dialog taken away from
 dialog-button taken away from : Close
+# The window an overwrite before a format shows while it runs: what it writes, and how far it is, read from the
+# progress file the privileged run keeps. Its *Stop* asks the run to stop; only the run's answer closes it.
+!unix fake-wipe Photos = random : 1073741824 : 8000000000
+!unix wait-dialog Overwriting “Photos” with random bytes
+!unix expect-dialog-label Overwriting “Photos” with random bytes : Overwriting “Photos” with random bytes
+!unix dialog-button Overwriting “Photos” with random bytes : Stop
+!unix wait-dialog Overwriting “Photos” with random bytes

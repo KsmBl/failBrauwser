@@ -127,6 +127,16 @@ impl FakeDrive {
     }
 }
 
+/// The overwrite window of a stand-in volume (self-test), as a format that overwrites first shows it, with the
+/// progress file holding `done` of `total` bytes, the way the privileged run reports them.
+#[cfg(not(windows))]
+pub fn show_fake_wipe(w: &Rc<Window>, label: &str, with: failbrauwser::fsformat::wipe::Wipe, done: u64, total: u64) -> Result<(), String> {
+    let v = FAKES.with(|f| f.borrow().iter().find(|d| d.label == label).and_then(|d| d.volumes().into_iter().next())).ok_or("no such stand-in volume")?;
+    let _ = wipe_window(&Rc::downgrade(w), &v, with);
+    let (progress, _) = failbrauwser::fsformat::act::wipe_files();
+    std::fs::write(&progress, format!("{done:020} {total:020}\n")).map_err(|e| e.to_string())
+}
+
 /// A stand-in USB stick (self-test), not mounted; with a passphrase it is encrypted and locked.
 pub fn add_fake(label: &str, dir: PathBuf, passphrase: Option<String>, lvm: bool) {
     FAKES.with(|f| f.borrow_mut().push(FakeDrive { label: label.into(), dir, image: None, passphrase, lvm, unlocked: false, mounted: false, fs: "ext4".into(), supported: Vec::new(), size: 0 }));
@@ -1284,6 +1294,8 @@ fn format_volume(win: Weak<Window>, v: &Volume, request: super::format::Request)
     #[cfg(windows)]
     let act = move || failbrauwser::fsformat::act::format(&vol, request.0, &request.1);
     #[cfg(not(windows))]
+    let progress = request.wipe.map(|with| wipe_window(&win, v, with));
+    #[cfg(not(windows))]
     let act = {
         // The privileged run unmounts the volume before the tool writes it, so a tab browsing it must not keep
         // it busy: those tabs go to the drives page first, as they do before an unmount.
@@ -1292,6 +1304,14 @@ fn format_volume(win: Weak<Window>, v: &Volume, request: super::format::Request)
     };
     glib::spawn_future_local(async move {
         let answer = gio::spawn_blocking(act).await.map_err(|_| "the format run ended".to_string()).and_then(|r| r);
+        #[cfg(not(windows))]
+        if let Some(d) = progress {
+            // SAFETY: the window is ours and nothing else holds on to it once the run has answered.
+            unsafe { d.destroy() };
+            let (progress, stop) = failbrauwser::fsformat::act::wipe_files();
+            let _ = std::fs::remove_file(progress);
+            let _ = std::fs::remove_file(stop);
+        }
         set_busy(&key, false);
         match answer {
             // The answer is the act's own words either way (README: *Formatting a volume* — the answer
@@ -1301,6 +1321,77 @@ fn format_volume(win: Weak<Window>, v: &Volume, request: super::format::Request)
             Err(e) => error(&win, "Cannot format the volume", &e),
         }
     });
+}
+
+/// The window an overwrite before a format shows while it runs (README: *Overwriting a volume first*): how much
+/// of the volume is written, from the progress file the privileged run keeps beside its answer, and a *Stop*
+/// button that puts the stop file there. The run checks for it before every write, and a volume whose overwrite
+/// was stopped is not formatted. The window goes when the run answers.
+#[cfg(not(windows))]
+fn wipe_window(win: &Weak<Window>, v: &Volume, with: failbrauwser::fsformat::wipe::Wipe) -> gtk::Dialog {
+    let (progress, stop) = failbrauwser::fsformat::act::wipe_files();
+    // What an earlier run of this instance left is not this run's.
+    let _ = std::fs::remove_file(&progress);
+    let _ = std::fs::remove_file(&stop);
+    let parent = win.upgrade().map(|w| w.win.clone());
+    let d = gtk::Dialog::with_buttons(Some(&format!("{} — Overwriting", v.title())), parent.as_ref(), gtk::DialogFlags::DESTROY_WITH_PARENT, &[]);
+    d.set_resizable(false);
+    d.set_deletable(false);
+    let area = d.content_area();
+    area.set_border_width(12);
+    area.set_spacing(10);
+    let heading = gtk::Label::new(None);
+    heading.set_markup(&format!("<b>{}</b>", glib::markup_escape_text(&format!("Overwriting “{}” with {}", v.title(), with.bytes()))));
+    heading.set_xalign(0.0);
+    area.add(&heading);
+    let said = gtk::Label::new(Some(&format!("Every byte of {} is written once, then the volume is formatted. Stopping leaves it overwritten up to there and not formatted.", v.device)));
+    said.set_xalign(0.0);
+    said.set_line_wrap(true);
+    said.set_max_width_chars(52);
+    area.add(&said);
+    let bar = gtk::ProgressBar::new();
+    bar.set_widget_name("wipe-progress");
+    bar.set_show_text(true);
+    bar.set_text(Some("Waiting for permission…"));
+    area.add(&bar);
+    let button = gtk::Button::with_mnemonic("_Stop");
+    button.set_widget_name("wipe-stop");
+    d.add_action_widget(&button, gtk::ResponseType::Cancel);
+    // Closing the window stops nothing: only *Stop* does, so a run is never stopped by a stray click.
+    d.connect_delete_event(|_, _| glib::Propagation::Stop);
+    d.connect_response(move |_, response| {
+        if response != gtk::ResponseType::Cancel {
+            return;
+        }
+        // Only the run can stop itself: the file tells it to, and the window waits for its answer.
+        let _ = std::fs::write(&stop, "");
+    });
+    button.connect_clicked(|b| {
+        b.set_sensitive(false);
+        b.set_label("Stopping…");
+    });
+    let started = std::time::Instant::now();
+    let first: Cell<Option<(std::time::Instant, u64)>> = Cell::new(None);
+    let weak = d.downgrade();
+    glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
+        let Some(_d) = weak.upgrade() else { return glib::ControlFlow::Break };
+        if let Some((done, total)) = failbrauwser::fsformat::wipe::read_progress(&progress) {
+            let now = std::time::Instant::now();
+            let (since, base) = first.get().unwrap_or_else(|| {
+                first.set(Some((now, done)));
+                (now, done)
+            });
+            let speed = (done.saturating_sub(base)) as f64 / now.duration_since(since).as_secs_f64().max(0.001);
+            bar.set_fraction(if total > 0 { done as f64 / total as f64 } else { 0.0 });
+            let rate = if speed > 0.0 && now.duration_since(started).as_secs() > 2 { format!(" · {}/s", human_size(speed as u64)) } else { String::new() };
+            bar.set_text(Some(&format!("{} of {}{rate}", human_size(done), human_size(total))));
+        } else {
+            bar.pulse();
+        }
+        glib::ControlFlow::Continue
+    });
+    d.show_all();
+    d
 }
 
 /// The window a *Create device icon* verb opens (README: *Device icons*): the shape the machine detected with

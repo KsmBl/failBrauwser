@@ -1520,6 +1520,17 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
             // drives-menu-show <title>: pops up the right-click menu of that drive (for a screenshot).
             super::drives::show_menu(&w.current_pane(), arg.trim())?;
         }
+        #[cfg(not(windows))]
+        "fake-wipe" => {
+            // fake-wipe <label> = <zeros|random> : <done> : <total>: the window an overwrite before a format
+            // shows, for a stand-in volume, with the progress the privileged run would report.
+            let usage = "usage: fake-wipe <label> = <zeros|random> : <done> : <total>";
+            let (label, rest) = arg.split_once(" = ").ok_or(usage)?;
+            let parts: Vec<&str> = rest.split(" : ").map(str::trim).collect();
+            let [with, done, total] = parts.as_slice() else { return Err(usage.into()) };
+            let with = failbrauwser::fsformat::wipe::Wipe::parse(with).ok_or(usage)?;
+            super::drives::show_fake_wipe(&w, label.trim(), with, done.parse().map_err(|_| usage)?, total.parse().map_err(|_| usage)?)?;
+        }
         "fake-phone" => {
             // fake-phone <name> = <folder>: a phone whose storages are the folder's subfolders.
             let (name, dir) = arg.split_once(" = ").ok_or("usage: fake-phone <name> = <folder>")?;
