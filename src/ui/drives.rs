@@ -539,6 +539,17 @@ pub fn menu_item(pane: &Rc<Pane>, title: &str, row_text: &str, item: &str) -> Re
     Ok(())
 }
 
+/// Pops up the row menu of the drive with this title beside its row, as a right click does (tests: a
+/// screenshot of the menu).
+pub fn show_menu(pane: &Rc<Pane>, title: &str) -> Result<(), String> {
+    let page = page_for(pane).ok_or("no drives page")?;
+    let i = page.volumes.borrow().iter().position(|v| v.title() == title).ok_or_else(|| format!("no drive {title:?}"))?;
+    let row = page.list.row_at_index(i as i32).ok_or("no row")?;
+    let menu = page.menu(i).ok_or("no menu")?;
+    menu.popup_at_widget(&row, gdk::Gravity::Center, gdk::Gravity::NorthWest, None);
+    Ok(())
+}
+
 /// Selects the drive with this title (tests).
 pub fn select(pane: &Rc<Pane>, title: &str) -> bool {
     let Some(page) = page_for(pane) else { return false };
