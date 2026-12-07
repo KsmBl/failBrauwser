@@ -1370,21 +1370,29 @@ fn wipe_window(win: &Weak<Window>, v: &Volume, with: failbrauwser::fsformat::wip
         b.set_sensitive(false);
         b.set_label("Stopping…");
     });
-    let started = std::time::Instant::now();
-    let first: Cell<Option<(std::time::Instant, u64)>> = Cell::new(None);
+    let pace = gtk::Label::new(None);
+    pace.set_widget_name("wipe-pace");
+    pace.set_xalign(0.0);
+    area.add(&pace);
+    // The reports of the last half minute: the speed is what they moved over the time between them.
+    let reports: RefCell<std::collections::VecDeque<(std::time::Instant, u64)>> = RefCell::new(Default::default());
     let weak = d.downgrade();
     glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
         let Some(_d) = weak.upgrade() else { return glib::ControlFlow::Break };
         if let Some((done, total)) = failbrauwser::fsformat::wipe::read_progress(&progress) {
             let now = std::time::Instant::now();
-            let (since, base) = first.get().unwrap_or_else(|| {
-                first.set(Some((now, done)));
-                (now, done)
-            });
-            let speed = (done.saturating_sub(base)) as f64 / now.duration_since(since).as_secs_f64().max(0.001);
+            let mut reports = reports.borrow_mut();
+            if reports.back().is_none_or(|&(_, last)| last != done) {
+                reports.push_back((now, done));
+            }
+            while reports.len() > 2 && reports.front().is_some_and(|&(at, _)| now.duration_since(at) > failbrauwser::fsformat::wipe::PACE_WINDOW) {
+                reports.pop_front();
+            }
+            let (&(first_at, first), &(last_at, last)) = (reports.front().unwrap(), reports.back().unwrap());
             bar.set_fraction(if total > 0 { done as f64 / total as f64 } else { 0.0 });
-            let rate = if speed > 0.0 && now.duration_since(started).as_secs() > 2 { format!(" · {}/s", human_size(speed as u64)) } else { String::new() };
-            bar.set_text(Some(&format!("{} of {}{rate}", human_size(done), human_size(total))));
+            let percent = if total > 0 { done * 100 / total } else { 0 };
+            bar.set_text(Some(&format!("{} of {} ({percent} %)", human_size(done), human_size(total))));
+            pace.set_text(&failbrauwser::fsformat::wipe::pace_words(last - first, last_at.duration_since(first_at).as_secs_f64(), total.saturating_sub(done)));
         } else {
             bar.pulse();
         }
