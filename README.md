@@ -548,6 +548,44 @@ and the first one opens. It shows in the side panel and on the drives page under
 name; *Eject* unmounts it and detaches it again. A double click still opens an image like a
 folder, which also works for VHD, VMDK, QCOW2 and other formats Linux cannot mount.
 
+**Drives this computer cannot mount:** a partition or a whole drive (`/dev/sdb1`, `/dev/sdb`, on
+Windows `\\.\E:` or `\\.\PhysicalDrive1`) opens through the same file system readers as an image
+file, so a stick formatted in something the system has no driver for is browsed without installing
+one. *Open Without Mounting* in the right-click menu of a drive that is not mounted — on the drives
+page and in the side panel — shows it as a folder; *Mount* (or a click) on a volume whose file system
+the system cannot mount, or whose mount fails, opens it that way too, and the error only shows when
+the readers cannot read it either. Partitions whose contents the system does not recognise at all
+are listed for this (*Unknown file system*); the system's own partitions stay hidden. The path bar
+shows the device (`/dev/sdb1/photos`), and a device path typed there opens the same way.
+
+Reading a device needs the right to open it. failBrauwser opens it itself where you may (members of
+the `disk` group), else asks UDisks2 to open it (`OpenDevice`: polkit asks for the administrator
+password once and remembers it for a few minutes), and without UDisks2 starts `failbrauwser
+--open-device` through pkexec, which opens the device and hands the open file back over its
+standard output. No file system code runs as the administrator: the helper reads and writes through
+the handed-over file as you. On Windows the device is opened by the elevated run (the UAC prompt),
+which hands its handle over to the window the same way. The device stays open, exclusively on Linux
+(nothing mounts it meanwhile), until it is mounted or ejected from failBrauwser.
+
+The system's own driver comes first: a volume it can mount is mounted as always, and only one it has
+no driver for, or whose mount fails, is read by CompressionWorkbench instead. Writing then works for
+every file system CompressionWorkbench has an editor for — the same rule as for an image file, so
+ext4 on Windows, ReiserFS on a Linux that dropped it (6.13 and later), HFS+ or Btrfs on either — and
+the volume opens read-only, with the reason in the status bar, where it has none, for the few whose
+edits are known to damage them (ODS-1), and for the partitions of a whole drive. An edit is refused
+while the system has the volume mounted (checked before each edit, by device number). Every edit is
+held back from the drive until it has finished: what it wrote is put aside in a scratch file, the
+volume it made is read again by its own reader, and only if that volume is the same file system at
+the drive's own size, with every added entry in it and no removed one, do the blocks that differ from
+the drive reach it. An editor that can only lay a volume out anew at another size — the rebuild most
+read-mostly file systems fall back to — is therefore refused with not a byte written instead of
+shrinking the drive, and a FAT or NTFS edit, which writes its whole volume back, changes on the drive
+only the blocks it changed. What each file system on this machine came to is pinned by
+`helper/FbArchive.Tests/DeviceTests.cs` (*EveryFileSystemIsEditedCleanlyOrLeftExactlyAsItWas*),
+against each file system's own fsck. FAT and NTFS edits hold the volume in memory and are refused for
+volumes above 2 GiB. On Windows a whole drive
+opens read-only, and a volume is written only while Windows recognises no file system on it.
+
 **Comparing folders:** *Tools → Compare Folders* (or *Compare* in the right-click menu of two
 selected folders; otherwise this folder and the one another tab shows) lists what differs
 between two folders, however deep: only on the left or right, newer on one side, or the same
@@ -1395,6 +1433,9 @@ src/
     remote.rs      network address history, SMB servers on the local network
     network.rs     the Network page's computers (found, announced, opened before) and shares
     drives.rs      UDisks2 / mount table, fill levels
+    blockdev/      drives read through the helper's file system readers: which volumes are offered,
+                   when a write is refused, the open devices, and how a device is opened (directly,
+                   UDisks2 `OpenDevice`, or `failbrauwser --open-device` through pkexec / UAC)
     devices.rs     phones and cameras (MTP, PTP, AFC): kinds, names, advice when they fail
     config.rs      settings
     desktoplink.rs links on the desktop (freedesktop.org .desktop files of type Link)
@@ -1448,6 +1489,14 @@ archive needs a working copy in `$XDG_RUNTIME_DIR/failbrauwser/nested`, and it i
 as the edit is written back; inside an encrypted volume or a password-protected archive, archives
 open read-only, so no decrypted copy is ever made. Copies earlier versions left there are removed
 when failBrauwser starts.
+
+A drive opened without mounting gets a helper of its own: the window opens the device (see *Drives
+this computer cannot mount*) and starts `fb-archive --device <path> <fd> <size> <r|rw>` with the open
+file as descriptor 3 (on Windows an inherited handle), and every request naming that path is answered
+from the open file, never by opening the path again (`helper/FbArchive/Device.cs`). The helper reads
+and writes it in whole 4 KiB blocks, as Windows demands of a raw volume, keeps its size fixed — a
+writer that would truncate or grow it is refused before it writes — and edits only through a file
+system's in-place editor; every edit ends with the device flushed.
 
 ### Changes to CompressionWorkbench
 
@@ -1526,6 +1575,10 @@ such a script (see `src/ui/selftest.rs` for the commands).
   browsed folder itself while a pinned name stands there, because the root of that exFAT volume takes no system
   attribute, and an unmarked root shows the label.
 - Edits to formats without in-place modification rebuild the archive.
+- Drives opened without mounting are tested on image files handed over as open devices, and on a real
+  SD card partition through UDisks2's `OpenDevice` on 2026-11-30: ext4 and ReiserFS (which that kernel
+  cannot mount) were browsed and edited, fsck found them clean, and a mount attempt failed while the
+  partition was held. pkexec on a real device and the elevated open on Windows have not been run yet.
 - Hybrid ISO images are read-only; Rock Ridge names longer than about 170 bytes are
   shortened when an ISO is rebuilt.
 - The folder total in the status bar follows changes in the folder itself; changes deeper
