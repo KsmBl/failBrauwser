@@ -51,6 +51,11 @@ pub struct PendingQuestion {
 }
 
 impl PendingQuestion {
+    /// A question no job waits on: its answer goes nowhere. The self-test shows the question windows with it.
+    pub fn unanswered(question: Question) -> Self {
+        Self { question, reply: mpsc::channel().0 }
+    }
+
     pub fn answer(self, reply: Reply) {
         let _ = self.reply.send(reply);
     }

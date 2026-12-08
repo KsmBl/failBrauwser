@@ -367,7 +367,7 @@ fn find_dialog(text: &str) -> Option<gtk::Dialog> {
     let dialogs: Vec<gtk::Dialog> = gtk::Window::list_toplevels().into_iter().filter_map(|w| w.downcast::<gtk::Dialog>().ok()).filter(|d| d.is_visible()).collect();
     let said = |d: &gtk::Dialog| match d.downcast_ref::<gtk::MessageDialog>() {
         Some(m) => m.text().is_some_and(|t| t.contains(text)) || m.secondary_text().is_some_and(|t| t.contains(text)),
-        None => false,
+        None => d.widget_name() == super::util::MESSAGE_WINDOW && label_texts(d.upcast_ref()).iter().any(|t| t.contains(text)),
     };
     let titled = |d: &gtk::Dialog| d.title().is_some_and(|t| t.contains(text));
     let shows = |d: &gtk::Dialog| label_texts(d.upcast_ref()).iter().any(|t| t.contains(text));
@@ -1540,6 +1540,40 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
             let [with, done, total] = parts.as_slice() else { return Err(usage.into()) };
             let with = failbrauwser::fsformat::wipe::Wipe::parse(with).ok_or(usage)?;
             super::drives::show_fake_wipe(&w, label.trim(), with, done.parse().map_err(|_| usage)?, total.parse().map_err(|_| usage)?)?;
+        }
+        "show-message" => {
+            // show-message <error|warning|name-taken|git-confirm> <heading> : <words>: one of the message windows
+            // with these words (for a screenshot); its answer goes nowhere.
+            let usage = "usage: show-message <error|warning|name-taken|git-confirm> <heading> : <words>";
+            let (kind, rest) = arg.trim().split_once(' ').ok_or(usage)?;
+            let (heading, words) = rest.split_once(" : ").ok_or(usage)?;
+            match kind {
+                "error" => super::util::show_error(&w.win, heading, words),
+                "warning" => super::resume::tell(&w, gtk::MessageType::Warning, heading, words),
+                "name-taken" => super::util::ask_name_taken(&w.win, heading, words, false, |_| {}),
+                "git-confirm" => super::vcs::dialog::confirm(&w.win, heading, words, "_Yes", || {}),
+                _ => return Err(usage.into()),
+            }
+        }
+        "show-question" => {
+            // show-question <trash|error|conflict> <path> [: <message>]: the window a job asks that question in,
+            // for that file or folder, without a job behind it (for a screenshot); its answer goes nowhere.
+            use failbrauwser::ops::job::Question;
+            let usage = "usage: show-question <trash|error|conflict> <path> [: <message>]";
+            let (kind, rest) = arg.trim().split_once(' ').ok_or(usage)?;
+            let (path, message) = rest.split_once(" : ").map(|(p, m)| (p, m.to_string())).unwrap_or((rest, String::new()));
+            let path = PathBuf::from(path.trim());
+            let question = match kind {
+                "trash" => Question::TrashUnsupported { path, message },
+                "error" => Question::Error { path, message },
+                "conflict" => {
+                    let now = glib::real_time() / 1_000_000;
+                    let dst_is_dir = path.is_dir();
+                    Question::Conflict { src: path.clone(), dst: path, src_size: 2_400_000, dst_size: 1_800_000, src_mtime: now - 600, dst_mtime: now - 86_400 * 3, dst_is_dir }
+                }
+                _ => return Err(usage.into()),
+            };
+            super::jobs::show_question(w.win.upcast_ref(), question);
         }
         #[cfg(not(windows))]
         "fake-wipe-progress" => {
