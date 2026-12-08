@@ -582,37 +582,17 @@ fn question_dialog(parent: Option<&gtk::Window>, pending: PendingQuestion, done:
     };
     // Built like the Properties window: a window of its own with the title in its title bar, the icon and name
     // of what it is about at the top, labelled rows, and the buttons at the bottom right.
-    let d = gtk::Dialog::with_buttons(Some(&title), parent, gtk::DialogFlags::DESTROY_WITH_PARENT, &[]);
-    d.set_resizable(false);
-    for (i, (label, _)) in buttons.iter().enumerate() {
-        d.add_button(label, gtk::ResponseType::Other(i as u16));
-    }
-    d.set_default_response(gtk::ResponseType::Other(buttons.len() as u16 - 1));
-    let area = d.content_area();
-    area.set_border_width(12);
-    area.set_spacing(12);
-    let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let icon = if about.is_dir() {
         util::folder_icon()
     } else {
         util::icon_for_type(&gtk::gio::content_type_guess(Some(&about), None).0)
     };
-    header.pack_start(&gtk::Image::from_gicon(&icon, gtk::IconSize::Dialog), false, false, 0);
-    let heading = gtk::Label::new(None);
-    heading.set_markup(&format!("<big><b>{}</b></big>", glib::markup_escape_text(&name(&about))));
-    heading.set_xalign(0.0);
-    heading.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    heading.set_max_width_chars(48);
-    header.pack_start(&heading, true, true, 0);
-    area.pack_start(&header, false, false, 0);
-    let text = |words: &str| {
-        let l = gtk::Label::new(Some(words));
-        l.set_xalign(0.0);
-        l.set_line_wrap(true);
-        l.set_max_width_chars(56);
-        l
-    };
-    area.pack_start(&text(&said), false, false, 0);
+    let d = util::message_window(parent, &title, &icon, &name(&about), &said, false);
+    for (i, (label, _)) in buttons.iter().enumerate() {
+        d.add_button(label, gtk::ResponseType::Other(i as u16));
+    }
+    d.set_default_response(gtk::ResponseType::Other(buttons.len() as u16 - 1));
+    let area = d.content_area();
     let rows = gtk::Grid::new();
     rows.set_column_spacing(12);
     rows.set_row_spacing(6);
@@ -622,13 +602,13 @@ fn question_dialog(parent: Option<&gtk::Window>, pending: PendingQuestion, done:
         l.set_yalign(0.0);
         l.style_context().add_class("dim-label");
         rows.attach(&l, 0, n as i32, 1, 1);
-        let v = text(value);
+        let v = util::message_text(value);
         v.set_hexpand(true);
         rows.attach(&v, 1, n as i32, 1, 1);
     }
     area.pack_start(&rows, false, false, 0);
     if let Some(asked) = asked {
-        area.pack_start(&text(&asked), false, false, 0);
+        area.pack_start(&util::message_text(&asked), false, false, 0);
     }
     let all = gtk::CheckButton::with_mnemonic("_Apply to all");
     area.pack_start(&all, false, false, 0);

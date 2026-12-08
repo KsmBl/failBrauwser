@@ -1023,10 +1023,11 @@ pub fn init_here(w: &Window, path: &Path, bare: bool) {
     let p = path.to_path_buf();
     quick(w, path, a, move |w| {
         if git::repo_at(&p).is_some() || p.join("HEAD").is_file() {
-            let m = gtk::MessageDialog::new(Some(&w.win), gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Info, gtk::ButtonsType::Ok, &format!("Empty Git repository created in {}", p.display()));
-            m.set_title(dialog::SUFFIX);
+            let m = crate::ui::util::message_window(Some(w.win.upcast_ref()), dialog::SUFFIX, &crate::ui::util::message_icon(gtk::MessageType::Info), &format!("Empty Git repository created in {}", p.display()), "", false);
+            m.add_button("_OK", gtk::ResponseType::Ok);
+            m.set_default_response(gtk::ResponseType::Ok);
             m.connect_response(|m, _| m.close());
-            m.show();
+            m.show_all();
         }
     });
 }

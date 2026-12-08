@@ -214,19 +214,16 @@ pub fn buffer_text(tv: &gtk::TextView) -> String {
 
 /// Shows an error the way TortoiseGit does: a message box titled "TortoiseGit".
 pub fn error(parent: &impl IsA<gtk::Window>, text: &str) {
-    let d = gtk::MessageDialog::new(Some(parent), gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Error, gtk::ButtonsType::Ok, text);
-    d.set_title(SUFFIX);
+    let d = crate::ui::util::message_window(Some(parent.upcast_ref()), SUFFIX, &crate::ui::util::message_icon(gtk::MessageType::Error), text, "", false);
+    d.add_button("_OK", gtk::ResponseType::Ok);
+    d.set_default_response(gtk::ResponseType::Ok);
     d.connect_response(|d, _| d.close());
-    d.show();
+    d.show_all();
 }
 
 /// Asks a yes/no question in a "TortoiseGit" message box.
 pub fn confirm(parent: &impl IsA<gtk::Window>, text: &str, detail: &str, yes: &str, on_yes: impl Fn() + 'static) {
-    let d = gtk::MessageDialog::new(Some(parent), gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Question, gtk::ButtonsType::None, text);
-    d.set_title(SUFFIX);
-    if !detail.is_empty() {
-        d.set_secondary_text(Some(detail));
-    }
+    let d = crate::ui::util::message_window(Some(parent.upcast_ref()), SUFFIX, &crate::ui::util::message_icon(gtk::MessageType::Question), text, detail, true);
     d.add_button(yes, gtk::ResponseType::Yes);
     d.add_button("Cancel", gtk::ResponseType::Cancel);
     d.set_default_response(gtk::ResponseType::Yes);
@@ -236,7 +233,7 @@ pub fn confirm(parent: &impl IsA<gtk::Window>, text: &str, detail: &str, yes: &s
             on_yes();
         }
     });
-    d.show();
+    d.show_all();
 }
 
 /// Keeps `v` alive as long as the widget `w` is (until it is destroyed).
