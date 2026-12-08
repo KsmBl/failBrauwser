@@ -531,6 +531,11 @@ pub fn human_duration(secs: u64) -> String {
     }
 }
 
+/// The window of a job's question for a question no job waits on (self-test).
+pub fn show_question(parent: &gtk::Window, question: failbrauwser::ops::job::Question) {
+    question_dialog(Some(parent), PendingQuestion::unanswered(question), || {});
+}
+
 /// Shows the dialog for one question and hands the answer back to the worker.
 fn question_dialog(parent: Option<&gtk::Window>, pending: PendingQuestion, done: impl Fn() + 'static) {
     if let Some(answer) = super::selftest::scripted_answer() {
@@ -540,44 +545,93 @@ fn question_dialog(parent: Option<&gtk::Window>, pending: PendingQuestion, done:
     }
     let now = glib::real_time() / 1_000_000;
     let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string());
-    let (title, detail, buttons): (String, String, Vec<(&str, Answer)>) = match &pending.question {
+    let thing = |dir: bool| if dir { "folder" } else { "file" };
+    // What the window shows: its title, the file or folder it is about, what happened, labelled facts, and the
+    // question the buttons answer.
+    let (title, about, said, facts, asked, buttons): (String, PathBuf, String, Vec<(&str, String)>, Option<String>, Vec<(&str, Answer)>) = match &pending.question {
         Question::Conflict { src: _, dst, src_size, dst_size, src_mtime, dst_mtime, dst_is_dir } => {
             let folder = dst.parent().map(name).unwrap_or_default();
-            let kind = if *dst_is_dir { "A folder" } else { "A file" };
             (
-                format!("Replace “{}”?", name(dst)),
-                format!(
-                    "{kind} with this name already exists in “{folder}”.\n\nExisting: {}, modified {}\nNew: {}, modified {}",
-                    human_size(*dst_size),
-                    human_time(*dst_mtime, now),
-                    human_size(*src_size),
-                    human_time(*src_mtime, now)
-                ),
+                format!("Replace {}", if *dst_is_dir { "Folder" } else { "File" }),
+                dst.clone(),
+                format!("A {} with this name already exists in “{folder}”.", thing(*dst_is_dir)),
+                vec![
+                    ("Existing:", format!("{}, modified {}", human_size(*dst_size), human_time(*dst_mtime, now))),
+                    ("New:", format!("{}, modified {}", human_size(*src_size), human_time(*src_mtime, now))),
+                ],
+                Some("Replace it?".into()),
                 vec![("_Cancel", Answer::Cancel), ("_Skip", Answer::Skip), ("_Keep Both", Answer::KeepBoth), ("_Replace", Answer::Replace)],
             )
         }
         Question::Error { path, message } => (
-            format!("Error with “{}”", name(path)),
-            message.clone(),
+            "Error".into(),
+            path.clone(),
+            format!("The {} could not be handled.", thing(path.is_dir())),
+            vec![("Reason:", message.clone())],
+            Some("Try it again, or skip it and go on?".into()),
             vec![("_Cancel", Answer::Cancel), ("_Skip", Answer::Skip), ("_Retry", Answer::Retry)],
         ),
         Question::TrashUnsupported { path, message } => (
-            format!("“{}” cannot be moved to the trash", name(path)),
-            format!("{message}\n\nDelete it permanently instead?"),
+            "Cannot Move to Trash".into(),
+            path.clone(),
+            format!("This {} cannot be moved to the trash.", thing(path.is_dir())),
+            vec![("Reason:", message.clone())],
+            Some("Delete it permanently instead? It cannot be restored afterwards.".into()),
             vec![("_Cancel", Answer::Cancel), ("_Skip", Answer::Skip), ("_Delete", Answer::DeleteInstead)],
         ),
     };
-    let d = gtk::MessageDialog::new(parent, gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Question, gtk::ButtonsType::None, &title);
-    d.set_secondary_text(Some(&detail));
+    // Built like the Properties window: a window of its own with the title in its title bar, the icon and name
+    // of what it is about at the top, labelled rows, and the buttons at the bottom right.
+    let d = gtk::Dialog::with_buttons(Some(&title), parent, gtk::DialogFlags::DESTROY_WITH_PARENT, &[]);
+    d.set_resizable(false);
     for (i, (label, _)) in buttons.iter().enumerate() {
         d.add_button(label, gtk::ResponseType::Other(i as u16));
     }
     d.set_default_response(gtk::ResponseType::Other(buttons.len() as u16 - 1));
-    let all = gtk::CheckButton::with_mnemonic("_Apply to all");
-    all.set_margin_start(12);
-    if let Some(area) = d.message_area().downcast::<gtk::Box>().ok() {
-        area.pack_start(&all, false, false, 0);
+    let area = d.content_area();
+    area.set_border_width(12);
+    area.set_spacing(12);
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    let icon = if about.is_dir() {
+        util::folder_icon()
+    } else {
+        util::icon_for_type(&gtk::gio::content_type_guess(Some(&about), None).0)
+    };
+    header.pack_start(&gtk::Image::from_gicon(&icon, gtk::IconSize::Dialog), false, false, 0);
+    let heading = gtk::Label::new(None);
+    heading.set_markup(&format!("<big><b>{}</b></big>", glib::markup_escape_text(&name(&about))));
+    heading.set_xalign(0.0);
+    heading.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    heading.set_max_width_chars(48);
+    header.pack_start(&heading, true, true, 0);
+    area.pack_start(&header, false, false, 0);
+    let text = |words: &str| {
+        let l = gtk::Label::new(Some(words));
+        l.set_xalign(0.0);
+        l.set_line_wrap(true);
+        l.set_max_width_chars(56);
+        l
+    };
+    area.pack_start(&text(&said), false, false, 0);
+    let rows = gtk::Grid::new();
+    rows.set_column_spacing(12);
+    rows.set_row_spacing(6);
+    for (n, (label, value)) in facts.iter().filter(|(_, value)| !value.is_empty()).enumerate() {
+        let l = gtk::Label::new(Some(label));
+        l.set_xalign(1.0);
+        l.set_yalign(0.0);
+        l.style_context().add_class("dim-label");
+        rows.attach(&l, 0, n as i32, 1, 1);
+        let v = text(value);
+        v.set_hexpand(true);
+        rows.attach(&v, 1, n as i32, 1, 1);
     }
+    area.pack_start(&rows, false, false, 0);
+    if let Some(asked) = asked {
+        area.pack_start(&text(&asked), false, false, 0);
+    }
+    let all = gtk::CheckButton::with_mnemonic("_Apply to all");
+    area.pack_start(&all, false, false, 0);
     d.show_all();
     let pending = RefCell::new(Some(pending));
     d.connect_response(move |d, resp| {

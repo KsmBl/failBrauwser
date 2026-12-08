@@ -1541,6 +1541,26 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
             let with = failbrauwser::fsformat::wipe::Wipe::parse(with).ok_or(usage)?;
             super::drives::show_fake_wipe(&w, label.trim(), with, done.parse().map_err(|_| usage)?, total.parse().map_err(|_| usage)?)?;
         }
+        "show-question" => {
+            // show-question <trash|error|conflict> <path> [: <message>]: the window a job asks that question in,
+            // for that file or folder, without a job behind it (for a screenshot); its answer goes nowhere.
+            use failbrauwser::ops::job::Question;
+            let usage = "usage: show-question <trash|error|conflict> <path> [: <message>]";
+            let (kind, rest) = arg.trim().split_once(' ').ok_or(usage)?;
+            let (path, message) = rest.split_once(" : ").map(|(p, m)| (p, m.to_string())).unwrap_or((rest, String::new()));
+            let path = PathBuf::from(path.trim());
+            let question = match kind {
+                "trash" => Question::TrashUnsupported { path, message },
+                "error" => Question::Error { path, message },
+                "conflict" => {
+                    let now = glib::real_time() / 1_000_000;
+                    let dst_is_dir = path.is_dir();
+                    Question::Conflict { src: path.clone(), dst: path, src_size: 2_400_000, dst_size: 1_800_000, src_mtime: now - 600, dst_mtime: now - 86_400 * 3, dst_is_dir }
+                }
+                _ => return Err(usage.into()),
+            };
+            super::jobs::show_question(w.win.upcast_ref(), question);
+        }
         #[cfg(not(windows))]
         "fake-wipe-progress" => {
             // fake-wipe-progress <done> : <total>: a later report of the overwrite fake-wipe showed, as the
