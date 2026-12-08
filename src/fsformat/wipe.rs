@@ -125,12 +125,12 @@ pub fn overwrite(device: &Path, with: Wipe, mut progress: Option<File>, stop: Op
     let mut target = options.open(device).map_err(|e| format!("{} could not be opened to be overwritten: {e}", device.display()))?;
     let total = target.seek(SeekFrom::End(0)).map_err(|e| format!("the size of {} could not be read: {e}", device.display()))?;
     target.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-    let mut report = |done: u64| {
+    let mut report = |done: u64, total: u64| {
         if let Some(file) = progress.as_mut() {
             let _ = file.seek(SeekFrom::Start(0)).and_then(|_| file.write_all(progress_text(done, total).as_bytes()));
         }
     };
-    report(0);
+    report(0, total);
     let mut buffer = vec![0u8; CHUNK];
     let (mut done, mut unflushed) = (0u64, 0u64);
     while done < total {
@@ -142,16 +142,54 @@ pub fn overwrite(device: &Path, with: Wipe, mut progress: Option<File>, stop: Op
         if with == Wipe::Random {
             fill_random(&mut buffer[..size])?;
         }
-        target.write_all(&buffer[..size]).map_err(|e| format!("writing {} failed after {}: {e}", device.display(), crate::fs::format::human_size(done)))?;
-        done += size as u64;
+        let (written, ended) = write_until_end(&mut target, &buffer[..size]).map_err(|e| format!("writing {} failed after {}: {e}", device.display(), crate::fs::format::human_size(done)))?;
+        done += written as u64;
+        if ended {
+            // The device ended before the size it reported: every byte it has is written, which is the whole
+            // overwrite, so the run goes on as if it had reached the end it named.
+            if done == 0 {
+                return Err(format!("{} took nothing: it reports itself full.", device.display()));
+            }
+            target.sync_data().map_err(|e| format!("{} did not take what was written: {e}", device.display()))?;
+            report(done, done);
+            return Ok(done);
+        }
         unflushed += size as u64;
         if unflushed >= FLUSH_EVERY || done == total {
             target.sync_data().map_err(|e| format!("{} did not take what was written: {e}", device.display()))?;
             unflushed = 0;
-            report(done);
+            report(done, total);
         }
     }
     Ok(total)
+}
+
+/// Writes all of `bytes` unless the device ends first: how much it wrote and whether it reached the end. A
+/// block device answers a write at or past its end with "no space left" (some kernels and card readers with
+/// "file too large"); everything before that is written, so it is the end of the device and not a failure.
+fn write_until_end(target: &mut impl Write, mut bytes: &[u8]) -> std::io::Result<(usize, bool)> {
+    let mut written = 0;
+    while !bytes.is_empty() {
+        match target.write(bytes) {
+            Ok(0) => return Ok((written, true)),
+            Ok(n) => {
+                written += n;
+                bytes = &bytes[n..];
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) if is_device_end(&e) => return Ok((written, true)),
+            Err(e) => return Err(e),
+        }
+    }
+    Ok((written, false))
+}
+
+fn is_device_end(e: &std::io::Error) -> bool {
+    #[cfg(unix)]
+    if matches!(e.raw_os_error(), Some(libc::ENOSPC) | Some(libc::EFBIG)) {
+        return true;
+    }
+    matches!(e.kind(), std::io::ErrorKind::StorageFull | std::io::ErrorKind::FileTooLarge)
 }
 
 #[cfg(unix)]
@@ -174,6 +212,32 @@ fn fill_random(buffer: &mut [u8]) -> Result<(), String> {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    /// A device that takes `room` bytes and then answers as a block device past its end does.
+    struct Ends { room: usize, took: Vec<u8>, error: i32 }
+    impl Write for Ends {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let n = bytes.len().min(self.room - self.took.len());
+            if n == 0 { return Err(std::io::Error::from_raw_os_error(self.error)); }
+            self.took.extend_from_slice(&bytes[..n]);
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    #[test]
+    fn a_device_that_ends_before_its_size_is_written_to_its_end_and_not_failed() {
+        for error in [libc::ENOSPC, libc::EFBIG] {
+            let mut device = Ends { room: 1000, took: Vec::new(), error };
+            assert_eq!(write_until_end(&mut device, &[7u8; 600]).unwrap(), (600, false));
+            assert_eq!(write_until_end(&mut device, &[7u8; 600]).unwrap(), (400, true));
+            assert_eq!(write_until_end(&mut device, &[7u8; 600]).unwrap(), (0, true));
+            assert_eq!(device.took, vec![7u8; 1000]);
+        }
+        // Any other error is still a failure.
+        let mut broken = Ends { room: 0, took: Vec::new(), error: libc::EIO };
+        assert!(write_until_end(&mut broken, &[1]).is_err());
+    }
 
     #[test]
     fn the_pace_names_the_speed_and_the_time_left_at_it() {
