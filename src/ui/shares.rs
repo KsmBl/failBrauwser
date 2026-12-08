@@ -325,17 +325,11 @@ pub fn offer_reconnect(w: &Window, root: &Path) {
     if !first {
         return;
     }
-    let d = gtk::MessageDialog::new(
-        Some(&w.win),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        gtk::MessageType::Warning,
-        gtk::ButtonsType::None,
-        &format!("“{}” is not responding", gvfs::share_name(root)),
-    );
     #[cfg(unix)]
-    d.set_secondary_text(Some("The server or the GVfs service in between stopped answering. Reconnecting mounts the share again."));
+    let said = "The server or the GVfs service in between stopped answering. Reconnecting mounts the share again.";
     #[cfg(windows)]
-    d.set_secondary_text(Some("The server stopped answering. Reconnecting drops its session and enters the share again."));
+    let said = "The server stopped answering. Reconnecting drops its session and enters the share again.";
+    let d = super::util::message_window(Some(w.win.upcast_ref()), "Share Not Responding", &super::util::message_icon(gtk::MessageType::Warning), &format!("“{}” is not responding", gvfs::share_name(root)), said, true);
     d.add_button("_Cancel", gtk::ResponseType::Cancel);
     d.add_button("_Reconnect", gtk::ResponseType::Accept);
     d.set_default_response(gtk::ResponseType::Accept);
@@ -348,7 +342,7 @@ pub fn offer_reconnect(w: &Window, root: &Path) {
             reconnect(&w, &root, false);
         }
     });
-    d.show();
+    d.show_all();
 }
 
 /// Drops the session to the share (over WNet, never through the hung path), signs in again
@@ -448,17 +442,15 @@ fn reconnect(w: &Rc<Window>, root: &Path, restarted: bool) {
 /// has no such layer between the redirector and the server, so there is nothing to restart.
 #[cfg(unix)]
 fn offer_restart(w: &Rc<Window>, root: &Path) {
-    let d = gtk::MessageDialog::new(
-        Some(&w.win),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        gtk::MessageType::Warning,
-        gtk::ButtonsType::None,
+    let d = super::util::message_window(
+        Some(w.win.upcast_ref()),
+        "Share Not Responding",
+        &super::util::message_icon(gtk::MessageType::Warning),
         &format!("“{}” is still not responding", gvfs::share_name(root)),
-    );
-    d.set_secondary_text(Some(
         "The share is mounted, but the GVfs service that shows it as a folder (gvfsd-fuse) seems stuck. \
          Restarting GVfs gets it going again; other network shares are disconnected and may ask for their password.",
-    ));
+        true,
+    );
     d.add_button("_Cancel", gtk::ResponseType::Cancel);
     d.add_button("Restart _GVfs", gtk::ResponseType::Accept);
     let weak = Rc::downgrade(w);
@@ -488,7 +480,7 @@ fn offer_restart(w: &Rc<Window>, root: &Path) {
             reconnect(&w, &root, true);
         });
     });
-    d.show();
+    d.show_all();
 }
 
 #[cfg(test)]

@@ -225,16 +225,11 @@ pub fn choose_application(parent: &gtk::Window, files: &[gio::File]) {
 }
 
 pub fn show_error(parent: &impl IsA<gtk::Window>, title: &str, detail: &str) {
-    let d = gtk::MessageDialog::new(
-        Some(parent),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        gtk::MessageType::Error,
-        gtk::ButtonsType::Close,
-        title,
-    );
-    d.set_secondary_text(Some(detail));
+    let d = message_window(Some(parent.upcast_ref()), message_title(gtk::MessageType::Error), &message_icon(gtk::MessageType::Error), title, detail, true);
+    d.add_button("_Close", gtk::ResponseType::Close);
+    d.set_default_response(gtk::ResponseType::Close);
     d.connect_response(|d, _| d.close());
-    d.show();
+    d.show_all();
 }
 
 /// A network address such as `smb://host/share` or `sftp://host/dir`: anything with a
@@ -360,6 +355,73 @@ pub fn close_menu_on_presses_over(menu: &gtk::Menu, main: &impl IsA<gtk::Widget>
         }
         glib::Propagation::Proceed
     });
+}
+
+/// The widget name of every message window, so the self-test finds one by the words it shows.
+pub const MESSAGE_WINDOW: &str = "message-window";
+
+/// The icon a message of this kind shows at its top.
+pub fn message_icon(kind: gtk::MessageType) -> gio::Icon {
+    let name = match kind {
+        gtk::MessageType::Error => "dialog-error",
+        gtk::MessageType::Warning => "dialog-warning",
+        gtk::MessageType::Question => "dialog-question",
+        _ => "dialog-information",
+    };
+    gio::ThemedIcon::new(name).upcast()
+}
+
+/// The word a message of this kind carries in its title bar.
+pub fn message_title(kind: gtk::MessageType) -> &'static str {
+    match kind {
+        gtk::MessageType::Error => "Error",
+        gtk::MessageType::Warning => "Warning",
+        gtk::MessageType::Question => "Question",
+        _ => "Information",
+    }
+}
+
+/// The icon and the name or words a window is about, big and bold, as the Properties window's header shows
+/// them. A long heading wraps.
+pub fn heading_row(icon: &gio::Icon, text: &str) -> gtk::Box {
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    header.pack_start(&gtk::Image::from_gicon(icon, gtk::IconSize::Dialog), false, false, 0);
+    let name = gtk::Label::new(None);
+    name.set_markup(&format!("<big><b>{}</b></big>", glib::markup_escape_text(text)));
+    name.set_xalign(0.0);
+    name.set_line_wrap(true);
+    name.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
+    name.set_max_width_chars(48);
+    header.pack_start(&name, true, true, 0);
+    header
+}
+
+/// Words in a message window: left-aligned and wrapped.
+pub fn message_text(words: &str) -> gtk::Label {
+    let l = gtk::Label::new(Some(words));
+    l.set_xalign(0.0);
+    l.set_line_wrap(true);
+    l.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
+    l.set_max_width_chars(56);
+    l
+}
+
+/// A message or a question in a window built like the Properties window: the title in its title bar, the icon
+/// and the heading at the top, the words below it, and the buttons the caller adds at the bottom right. More
+/// rows go into its `content_area()`; it is shown with `show_all()`.
+pub fn message_window(parent: Option<&gtk::Window>, title: &str, icon: &gio::Icon, heading: &str, text: &str, modal: bool) -> gtk::Dialog {
+    let flags = if modal { gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT } else { gtk::DialogFlags::DESTROY_WITH_PARENT };
+    let d = gtk::Dialog::with_buttons(Some(title), parent, flags, &[]);
+    d.set_widget_name(MESSAGE_WINDOW);
+    d.set_resizable(false);
+    let area = d.content_area();
+    area.set_border_width(12);
+    area.set_spacing(12);
+    area.pack_start(&heading_row(icon, heading), false, false, 0);
+    if !text.is_empty() {
+        area.pack_start(&message_text(text), false, false, 0);
+    }
+    d
 }
 
 /// What a text question shows above its field: the icon and name of what it is about, as the
@@ -523,19 +585,13 @@ pub fn ask_name_taken(parent: &impl IsA<gtk::Window>, name: &str, place: &str, f
             return;
         }
     }
-    let d = gtk::MessageDialog::new(
-        Some(parent),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        gtk::MessageType::Warning,
-        gtk::ButtonsType::None,
-        &format!("“{name}” already exists"),
-    );
     let detail = if folder {
-        format!("A folder with this name is already in “{place}”. Overwriting it deletes that folder and everything in it.")
+        format!("“{name}” already exists. A folder with this name is already in “{place}”. Overwriting it deletes that folder and everything in it.")
     } else {
-        format!("A file with this name is already in “{place}”. Overwriting it replaces that file.")
+        format!("“{name}” already exists. A file with this name is already in “{place}”. Overwriting it replaces that file.")
     };
-    d.set_secondary_text(Some(&detail));
+    let icon = if folder { folder_icon() } else { icon_for_type(&gio::content_type_guess(Some(name), None).0) };
+    let d = message_window(Some(parent.upcast_ref()), "Name Taken", &icon, name, &detail, true);
     d.add_button("_Cancel", gtk::ResponseType::Cancel);
     d.add_button("_Rename…", gtk::ResponseType::Other(1));
     if let Some(b) = d.add_button("_Overwrite", gtk::ResponseType::Other(0)).downcast_ref::<gtk::Button>() {
@@ -556,7 +612,7 @@ pub fn ask_name_taken(parent: &impl IsA<gtk::Window>, name: &str, place: &str, f
             _ => NameTaken::Cancel,
         });
     });
-    d.show();
+    d.show_all();
 }
 
 /// Yes/No confirmation.
@@ -565,14 +621,7 @@ pub fn confirm(parent: &impl IsA<gtk::Window>, title: &str, detail: &str, ok_lab
         glib::idle_add_local_once(on_ok);
         return;
     }
-    let d = gtk::MessageDialog::new(
-        Some(parent),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        gtk::MessageType::Question,
-        gtk::ButtonsType::None,
-        title,
-    );
-    d.set_secondary_text(Some(detail));
+    let d = message_window(Some(parent.upcast_ref()), message_title(gtk::MessageType::Question), &message_icon(gtk::MessageType::Question), title, detail, true);
     d.add_button("_Cancel", gtk::ResponseType::Cancel);
     d.add_button(ok_label, gtk::ResponseType::Accept);
     d.set_default_response(gtk::ResponseType::Accept);
@@ -582,7 +631,7 @@ pub fn confirm(parent: &impl IsA<gtk::Window>, title: &str, detail: &str, ok_lab
         }
         d.close();
     });
-    d.show();
+    d.show_all();
 }
 
 #[cfg(test)]

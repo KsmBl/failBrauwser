@@ -281,8 +281,11 @@ pub fn install_prompts(app: &gtk::Application) {
             Ask::Password { target, again } => secret(&parent, &format!("Sign in to {target}"), if *again { "Wrong password — try again:" } else { "Password:" }, "_Sign in", tx),
             Ask::Passphrase { path } => secret(&parent, "Private key", &format!("Passphrase for {path}:"), "_Unlock", tx),
             Ask::HostKey { host, port, key } => {
-                let d = gtk::MessageDialog::new(Some(&parent), gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Warning, gtk::ButtonsType::None, &format!("Unknown host key for {host}:{port}"));
-                d.set_secondary_text(Some(&format!("Nobody has seen this key before. Accept it for good?\n\n{key}")));
+                let d = super::util::message_window(Some(&parent), "Unknown Host Key", &super::util::message_icon(gtk::MessageType::Warning), &format!("Unknown host key for {host}:{port}"), "Nobody has seen this key before. Accept it for good?", true);
+                let k = super::util::message_text(key);
+                k.set_selectable(true);
+                k.set_can_focus(false);
+                d.content_area().pack_start(&k, false, false, 0);
                 d.add_button("_Refuse", gtk::ResponseType::Cancel);
                 if let Some(b) = d.add_button("_Accept key", gtk::ResponseType::Other(0)).downcast_ref::<gtk::Button>() {
                     b.style_context().add_class("suggested-action");

@@ -367,7 +367,7 @@ fn find_dialog(text: &str) -> Option<gtk::Dialog> {
     let dialogs: Vec<gtk::Dialog> = gtk::Window::list_toplevels().into_iter().filter_map(|w| w.downcast::<gtk::Dialog>().ok()).filter(|d| d.is_visible()).collect();
     let said = |d: &gtk::Dialog| match d.downcast_ref::<gtk::MessageDialog>() {
         Some(m) => m.text().is_some_and(|t| t.contains(text)) || m.secondary_text().is_some_and(|t| t.contains(text)),
-        None => false,
+        None => d.widget_name() == super::util::MESSAGE_WINDOW && label_texts(d.upcast_ref()).iter().any(|t| t.contains(text)),
     };
     let titled = |d: &gtk::Dialog| d.title().is_some_and(|t| t.contains(text));
     let shows = |d: &gtk::Dialog| label_texts(d.upcast_ref()).iter().any(|t| t.contains(text));
@@ -1540,6 +1540,20 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
             let [with, done, total] = parts.as_slice() else { return Err(usage.into()) };
             let with = failbrauwser::fsformat::wipe::Wipe::parse(with).ok_or(usage)?;
             super::drives::show_fake_wipe(&w, label.trim(), with, done.parse().map_err(|_| usage)?, total.parse().map_err(|_| usage)?)?;
+        }
+        "show-message" => {
+            // show-message <error|warning|name-taken|git-confirm> <heading> : <words>: one of the message windows
+            // with these words (for a screenshot); its answer goes nowhere.
+            let usage = "usage: show-message <error|warning|name-taken|git-confirm> <heading> : <words>";
+            let (kind, rest) = arg.trim().split_once(' ').ok_or(usage)?;
+            let (heading, words) = rest.split_once(" : ").ok_or(usage)?;
+            match kind {
+                "error" => super::util::show_error(&w.win, heading, words),
+                "warning" => super::resume::tell(&w, gtk::MessageType::Warning, heading, words),
+                "name-taken" => super::util::ask_name_taken(&w.win, heading, words, false, |_| {}),
+                "git-confirm" => super::vcs::dialog::confirm(&w.win, heading, words, "_Yes", || {}),
+                _ => return Err(usage.into()),
+            }
         }
         "show-question" => {
             // show-question <trash|error|conflict> <path> [: <message>]: the window a job asks that question in,

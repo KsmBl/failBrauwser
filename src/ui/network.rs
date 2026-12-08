@@ -506,13 +506,10 @@ impl NetworkPage {
         use failbrauwser::servers::{self, KINDS, Parts};
         let Some((w, _)) = self.context() else { return };
         let parts = existing.as_ref().and_then(|s| servers::parse_uri(&s.uri)).unwrap_or(Parts { scheme: "sftp".into(), ..Default::default() });
-        let d = gtk::MessageDialog::new(
-            Some(&w.win),
-            gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-            gtk::MessageType::Other,
-            gtk::ButtonsType::None,
-            if existing.is_some() { "Edit Server" } else { "Add Server" },
-        );
+        let title = if existing.is_some() { "Edit Server" } else { "Add Server" };
+        let heading = existing.as_ref().map_or_else(|| "New server".to_string(), |s| s.name.clone());
+        let icon: gio::Icon = gio::ThemedIcon::new("network-server").upcast();
+        let d = super::util::message_window(Some(w.win.upcast_ref()), title, &icon, &heading, "", true);
         d.add_button("_Cancel", gtk::ResponseType::Cancel);
         d.add_button(if existing.is_some() { "_Save" } else { "_Add" }, gtk::ResponseType::Ok);
         d.set_default_response(gtk::ResponseType::Ok);
@@ -585,9 +582,7 @@ impl NetworkPage {
         grid.attach(&ssh_label, 0, 2, 1, 1);
         grid.attach(&ssh, 1, 2, 1, 1);
         grid.attach(&ssh_info, 1, 3, 1, 1);
-        if let Ok(area) = d.message_area().downcast::<gtk::Box>() {
-            area.pack_start(&grid, false, false, 0);
-        }
+        d.content_area().pack_start(&grid, false, false, 0);
         let current = {
             let (kind, host, port, user, folder) = (kind.clone(), host.clone(), port.clone(), user.clone(), folder.clone());
             move || Parts {
