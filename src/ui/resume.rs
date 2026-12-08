@@ -224,13 +224,13 @@ fn go_on_with(w: &Window, j: Journal) {
 /// Asks whether to go on with a job a run that ended left in the middle.
 fn offer(w: &Rc<Window>, j: Journal) {
     let done = j.done_count();
-    let d = gtk::MessageDialog::new(Some(&w.win), gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Question, gtk::ButtonsType::None, "Continue an interrupted job?");
     let finished = match done {
         0 => String::new(),
         1 => " One file was finished and is not copied again.".to_string(),
         n => format!(" {n} files were finished and are not copied again."),
     };
-    d.set_secondary_text(Some(&format!("{} stopped when failBrauwser closed before it was done.{finished} Continue where it stopped?", describe(&j))));
+    let said = format!("{} stopped when failBrauwser closed before it was done.{finished} Continue where it stopped?", describe(&j));
+    let d = super::util::message_window(Some(w.win.upcast_ref()), "Interrupted Job", &super::util::message_icon(gtk::MessageType::Question), "Continue an interrupted job?", &said, false);
     d.add_button("_Discard", gtk::ResponseType::Reject);
     d.add_button("_Later", gtk::ResponseType::Cancel);
     d.add_button("_Continue", gtk::ResponseType::Accept);
@@ -254,14 +254,15 @@ fn offer(w: &Rc<Window>, j: Journal) {
         }
         d.close();
     });
-    d.show();
+    d.show_all();
 }
 
-fn tell(w: &Window, kind: gtk::MessageType, title: &str, detail: &str) {
-    let d = gtk::MessageDialog::new(Some(&w.win), gtk::DialogFlags::DESTROY_WITH_PARENT, kind, gtk::ButtonsType::Close, title);
-    d.set_secondary_text(Some(detail));
+pub(super) fn tell(w: &Window, kind: gtk::MessageType, title: &str, detail: &str) {
+    let d = super::util::message_window(Some(w.win.upcast_ref()), super::util::message_title(kind), &super::util::message_icon(kind), title, detail, false);
+    d.add_button("_Close", gtk::ResponseType::Close);
+    d.set_default_response(gtk::ResponseType::Close);
     d.connect_response(|d, _| d.close());
-    d.show();
+    d.show_all();
 }
 
 #[cfg(test)]

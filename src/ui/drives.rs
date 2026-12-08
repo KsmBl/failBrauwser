@@ -1502,10 +1502,11 @@ fn remove_device_icon(w: &Rc<Window>, v: &Volume) {
 /// which files stand, which were kept and why — is the point of the verb, not a side note.
 fn notice(w: &Weak<Window>, title: &str, detail: &str) {
     if let Some(w) = w.upgrade() {
-        let d = gtk::MessageDialog::new(Some(&w.win), gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT, gtk::MessageType::Info, gtk::ButtonsType::Close, title);
-        d.set_secondary_text(Some(detail));
+        let d = super::util::message_window(Some(w.win.upcast_ref()), super::util::message_title(gtk::MessageType::Info), &super::util::message_icon(gtk::MessageType::Info), title, detail, true);
+        d.add_button("_Close", gtk::ResponseType::Close);
+        d.set_default_response(gtk::ResponseType::Close);
         d.connect_response(|d, _| d.close());
-        d.show();
+        d.show_all();
     }
 }
 
