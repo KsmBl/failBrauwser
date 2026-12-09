@@ -167,6 +167,7 @@ pub fn overwrite(device: &Path, with: Wipe, mut progress: Option<File>, stop: Op
 /// Writes all of `bytes` unless the device ends first: how much it wrote and whether it reached the end. A
 /// block device answers a write at or past its end with "no space left" (some kernels and card readers with
 /// "file too large"); everything before that is written, so it is the end of the device and not a failure.
+#[cfg(unix)]
 fn write_until_end(target: &mut impl Write, mut bytes: &[u8]) -> std::io::Result<(usize, bool)> {
     let mut written = 0;
     while !bytes.is_empty() {
@@ -184,6 +185,7 @@ fn write_until_end(target: &mut impl Write, mut bytes: &[u8]) -> std::io::Result
     Ok((written, false))
 }
 
+#[cfg(unix)]
 fn is_device_end(e: &std::io::Error) -> bool {
     #[cfg(unix)]
     if matches!(e.raw_os_error(), Some(libc::ENOSPC) | Some(libc::EFBIG)) {

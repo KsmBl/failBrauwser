@@ -18,8 +18,9 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
     if (-not (Test-Path $vcvars)) {
         $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
         if (Test-Path $vswhere) {
-            $install = & $vswhere -latest -property installationPath
-            $vcvars = Join-Path $install 'VC\Auxiliary\Build\vcvarsall.bat'
+            # -prerelease and -products * also find Insiders/Preview and Build Tools installs.
+            $install = & $vswhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+            if ($install) { $vcvars = Join-Path $install 'VC\Auxiliary\Build\vcvarsall.bat' }
         }
     }
     if (Test-Path $vcvars) {
