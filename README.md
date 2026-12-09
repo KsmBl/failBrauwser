@@ -129,7 +129,8 @@ appear: [docs/TOOL-STARTS.md](docs/TOOL-STARTS.md) lists every start, on both sy
 bounds it.
 
 `winpack\bootstrap.ps1` fetches the pinned GTK stack (list in `winpack\packages.txt`) into
-`winpack\sysroot` from the MSYS2 repository named in `winpack\mirror.txt` — `repo.msys2.org` by default; point it at any reachable MSYS2 tree — and
+`winpack\sysroot` from the MSYS2 repository named in `winpack\mirror.txt` — `repo.msys2.org` by default;
+point it at any reachable MSYS2 tree — and
 `winpack\genimports.ps1` makes its MSVC import libraries; `winpack\build.ps1 -Release` is the
 plain build without packaging. Uninstalling is deleting that folder and the Start Menu entry.
 On Linux, `winpack/cross/setup.sh` and `winpack/cross/env.sh` build the same Windows program and
