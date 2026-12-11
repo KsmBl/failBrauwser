@@ -201,7 +201,7 @@ impl Helper {
 const BROWSABLE_SUFFIXES: &[&str] = &[
     ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tar.lz", ".tar.lzma", ".tar.lz4", ".tar.z", ".tgz", ".tbz",
     ".tbz2", ".txz", ".tzst", ".tlz", ".zip", ".7z", ".rar", ".tar", ".cpio", ".ar", ".deb", ".rpm", ".cab", ".lzh",
-    ".lha", ".arj", ".cbz", ".cbr", ".cb7", ".cbt", ".xar", ".wim", ".zpaq", ".ace", ".zoo", ".arc", ".sit", ".sitx",
+    ".lha", ".arj", ".cbz", ".cbr", ".cb7", ".cbt", ".epub", ".xar", ".wim", ".zpaq", ".ace", ".zoo", ".arc", ".sit", ".sitx",
     ".gz", ".bz2", ".xz", ".zst", ".lz", ".lzma", ".lz4",
     // Disc images (ISO 9660 with Rock Ridge / Joliet names).
     ".iso",
@@ -216,7 +216,7 @@ const NOT_BY_NAME: &[&str] = &[
     ".doc", ".docx", ".docm", ".dot", ".dotx", ".dotm", ".xls", ".xlsx", ".xlsm", ".xlt", ".xltx", ".xltm", ".ppt",
     ".pptx", ".pptm", ".pps", ".ppsx", ".ppsm", ".pot", ".potx", ".potm", ".odt", ".ods", ".odp", ".vsdx", ".vsdm",
     ".vssx", ".vssm", ".vstx", ".vstm", ".one", ".onetoc2", ".pub", ".wpd", ".wp", ".wp5", ".wp6", ".wp7", ".pmd",
-    ".xps", ".oxps", ".pdf", ".epub", ".mobi", ".azw", ".azw3", ".fb2", ".lit", ".chm", ".prc", ".msg", ".eml",
+    ".xps", ".oxps", ".pdf", ".mobi", ".azw", ".azw3", ".fb2", ".lit", ".chm", ".prc", ".msg", ".eml",
     ".mbox", ".mbx", ".pst", ".ost", ".sketch", ".ai", ".fla", ".swf", ".swc", ".fig", ".dxf", ".dae", ".3ds", ".obj",
     ".ply", ".stl", ".tnef",
     // Pictures, fonts, media.
@@ -273,6 +273,9 @@ mod tests {
         assert!(is_browsable_name("ubuntu-26.04-desktop-amd64.ISO"));
         assert!(!is_browsable_name(".zip"));
         assert!(!is_browsable_name("doc.odt"));
+        // An EPUB is a ZIP of the book's pages and pictures, and opens as a folder like one.
+        assert!(is_browsable_name("Buch.EPUB"));
+        assert!(!is_browsable_name("book.mobi"));
         assert!(!is_browsable_name("zip"));
         // Everything else the library knows, unless another program owns it.
         assert!(is_browsable_name("disk.vhdx"));

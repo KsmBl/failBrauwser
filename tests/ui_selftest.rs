@@ -871,6 +871,34 @@ with zipfile.ZipFile("{w}/test.zip", "w", zipfile.ZIP_DEFLATED) as z:
     });
 }
 
+#[test]
+fn an_epub_is_entered_like_a_zip() {
+    if !failbrauwser::archive::client::locate_helper().is_file() {
+        eprintln!("fb-archive helper not built, skipping");
+        return;
+    }
+    run("epub.fbt", |t| {
+        let w = t.join("w");
+        std::fs::create_dir_all(&w).unwrap();
+        // The shape every EPUB has: `mimetype` first and stored, the container that names the package, and the
+        // book's own files beside it.
+        let script = format!(
+            r#"
+import zipfile
+with zipfile.ZipFile("{w}/book.epub", "w") as z:
+    z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+    z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>', compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr("OEBPS/content.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"/>', compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr("OEBPS/chapter1.xhtml", "<html><body><p>Kapitel 1</p></body></html>", compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr("OEBPS/cover.jpg", b"\xff\xd8\xff\xe0 not a real picture", compress_type=zipfile.ZIP_STORED)
+"#,
+            w = pysafe(&w)
+        );
+        let ok = std::process::Command::new(python()).arg("-c").arg(script).status().unwrap();
+        assert!(ok.success());
+    });
+}
+
 /// Open With on files inside an archive: a real application is started with real files, and its
 /// edits are saved back.
 #[test]

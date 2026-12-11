@@ -660,7 +660,9 @@ way: archives (ZIP, 7-Zip, RAR, TAR, CAB, LHA, ARJ, StuffIt, …), compressed fi
 NTFS, HFS+, SquashFS, VHD/VHDX, VMDK, QCOW2, VDI, UDF, …) and packages (`.deb`, `.rpm`,
 `.whl`, …). A file without a suffix, or with one that says nothing (`.bin`, `.img`, `.dat`),
 opens as a folder too when the library recognises its contents and no application is set up
-for it. Files that belong to another program — office documents, e-books, pictures, fonts,
+for it. EPUB e-books (`.epub`) and comic books (`.cbz`, `.cbr`, …) open as a folder as well,
+showing the pages, pictures and styles they are made of; *Open With* still hands them to a
+reader. Other files that belong to another program — office documents, other e-books, pictures, fonts,
 programs and installers, databases — still open with that program; the *Open as* submenu's
 *Archive* entry shows what is inside them instead, and inside audio and video files too.
 *Extract Here*, *Extract To…* and
