@@ -1,0 +1,13 @@
+# An EPUB is entered like a ZIP: the book's files are its rows, its folders open, and a page opens from it.
+open $T/w
+select book.epub
+activate
+expect-location $T/w/book.epub
+expect-rows 3
+wait-row mimetype
+wait-row META-INF
+wait-row OEBPS
+open $T/w/book.epub/OEBPS
+wait-row chapter1.xhtml
+wait-row cover.jpg
+expect-rows 3
