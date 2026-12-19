@@ -12,8 +12,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::mpsc;
+use std::sync::{Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 /// How long a share may take to answer before it counts as not responding.
@@ -122,14 +121,17 @@ pub fn not_responding_share(e: &io::Error) -> Option<PathBuf> {
 
 #[derive(Default)]
 struct Share {
-    /// A probe thread has not come back yet (with its generation).
-    pending: Option<u64>,
+    /// A probe thread is currently running on this share (with its generation).
+    in_flight: Option<u64>,
+    /// The in-flight probe has already timed out and is still stuck: fail later callers fast.
+    hung: bool,
     generation: u64,
     free: Option<(u64, Instant)>,
     free_pending: bool,
 }
 
 static SHARES: Mutex<Option<HashMap<PathBuf, Share>>> = Mutex::new(None);
+static WAIT: Condvar = Condvar::new();
 
 fn with_share<T>(root: &Path, f: impl FnOnce(&mut Share) -> T) -> T {
     let mut all = SHARES.lock().unwrap();
@@ -145,40 +147,70 @@ pub fn check(p: &Path, timeout: Duration) -> io::Result<()> {
 
 fn check_with(p: &Path, timeout: Duration, probe: impl FnOnce(&Path) -> io::Result<()> + Send + 'static) -> io::Result<()> {
     let Some(root) = share_root(p) else { return Ok(()) };
-    let generation = with_share(&root, |s| {
-        if s.pending.is_some() {
-            return None;
+    let deadline = Instant::now() + timeout;
+    let generation = {
+        let mut all = SHARES.lock().unwrap();
+        loop {
+            let s = all.get_or_insert_with(HashMap::new).entry(root.clone()).or_default();
+            if s.hung {
+                return Err(not_responding(root));
+            }
+            if s.in_flight.is_none() {
+                s.generation += 1;
+                s.in_flight = Some(s.generation);
+                s.hung = false;
+                break s.generation;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(not_responding(root));
+            }
+            all = WAIT.wait_timeout(all, remaining).unwrap().0;
         }
-        s.generation += 1;
-        s.pending = Some(s.generation);
-        Some(s.generation)
-    });
-    let Some(generation) = generation else { return Err(not_responding(root)) };
+    };
     let (tx, rx) = mpsc::channel();
     let (path, r2) = (p.to_path_buf(), root.clone());
-    std::thread::Builder::new()
-        .name("fb-share-probe".into())
-        .spawn(move || {
-            let res = probe(&path);
-            with_share(&r2, |s| {
-                if s.pending == Some(generation) {
-                    s.pending = None;
+    if let Err(err) = std::thread::Builder::new().name("fb-share-probe".into()).spawn(move || {
+        let res = probe(&path);
+        with_share(&r2, |s| {
+            if s.in_flight == Some(generation) {
+                s.in_flight = None;
+                s.hung = false;
+                WAIT.notify_all();
+            }
+        });
+        let _ = tx.send(res);
+    }) {
+        with_share(&root, |s| {
+            if s.in_flight == Some(generation) {
+                s.in_flight = None;
+                s.hung = false;
+                WAIT.notify_all();
+            }
+        });
+        return Err(io::Error::other(err));
+    }
+    match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(res) => res,
+        Err(_) => {
+            with_share(&root, |s| {
+                if s.in_flight == Some(generation) {
+                    s.hung = true;
+                    WAIT.notify_all();
                 }
             });
-            let _ = tx.send(res);
-        })
-        .map_err(io::Error::other)?;
-    match rx.recv_timeout(timeout) {
-        Ok(res) => res,
-        Err(_) => Err(not_responding(root)),
+            Err(not_responding(root))
+        }
     }
 }
 
 /// Forgets that a share hung (after it was mounted again): the next check asks afresh.
 pub fn forget(root: &Path) {
     with_share(root, |s| {
-        s.pending = None;
+        s.in_flight = None;
+        s.hung = false;
         s.free = None;
+        WAIT.notify_all();
     });
 }
 
@@ -188,7 +220,7 @@ pub fn free_space_cached(dir: &Path, read: fn(&Path) -> Option<u64>) -> Option<u
     let root = share_root(dir)?;
     let (cached, start) = with_share(&root, |s| {
         let fresh = s.free.is_some_and(|(_, t)| t.elapsed() < Duration::from_secs(60));
-        let start = !fresh && !s.free_pending && s.pending.is_none();
+        let start = !fresh && !s.free_pending && !s.hung;
         if start {
             s.free_pending = true;
         }
@@ -286,5 +318,53 @@ mod tests {
         // Errors of the file system come through as they are.
         let e = check_with(&p, Duration::from_secs(5), |_| Err(io::Error::from(io::ErrorKind::NotFound))).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    #[cfg(unix)] // exercises the concurrent share probe path without touching a real mount
+    fn concurrent_checks_on_a_healthy_share_wait_instead_of_timing_out() {
+        let p1 = fuse_root().join("sftp:host=concurrent-healthy").join("a");
+        let p2 = fuse_root().join("sftp:host=concurrent-healthy").join("b");
+        let (started_tx, started_rx) = mpsc::channel::<()>();
+        let (release_tx, release_rx) = mpsc::channel::<()>();
+
+        let p1_clone = p1.clone();
+        let t1 = std::thread::spawn(move || {
+            check_with(&p1_clone, Duration::from_secs(5), move |_| {
+                let _ = started_tx.send(());
+                let _ = release_rx.recv();
+                Ok(())
+            })
+        });
+        started_rx.recv().unwrap();
+
+        let p2_clone = p2.clone();
+        let t2 = std::thread::spawn(move || check_with(&p2_clone, Duration::from_secs(5), |_| Ok(())));
+        // Give t2 time to enter check_with while t1's probe is still in flight.
+        std::thread::sleep(Duration::from_millis(30));
+        release_tx.send(()).unwrap();
+
+        assert!(t1.join().unwrap().is_ok());
+        assert!(t2.join().unwrap().is_ok(), "a concurrent probe on a healthy share must wait, not fail with NotResponding");
+
+        // A shorter-timeout waiter giving up behind a slower healthy probe must not poison the share.
+        let p3 = fuse_root().join("sftp:host=concurrent-short-wait").join("a");
+        let p4 = fuse_root().join("sftp:host=concurrent-short-wait").join("b");
+        let (s2_tx, s2_rx) = mpsc::channel::<()>();
+        let (r2_tx, r2_rx) = mpsc::channel::<()>();
+        let p3_clone = p3.clone();
+        let t3 = std::thread::spawn(move || {
+            check_with(&p3_clone, Duration::from_secs(5), move |_| {
+                let _ = s2_tx.send(());
+                let _ = r2_rx.recv();
+                Ok(())
+            })
+        });
+        s2_rx.recv().unwrap();
+        let e = check_with(&p4, Duration::from_millis(40), |_| Ok(())).unwrap_err();
+        assert_eq!(not_responding_share(&e), share_root(&p4));
+        r2_tx.send(()).unwrap();
+        assert!(t3.join().unwrap().is_ok());
+        assert!(check_with(&p4, Duration::from_secs(5), |_| Ok(())).is_ok());
     }
 }

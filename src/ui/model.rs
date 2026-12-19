@@ -112,6 +112,20 @@ impl Item {
             Item::Remote(n) => n.is_dir,
         }
     }
+    /// The location this folder opens as. For entries on disk this is the entry's own path
+    /// rather than `parent.child(name)`, so activating or targeting a row while a slow GVfs
+    /// load is in flight can never append the folder's name twice (`Shows/Shows`).
+    pub fn folder_location(&self, parent: &failbrauwser::location::Location) -> Option<failbrauwser::location::Location> {
+        if !self.is_dir_like() {
+            return None;
+        }
+        match self {
+            Item::Fs(e) | Item::Found(e, _) => Some(failbrauwser::location::Location::Dir(e.path.clone())),
+            Item::Archive(_) | Item::Remote(_) => parent.child(&self.display_name()),
+            Item::FoundInArchive(a, n, _) => Some(failbrauwser::location::Location::Archive(a.with_inner(&n.path))),
+            Item::Trash(..) => None,
+        }
+    }
     pub fn is_hidden(&self) -> bool {
         match self {
             Item::Fs(e) => e.is_hidden(),
@@ -402,5 +416,24 @@ mod tests {
     fn ranks_follow_natural_order() {
         let names = ["b10", "b2", "A"];
         assert_eq!(ranks(names.iter().copied()), vec![2, 1, 0]);
+    }
+
+    #[test]
+    fn folder_location_uses_disk_entry_path_even_when_parent_already_moved() {
+        use failbrauwser::location::{ArchiveLoc, Location};
+        let d = tempfile::tempdir().unwrap();
+        let shows = d.path().join("Shows");
+        std::fs::create_dir(&shows).unwrap();
+        let entry = FileEntry::stat(&shows).unwrap();
+        let item = Item::Fs(entry);
+        // Simulate a stale parent row activated after pane.location() already moved into Shows:
+        // using the entry's own path keeps it at …/Shows instead of producing …/Shows/Shows.
+        assert_eq!(item.folder_location(&Location::Dir(shows.clone())), Some(Location::Dir(shows.clone())));
+        assert_eq!(item.folder_location(&Location::Dir(d.path().to_path_buf())), Some(Location::Dir(shows)));
+
+        // Non-disk archive folders continue to resolve relative to the parent location.
+        let arch_parent = Location::Archive(ArchiveLoc::root(d.path().join("a.zip")).with_inner("sub"));
+        let arch_dir = Item::Archive(ArchiveNode { path: "sub/inner".into(), name: "inner".into(), is_dir: true, size: 0, compressed: 0, mtime: None, encrypted: false, implied: false });
+        assert_eq!(arch_dir.folder_location(&arch_parent), Some(Location::Archive(ArchiveLoc::root(d.path().join("a.zip")).with_inner("sub/inner"))));
     }
 }

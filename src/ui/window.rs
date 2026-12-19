@@ -269,6 +269,9 @@ impl Window {
         });
 
         super::extensions::pane_created(self, &pane);
+        if self.chooser.borrow().is_some() {
+            pane.set_chooser_mode(true);
+        }
         let page = self.notebook.append_page(&pane.root, Some(&label_box));
         self.notebook.set_tab_reorderable(&pane.root, true);
         self.panes.borrow_mut().push(pane.clone());
@@ -507,7 +510,7 @@ impl Window {
         self.add_action("open-in-tab", |w| {
             let p = w.current_pane();
             for i in p.selected_items().iter().filter(|i| i.is_dir_like()) {
-                if let Some(l) = p.location().child(&i.display_name()) {
+                if let Some(l) = i.folder_location(&p.location()) {
                     w.add_tab(l, false);
                 }
             }

@@ -227,13 +227,33 @@ answer (Request *r)
       }
     }
   g_object_unref (file);
+  gboolean matched_filter = FALSE;
   if (r->filter)
     {
       GSList *filters = gtk_file_chooser_list_filters (chooser);
       for (GSList *f = filters; f; f = f->next)
-        if (g_strcmp0 (gtk_file_filter_get_name (f->data), r->filter) == 0)
-          gtk_file_chooser_set_filter (chooser, f->data);
+        {
+          const char *name = gtk_file_filter_get_name (f->data);
+          if (g_strcmp0 (name ? name : "", r->filter) == 0)
+            {
+              gtk_file_chooser_set_filter (chooser, f->data);
+              matched_filter = TRUE;
+              break;
+            }
+        }
       g_slist_free (filters);
+    }
+  if (!matched_filter && gtk_file_chooser_get_action (chooser) == GTK_FILE_CHOOSER_ACTION_OPEN)
+    {
+      GSList *filters = gtk_file_chooser_list_filters (chooser);
+      if (filters)
+        {
+          GtkFileFilter *all = gtk_file_filter_new ();
+          gtk_file_filter_set_name (all, "All files");
+          gtk_file_filter_add_pattern (all, "*");
+          gtk_file_chooser_set_filter (chooser, all);
+          g_slist_free (filters);
+        }
     }
   /* At most five seconds for GTK to read the folder. */
   r->wait_left = 250;

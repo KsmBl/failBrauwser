@@ -182,11 +182,30 @@ Implements `IBuildingBlock`.
 
 ### Namespace `Compression.Core.Crypto`
 
-[`AesCryptor`](#aescryptor) · [`AntiForensicSplitter`](#antiforensicsplitter) · [`Argon2`](#argon2) · [`Argon2.Variant`](#argon2variant) · [`Blowfish`](#blowfish) · [`Camellia`](#camellia) · [`Cast5`](#cast5) · [`KeyDerivation`](#keyderivation) · [`Kuznyechik`](#kuznyechik) · [`Luks1Header`](#luks1header) · [`Luks1KeySlot`](#luks1keyslot) · [`Luks1SectorCipher`](#luks1sectorcipher) · [`Rar15Cipher`](#rar15cipher) · [`Rar20Cipher`](#rar20cipher) · [`Rc4`](#rc4) · [`Serpent`](#serpent) · [`Twofish`](#twofish)
+[`AesBlockCipher`](#aesblockcipher) · [`AesCryptor`](#aescryptor) · [`AesKeyWrap`](#aeskeywrap) · [`AntiForensicSplitter`](#antiforensicsplitter) · [`Argon2`](#argon2) · [`Argon2.Variant`](#argon2variant) · [`BlockEncryptor128`](#blockencryptor128) · [`BlockTransform`](#blocktransform) · [`Blowfish`](#blowfish) · [`Camellia`](#camellia) · [`Cast5`](#cast5) · [`ChaCha20`](#chacha20) · [`Eax`](#eax) · [`Eax.SpanAction`](#eaxspanaction) · [`Ed25519`](#ed25519) · [`KeyDerivation`](#keyderivation) · [`Kuznyechik`](#kuznyechik) · [`Luks1Header`](#luks1header) · [`Luks1KeySlot`](#luks1keyslot) · [`Luks1SectorCipher`](#luks1sectorcipher) · [`ManagedAes`](#managedaes) · [`Ocb`](#ocb) · [`Poly1305`](#poly1305) · [`Rar15Cipher`](#rar15cipher) · [`Rar20Cipher`](#rar20cipher) · [`Rc4`](#rc4) · [`Scrypt`](#scrypt) · [`Serpent`](#serpent) · [`TripleDes`](#tripledes) · [`Twofish`](#twofish) · [`X25519`](#x25519)
+
+#### `AesBlockCipher`
+
+The AES block cipher (FIPS-197): 128-bit blocks and 128-, 192- or 256-bit keys, in this library's own code, so that no AES depends on what the operating system's cryptography offers.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AesBlockCipher` | `AesBlockCipher(ReadOnlySpan<byte> key)` | Expands a 16-, 24- or 32-byte key for both directions. |
+| `BlockSize` | `const int BlockSize` | The block size in bytes. |
+| `IsHardwareAccelerated` | `static bool IsHardwareAccelerated { get; }` | Whether the processor's AES instructions can be used here. |
+| `UsesHardware` | `bool UsesHardware { get; }` | Whether this key runs on the processor's AES instructions. |
+| `DecryptCbc` | `void DecryptCbc(Span<byte> blocks, Span<byte> iv)` | CBC decryption of whole blocks in place; `iv` ends as the last ciphertext block. |
+| `DecryptCfb` | `void DecryptCfb(Span<byte> blocks, Span<byte> iv)` | CFB decryption with 128-bit feedback of whole blocks in place; `iv` ends as the last ciphertext block. |
+| `Decrypt` | `void Decrypt(ReadOnlySpan<byte> input, Span<byte> output)` | Decrypts whole blocks, each on its own (ECB); `output` may be `input`. |
+| `Decrypt` | `void Decrypt(Span<byte> blocks)` | Decrypts whole blocks in place. |
+| `EncryptCbc` | `void EncryptCbc(Span<byte> blocks, Span<byte> iv)` | CBC encryption (SP 800-38A 6.2) of whole blocks in place; `iv` ends as the last ciphertext block. |
+| `EncryptCfb` | `void EncryptCfb(Span<byte> blocks, Span<byte> iv)` | CFB encryption with 128-bit feedback (SP 800-38A 6.3) of whole blocks in place; `iv` ends as the last ciphertext block. |
+| `Encrypt` | `void Encrypt(ReadOnlySpan<byte> input, Span<byte> output)` | Encrypts whole blocks, each on its own (ECB); `output` may be `input`. |
+| `Encrypt` | `void Encrypt(Span<byte> blocks)` | Encrypts whole blocks in place. |
 
 #### `AesCryptor`
 
-AES-256 encryption and decryption wrapper supporting CBC and CTR modes. Uses the system-provided AES implementation.
+AES-256 encryption and decryption wrapper supporting CBC and CTR modes. Runs on `ManagedAes`, this library's own AES, not the operating system's.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -197,6 +216,15 @@ AES-256 encryption and decryption wrapper supporting CBC and CTR modes. Uses the
 | `EncryptCbcNoPadding` | `static byte[] EncryptCbcNoPadding(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv)` | Encrypts data using AES-256-CBC with no padding. Input length must be a multiple of 16 bytes. |
 | `EncryptCbc` | `static byte[] EncryptCbc(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv)` | Encrypts data using AES-256-CBC with PKCS7 padding. |
 | `TransformCtr` | `static byte[] TransformCtr(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key, ReadOnlySpan<byte> nonce)` | Encrypts or decrypts data using AES-256-CTR mode. CTR mode is symmetric — the same operation encrypts and decrypts. |
+
+#### `AesKeyWrap`
+
+The AES key wrap algorithm of RFC 3394 (section 2.2, index-based form) with its default initial value `A6A6A6A6A6A6A6A6`: key data of 8n bytes (n ≥ 2) becomes 8(n + 1) bytes.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Unwrap` | `static byte[] Unwrap(ReadOnlySpan<byte> kek, ReadOnlySpan<byte> wrapped)` | Unwraps `wrapped` under `kek`. |
+| `Wrap` | `static byte[] Wrap(ReadOnlySpan<byte> kek, ReadOnlySpan<byte> keyData)` | Wraps `keyData` under the 16-, 24- or 32-byte `kek`. |
 
 #### `AntiForensicSplitter`
 
@@ -223,6 +251,22 @@ Argon2 (version 0x13) memory-hard key derivation, implemented from RFC 9106 and 
 | `Argon2i` | `1` |  |
 | `Argon2id` | `2` |  |
 
+#### `BlockEncryptor128`
+
+Encrypts 128-bit blocks in ECB fashion: `output` receives the encryption of every 16-byte block of `input` (same length, a multiple of 16).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BlockEncryptor128` | `void BlockEncryptor128(ReadOnlySpan<byte> input, Span<byte> output)` | Encrypts 128-bit blocks in ECB fashion: `output` receives the encryption of every 16-byte block of `input` (same length, a multiple of 16). |
+
+#### `BlockTransform`
+
+Encrypts or decrypts one cipher block in place.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BlockTransform` | `void BlockTransform(Span<byte> block)` | Encrypts or decrypts one cipher block in place. |
+
 #### `Blowfish`
 
 Blowfish symmetric block cipher. 64-bit block size, 1–56 byte key, 16-round Feistel network. Initial P-array and S-box values are the hexadecimal digits of pi.
@@ -230,6 +274,7 @@ Blowfish symmetric block cipher. 64-bit block size, 1–56 byte key, 16-round Fe
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Blowfish` | `Blowfish(ReadOnlySpan<byte> key)` | Initializes a new `Blowfish` instance with the given key. |
+| `HasWeakKey` | `bool HasWeakKey { get; }` | Whether the key schedule left a value twice in one S-box — what libgcrypt rejects as a weak Blowfish key, so software built on it cannot use such a key. |
 | `DecryptCbc` | `byte[] DecryptCbc(ReadOnlySpan<byte> data, ReadOnlySpan<byte> iv)` | Decrypts data using Blowfish-CBC with PKCS7 unpadding. |
 | `Decrypt` | `void Decrypt(Span<byte> block)` | Decrypts an 8-byte block in-place (big-endian). |
 | `EncryptCbc` | `byte[] EncryptCbc(ReadOnlySpan<byte> data, ReadOnlySpan<byte> iv)` | Encrypts data using Blowfish-CBC with PKCS7 padding. |
@@ -259,6 +304,55 @@ The CAST-128 (CAST5) block cipher (Carlisle Adams), 64-bit blocks and keys of 40
 | `Decrypt` | `void Decrypt(Span<byte> block)` | Decrypts one 8-byte block in place. |
 | `Encrypt` | `void Encrypt(Span<byte> block)` | Encrypts one 8-byte block in place. |
 
+#### `ChaCha20`
+
+The ChaCha20 stream cipher of RFC 8439 §2.1–2.4: a 256-bit key, a 32-bit block counter and a 96-bit nonce make a 16-word state; twenty rounds (ten column/diagonal double rounds) plus the input state give a 64-byte keystream block, XOR-ed onto the data. Encryption and decryption are the same operation.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BlockSize` | `const int BlockSize` | Keystream block length in bytes. |
+| `KeySize` | `const int KeySize` | Key length in bytes. |
+| `NonceSize` | `const int NonceSize` | Nonce length in bytes (RFC 8439's 96-bit nonce). |
+| `Block` | `static void Block(ReadOnlySpan<byte> key, uint counter, ReadOnlySpan<byte> nonce, Span<byte> output)` | Computes one 64-byte keystream block (the RFC's `chacha20_block`). |
+| `Transform` | `static void Transform(ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv, Span<byte> data)` | XORs the keystream onto `data`, taking the 16-byte initial block of `iv` as "counter (little-endian word) ‖ 96-bit nonce". |
+| `Transform` | `static void Transform(ReadOnlySpan<byte> key, uint counter, ReadOnlySpan<byte> nonce, Span<byte> data)` | XORs the keystream that starts at block `counter` onto `data` in place (the RFC's `chacha20_encrypt`). |
+
+#### `Eax`
+
+EAX authenticated encryption (Bellare, Rogaway and Wagner, "The EAX Mode of Operation", FSE 2004) over any 128-bit block cipher: CTR encryption started at the OMAC of the nonce, and a 16-byte tag that is the XOR of the OMACs of nonce, header and ciphertext. Data may arrive in pieces of any length; the result equals one call over their concatenation.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Eax` | `Eax(BlockEncryptor128 encrypt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> header = null)` | Starts an EAX message under `encrypt` with the given nonce and header (associated data). |
+| `BlockSize` | `const int BlockSize` | The block and tag size in bytes. |
+| `Decrypt` | `void Decrypt(Span<byte> data)` | Feeds `data` (ciphertext) to the tag and decrypts it in place. |
+| `Encrypt` | `void Encrypt(Span<byte> data)` | Encrypts `data` in place and feeds the ciphertext to the tag. |
+| `InPlace` | `static BlockEncryptor128 InPlace(SpanAction encryptBlock)` | Adapts a cipher that encrypts one block in place. |
+| `Tag` | `byte[] Tag()` | The 16-byte tag over everything encrypted or decrypted so far; ends the message. |
+| `WithAes` | `static Eax WithAes(ReadOnlySpan<byte> key, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> header = null)` | EAX with AES under a 16-, 24- or 32-byte key. |
+| `WithSerpent` | `static Eax WithSerpent(ReadOnlySpan<byte> key, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> header = null)` | EAX with Serpent under a 16-, 24- or 32-byte key. |
+| `WithTwofish` | `static Eax WithTwofish(ReadOnlySpan<byte> key, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> header = null)` | EAX with Twofish under a 16-, 24- or 32-byte key. |
+
+#### `Eax.SpanAction`
+
+Encrypts one block in place.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SpanAction` | `void Eax.SpanAction(Span<byte> block)` | Encrypts one block in place. |
+
+#### `Ed25519`
+
+Ed25519 signatures (RFC 8032 section 5.1): key generation from a 32-byte seed, signing and verification over twisted Edwards points in extended coordinates. Signing touches the secret scalar only through constant-time code: a double-and-add-always point multiplication with masked selection on `Field25519`, and scalar arithmetic modulo L by masked conditional subtraction.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `KeySize` | `const int KeySize` | Seed, public key and half-signature length. |
+| `SignatureSize` | `const int SignatureSize` | Signature length (R ‖ S). |
+| `PublicKey` | `static byte[] PublicKey(ReadOnlySpan<byte> seed)` | The public key A of a 32-byte `seed`. |
+| `Sign` | `static byte[] Sign(ReadOnlySpan<byte> seed, ReadOnlySpan<byte> message)` | Signs `message` with the key of `seed` (RFC 8032 section 5.1.6). |
+| `Verify` | `static bool Verify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)` | Verifies `signature` on `message` under `publicKey` (RFC 8032 section 5.1.7). |
+
 #### `KeyDerivation`
 
 Key derivation functions for password-based encryption.
@@ -267,6 +361,7 @@ Key derivation functions for password-based encryption.
 | --- | --- | --- |
 | `Pbkdf2Sha1` | `static byte[] Pbkdf2Sha1(string password, ReadOnlySpan<byte> salt, int iterations, int keyLength)` | Derives a key using PBKDF2 with HMAC-SHA1. Used by older ZIP encryption and WinZip AE-1. |
 | `Pbkdf2Sha256` | `static byte[] Pbkdf2Sha256(string password, ReadOnlySpan<byte> salt, int iterations, int keyLength)` | Derives a key using PBKDF2 with HMAC-SHA256. Used by ZIP AES encryption (WinZip AE-1/AE-2). |
+| `Pbkdf2` | `static byte[] Pbkdf2(Func<byte[], byte[]> hash, int blockSize, ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, int iterations, int keyLength)` | PBKDF2 (RFC 8018, section 5.2) over HMAC (RFC 2104) with any hash function, for the hashes the platform does not offer (Whirlpool, RIPEMD-160, …). |
 | `Rar3DeriveKey` | `static ValueTuple<byte[], byte[]> Rar3DeriveKey(string password, ReadOnlySpan<byte> salt)` | Derives a 16-byte AES-128 key and 16-byte IV for RAR3/4 decryption. RAR3 iterates SHA-1 262144 times over (password_utf16le + salt + 3-byte counter); the IV takes byte 19 of every 16384th intermediate digest and the key is the first four digest words with their bytes reversed. |
 | `Rar5DeriveKey` | `static byte[] Rar5DeriveKey(string password, ReadOnlySpan<byte> salt, int iterations)` | Derives a key using the RAR5 key derivation (PBKDF2-HMAC-SHA256 with specific parameters). |
 | `Rar5DeriveKeys` | `static ValueTuple<byte[], byte[], byte[]> Rar5DeriveKeys(string password, ReadOnlySpan<byte> salt, int kdfLog)` | The three RAR 5 keys of one password and salt: one PBKDF2-HMAC-SHA256 chain run for 2^`kdfLog` iterations gives the AES-256 key, 16 more the key that tweaks checksums (encryption flag 0x0002), 16 more the password check value, folded to 8 bytes. |
@@ -336,6 +431,53 @@ Implements `IDisposable`.
 | `Dispose` | `void Dispose()` |  |
 | `Encrypt` | `void Encrypt(ulong firstSector, Span<byte> data)` | Encrypts whole sectors in place, the first numbered `firstSector`. |
 
+#### `ManagedAes`
+
+`Aes` on this library's own `AesBlockCipher`: a drop-in for `Create` whose ECB, CBC and CFB (8- and 128-bit feedback) work, with every `PaddingMode`, through `ICryptoTransform` and the one-shot `EncryptEcb`/`DecryptCbc`/… methods alike.
+
+Inherits `Aes`. Implements `IDisposable`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ManagedAes` | `ManagedAes()` |  |
+| `CreateDecryptor` | `override ICryptoTransform CreateDecryptor(byte[] rgbKey, byte[] rgbIV)` |  |
+| `CreateEncryptor` | `override ICryptoTransform CreateEncryptor(byte[] rgbKey, byte[] rgbIV)` |  |
+| `Create` | `static ManagedAes Create()` | A new instance with .NET's defaults: a 256-bit key made on first use, CBC, PKCS #7. |
+| `Dispose` | `protected override void Dispose(bool disposing)` |  |
+| `GenerateIV` | `override void GenerateIV()` |  |
+| `GenerateKey` | `override void GenerateKey()` |  |
+| `TryDecryptCbcCore` | `protected override bool TryDecryptCbcCore(ReadOnlySpan<byte> ciphertext, ReadOnlySpan<byte> iv, Span<byte> destination, PaddingMode paddingMode, out int bytesWritten)` |  |
+| `TryDecryptCfbCore` | `protected override bool TryDecryptCfbCore(ReadOnlySpan<byte> ciphertext, ReadOnlySpan<byte> iv, Span<byte> destination, PaddingMode paddingMode, int feedbackSizeInBits, out int bytesWritten)` |  |
+| `TryDecryptEcbCore` | `protected override bool TryDecryptEcbCore(ReadOnlySpan<byte> ciphertext, Span<byte> destination, PaddingMode paddingMode, out int bytesWritten)` |  |
+| `TryEncryptCbcCore` | `protected override bool TryEncryptCbcCore(ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> iv, Span<byte> destination, PaddingMode paddingMode, out int bytesWritten)` |  |
+| `TryEncryptCfbCore` | `protected override bool TryEncryptCfbCore(ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> iv, Span<byte> destination, PaddingMode paddingMode, int feedbackSizeInBits, out int bytesWritten)` |  |
+| `TryEncryptEcbCore` | `protected override bool TryEncryptEcbCore(ReadOnlySpan<byte> plaintext, Span<byte> destination, PaddingMode paddingMode, out int bytesWritten)` |  |
+
+#### `Ocb`
+
+OCB authenticated encryption (RFC 7253, OCB3) over a 128-bit block cipher with 128-bit tags and nonces of 1 to 15 bytes: ciphertext and plaintext have the same length; the tag is returned or checked separately.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Ocb` | `Ocb(BlockTransform encrypt, BlockTransform decrypt)` | OCB over a cipher that encrypts and decrypts one 16-byte block in place. |
+| `BlockSize` | `const int BlockSize` | Block and tag size in bytes. |
+| `Decrypt` | `void Decrypt(ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> associated, ReadOnlySpan<byte> ciphertext, ReadOnlySpan<byte> tag, Span<byte> plaintext)` | Decrypts `ciphertext` into `plaintext` and checks `tag`. |
+| `Encrypt` | `void Encrypt(ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> associated, ReadOnlySpan<byte> plaintext, Span<byte> ciphertext, Span<byte> tag)` | Encrypts `plaintext` into `ciphertext` (same length) and writes the 16-byte tag. |
+| `WithAes` | `static Ocb WithAes(ReadOnlySpan<byte> key)` | OCB with AES under a 16-, 24- or 32-byte key. |
+
+#### `Poly1305`
+
+The Poly1305 one-time authenticator of RFC 8439 §2.5: the message, cut into 16-byte blocks each with a 1 bit appended, is evaluated as a polynomial in the clamped half `r` of the 32-byte key modulo 2¹³⁰−5, and the other half `s` is added modulo 2¹²⁸ to give a 16-byte tag.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Poly1305` | `Poly1305(ReadOnlySpan<byte> key)` | Keys an authenticator; `key` is `r ‖ s`, 32 bytes. |
+| `KeySize` | `const int KeySize` | Key length in bytes. |
+| `TagSize` | `const int TagSize` | Tag length in bytes. |
+| `ComputeTag` | `static byte[] ComputeTag(ReadOnlySpan<byte> key, ReadOnlySpan<byte> message)` | The tag of `message` under `key`. |
+| `Final` | `void Final(Span<byte> tag)` | Finishes the message and writes the 16-byte tag. |
+| `Update` | `void Update(ReadOnlySpan<byte> data)` | Feeds more of the message. |
+
 #### `Rar15Cipher`
 
 The stream ciphers of RAR 1.3/1.4 and RAR 1.5 (archives with unpack version 13 and 15): byte-wise keystreams derived from the password. Both are weak; they are read only.
@@ -367,6 +509,14 @@ The RC4 (ARCFOUR) stream cipher: key-scheduling over a 256-byte permutation, the
 | `Apply` | `static byte[] Apply(ReadOnlySpan<byte> key, ReadOnlySpan<byte> data)` | Encrypts or decrypts `data` under `key` and returns a new array. |
 | `Transform` | `void Transform(Span<byte> data)` | XORs the next keystream bytes onto `data` in place. |
 
+#### `Scrypt`
+
+scrypt (RFC 7914): PBKDF2-HMAC-SHA256 with one iteration spreads the password over p blocks of 128·r bytes, ROMix runs each through N BlockMix-Salsa20/8 steps and as many data-dependent lookups into the N-entry table, and a second one-iteration PBKDF2 keyed with the password and salted with the mixed blocks gives the key.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Derive` | `static byte[] Derive(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, int n, int r, int p, int length)` | Derives `length` bytes. |
+
 #### `Serpent`
 
 The Serpent block cipher (Ross Anderson, Eli Biham, Lars Knudsen), 128-bit blocks and keys of up to 256 bits, in its bitslice description with little-endian 32-bit words — the byte order of the NESSIE test vectors.
@@ -378,6 +528,17 @@ The Serpent block cipher (Ross Anderson, Eli Biham, Lars Knudsen), 128-bit block
 | `Decrypt` | `void Decrypt(Span<byte> block)` | Decrypts one 16-byte block in place. |
 | `Encrypt` | `void Encrypt(Span<byte> block)` | Encrypts one 16-byte block in place. |
 
+#### `TripleDes`
+
+Triple DES in the encrypt-decrypt-encrypt order of NIST SP 800-67 (the DES rounds of FIPS 46-3), 64-bit blocks under a three-key (24-byte) or two-key (16-byte, third key the first) bundle, in this library's own code, so that no format's Triple DES depends on what the operating system offers.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TripleDes` | `TripleDes(ReadOnlySpan<byte> key)` | Expands a 24-byte (three-key) or 16-byte (two-key) bundle for both directions. |
+| `BlockSize` | `const int BlockSize` | The block size in bytes. |
+| `Decrypt` | `void Decrypt(Span<byte> block)` | Decrypts one 8-byte block in place. |
+| `Encrypt` | `void Encrypt(Span<byte> block)` | Encrypts one 8-byte block in place. |
+
 #### `Twofish`
 
 The Twofish block cipher (Bruce Schneier, John Kelsey, Doug Whiting, David Wagner, Chris Hall, Niels Ferguson), 128-bit blocks and 128-, 192- or 256-bit keys.
@@ -388,6 +549,137 @@ The Twofish block cipher (Bruce Schneier, John Kelsey, Doug Whiting, David Wagne
 | `BlockSize` | `const int BlockSize` | The block size in bytes. |
 | `Decrypt` | `void Decrypt(Span<byte> block)` | Decrypts one 16-byte block in place. |
 | `Encrypt` | `void Encrypt(Span<byte> block)` | Encrypts one 16-byte block in place. |
+
+#### `X25519`
+
+The X25519 Diffie-Hellman function of RFC 7748 (section 5): the Montgomery ladder over Curve25519 with the u-coordinate only, scalars and coordinates as 32-byte little-endian strings. The ladder runs the same field operations for every scalar: its conditional swaps are masked, and `Field25519` neither branches nor looks up tables on its operands.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `KeySize` | `const int KeySize` | The length of scalars, coordinates and shared secrets. |
+| `BasePoint` | `static ReadOnlySpan<byte> BasePoint { get; }` | The base point's u-coordinate, 9. |
+| `PublicKey` | `static byte[] PublicKey(ReadOnlySpan<byte> scalar)` | The public key (u-coordinate) of `scalar`. |
+| `ScalarMultiply` | `static byte[] ScalarMultiply(ReadOnlySpan<byte> scalar, ReadOnlySpan<byte> u)` | X25519(`scalar`, `u`): the scalar is clamped, the top bit of u is ignored. |
+
+### Namespace `Compression.Core.Crypto.OpenPgp`
+
+[`OpenPgpBlockCipher`](#openpgpblockcipher) · [`OpenPgpKey`](#openpgpkey) · [`OpenPgpMessage`](#openpgpmessage) · [`OpenPgpPacket`](#openpgppacket) · [`OpenPgpPackets`](#openpgppackets) · [`OpenPgpSessionKey`](#openpgpsessionkey) · [`OpenPgpSignature`](#openpgpsignature) · [`OpenPgpSymmetric`](#openpgpsymmetric)
+
+#### `OpenPgpBlockCipher`
+
+A keyed block cipher as OpenPGP uses it: block size and in-place single-block transforms.
+
+Implements `IEquatable<OpenPgpBlockCipher>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `OpenPgpBlockCipher` | `OpenPgpBlockCipher(int BlockSize, BlockTransform Encrypt, BlockTransform Decrypt)` | A keyed block cipher as OpenPGP uses it: block size and in-place single-block transforms. |
+| `BlockSize` | `int BlockSize { get; init; }` |  |
+| `Decrypt` | `BlockTransform Decrypt { get; init; }` |  |
+| `Encrypt` | `BlockTransform Encrypt { get; init; }` |  |
+
+#### `OpenPgpKey`
+
+A version 4 OpenPGP public key or subkey (RFC 9580 section 5.5.2) that can take an encrypted session key: RSA (algorithm 1 or 2) or ECDH over Curve25519 (algorithm 18, the legacy `cv25519` key gpg makes). From a secret key packet (section 5.5.3) it also carries the secret part, protected by a passphrase or not, until `Unlock` opens it.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Algorithm` | `int Algorithm { get; }` | The public-key algorithm (1 RSA, 18 ECDH, …). |
+| `CanEncrypt` | `bool CanEncrypt { get; }` | Whether a session key can be encrypted to this key and decrypted with it. |
+| `Created` | `DateTimeOffset Created { get; }` | When the key was made. |
+| `Curve25519Oid` | `static ReadOnlySpan<byte> Curve25519Oid { get; }` | The OID of Curve25519 for ECDH (RFC 9580 section 9.2): 1.3.6.1.4.1.3029.1.5.1. |
+| `Fingerprint` | `byte[] Fingerprint { get; }` | The v4 fingerprint: SHA-1 over the public key packet. |
+| `HasSecret` | `bool HasSecret { get; }` | Whether the key came with its secret part. |
+| `IsProtected` | `bool IsProtected { get; }` | Whether the secret part needs a passphrase. |
+| `IsUnlocked` | `bool IsUnlocked { get; }` | Whether the secret part has been opened. |
+| `KeyId` | `ulong KeyId { get; }` | The key ID: the low 64 bits of the fingerprint. |
+| `PublicFields` | `IReadOnlyList<byte[]> PublicFields { get; }` | The algorithm's public fields: RSA n and e; ECDH curve OID, point and KDF parameters (with their length byte). |
+| `Version` | `int Version { get; }` | The key packet version (4). |
+| `Load` | `static List<OpenPgpKey> Load(ReadOnlySpan<byte> data)` | Every key (primary and subkeys, public or secret) in an exported key block (binary or armored). |
+| `Unlock` | `void Unlock(string passphrase)` | Opens the secret part (section 5.5.3): unprotected, or protected under S2K usage 254 (SHA-1 check) or 255 (two-byte checksum) with a simple, salted or iterated and salted S2K and CFB. |
+
+#### `OpenPgpMessage`
+
+Public-key encrypted OpenPGP messages (RFC 9580; RFC 4880 and its LibrePGP successor for the version 1 AEAD packet gpg 2.4 writes): decrypts a message of version 3 public-key encrypted session key packets (RSA, or ECDH over Curve25519) followed by a symmetrically encrypted and integrity protected data packet (tag 18, version 1: CFB with a SHA-1 modification detection code) or an AEAD encrypted data packet (tag 20, version 1: OCB or EAX), down to its literal data through any compressed data packet (uncompressed, ZIP, ZLIB, BZip2). Encrypts to one or more recipients as PKESK v3 and a tag 18 packet.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decrypt` | `static byte[] Decrypt(ReadOnlySpan<byte> message, IEnumerable<OpenPgpKey> keys, string passphrase)` | Decrypts `message` with the first of `keys` a session key packet is addressed to (or, for a hidden recipient, that opens it), unlocking it with `passphrase`, and returns the literal data. |
+| `Decrypt` | `static byte[] Decrypt(ReadOnlySpan<byte> message, IEnumerable<OpenPgpKey> keys, string passphrase, out IReadOnlyList<OpenPgpSignature> signatures)` | `Decrypt`, and the signatures the message carries, each checked against the keys given (`Verified` stays null for a signer whose key is not among them). |
+| `Decrypt` | `static byte[] Decrypt(ReadOnlySpan<byte> message, IEnumerable<OpenPgpKey> keys, string passphrase, out IReadOnlyList<OpenPgpSignature> signatures, out OpenPgpSessionKey sessionKey)` | As `Decrypt`, and the session key with the message's session key packets, so that new data can be sent to the same recipients without their public keys (`Encrypt`). |
+| `Encrypt` | `static byte[] Encrypt(ReadOnlySpan<byte> data, IReadOnlyList<OpenPgpKey> recipients, int algorithm = 9, IReadOnlyList<OpenPgpKey> signers = null)` | Encrypts `data` as binary literal data to every recipient in `recipients` under symmetric algorithm `algorithm`: one PKESK v3 per recipient and a tag 18 version 1 packet; with `signers` (unlocked keys) the literal is wrapped in one-pass signature and signature packets. |
+| `Encrypt` | `static byte[] Encrypt(ReadOnlySpan<byte> data, OpenPgpSessionKey sessionKey, IReadOnlyList<OpenPgpKey> signers = null)` | Encrypts `data` under an existing `sessionKey`: its session key packets as they are, then a new tag 18 packet; signed by `signers` when given. |
+
+#### `OpenPgpPacket`
+
+One OpenPGP packet: its tag and its whole body (partial body lengths joined).
+
+Implements `IEquatable<OpenPgpPacket>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `OpenPgpPacket` | `OpenPgpPacket(int Tag, byte[] Body)` | One OpenPGP packet: its tag and its whole body (partial body lengths joined). |
+| `Body` | `byte[] Body { get; init; }` |  |
+| `Tag` | `int Tag { get; init; }` |  |
+
+#### `OpenPgpPackets`
+
+The OpenPGP packet framing (RFC 9580 section 4.2, RFC 4880 section 4.2): old-format headers with one-, two-, four-byte or indeterminate lengths, new-format headers with one-, two- and five-byte and partial body lengths; MPIs (section 3.2) and ASCII armor (section 6).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Crc24` | `static uint Crc24(ReadOnlySpan<byte> data)` | The CRC-24 of RFC 9580 section 6.1.1 (init 0xB704CE, polynomial 0x864CFB). |
+| `Dearmor` | `static byte[] Dearmor(string text)` | The binary data of an ASCII-armored block; the CRC-24 line, when present, is checked. |
+| `ReadMpi` | `static byte[] ReadMpi(ReadOnlySpan<byte> body, ref int pos)` | Reads an MPI: a two-byte bit count and the big-endian magnitude. |
+| `Read` | `static List<OpenPgpPacket> Read(ReadOnlySpan<byte> data)` | Splits `data` (binary or ASCII-armored) into packets. |
+| `WriteMpi` | `static void WriteMpi(Stream output, ReadOnlySpan<byte> magnitude)` | Writes `magnitude` (big-endian, leading zeros dropped) as an MPI. |
+| `Write` | `static void Write(Stream output, int tag, ReadOnlySpan<byte> body)` | Writes a new-format packet header and body. |
+
+#### `OpenPgpSessionKey`
+
+A message's session key: its symmetric algorithm, the key, and the session key packets that carry it to the recipients.
+
+Implements `IEquatable<OpenPgpSessionKey>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `OpenPgpSessionKey` | `OpenPgpSessionKey(int Algorithm, byte[] Key, byte[] KeyPackets)` | A message's session key: its symmetric algorithm, the key, and the session key packets that carry it to the recipients. |
+| `Algorithm` | `int Algorithm { get; init; }` |  |
+| `KeyPackets` | `byte[] KeyPackets { get; init; }` |  |
+| `Key` | `byte[] Key { get; init; }` |  |
+
+#### `OpenPgpSignature`
+
+A version 4 OpenPGP signature over binary data (RFC 9580 sections 5.2.3 and 5.2.4, signature type 0x00): RSA (PKCS#1 v1.5), ECDSA over NIST P-256/384/521 and the legacy EdDSA over Ed25519 that gpg makes with its default keys. `Verified` is null until checked, then whether the key it names verifies it.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Created` | `DateTimeOffset? Created { get; }` | The signature creation time (subpacket 2). |
+| `HashAlgorithm` | `int HashAlgorithm { get; }` | The hash algorithm (8 SHA-256, 10 SHA-512, …). |
+| `HashPrefix` | `byte[] HashPrefix { get; }` | The first two bytes of the hash, stored in the clear. |
+| `IssuerFingerprint` | `byte[] IssuerFingerprint { get; }` | The issuer's v4 fingerprint (subpacket 33), when present. |
+| `IssuerKeyId` | `ulong? IssuerKeyId { get; }` | The issuer's key ID (subpacket 16, or the fingerprint's low 64 bits). |
+| `PublicKeyAlgorithm` | `int PublicKeyAlgorithm { get; }` | The public-key algorithm (1 RSA, 19 ECDSA, 22 EdDSA). |
+| `Signer` | `OpenPgpKey Signer { get; }` | The key that verified it. |
+| `Type` | `int Type { get; }` | The signature type (0x00: binary document). |
+| `Verified` | `bool? Verified { get; }` | Null until `Verify` ran with the issuer's key; then whether the signature holds. |
+| `Create` | `static ValueTuple<byte[], byte[]> Create(OpenPgpKey signer, ReadOnlySpan<byte> data, DateTimeOffset? created = null)` | A one-pass signature packet body (section 5.4) and the signature packet body of `signer` (unlocked, RSA, ECDSA or Ed25519 EdDSA) over binary `data`, with SHA-512 as gpg uses for these keys. |
+| `IsIssuedBy` | `bool IsIssuedBy(OpenPgpKey key)` | Whether `key` is the issuer this signature names. |
+| `Parse` | `static OpenPgpSignature Parse(byte[] body)` | Parses a signature packet body. |
+| `Verify` | `bool? Verify(ReadOnlySpan<byte> data, IEnumerable<OpenPgpKey> keys)` | Checks the signature over `data` with the first of `keys` it names, and records the result in `Verified` (left null when no such key is given). |
+
+#### `OpenPgpSymmetric`
+
+OpenPGP's symmetric algorithms (RFC 9580 section 9.3) and its CFB mode (section 5.7 and RFC 4880 section 13.9, without the old resynchronisation step).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CfbDecrypt` | `static void CfbDecrypt(OpenPgpBlockCipher cipher, ReadOnlySpan<byte> iv, Span<byte> data)` | CFB-decrypts `data` in place, starting from `iv`. |
+| `CfbEncrypt` | `static void CfbEncrypt(OpenPgpBlockCipher cipher, ReadOnlySpan<byte> iv, Span<byte> data)` | CFB-encrypts `data` in place, starting from `iv`. |
+| `Create` | `static OpenPgpBlockCipher Create(int algorithm, ReadOnlySpan<byte> key)` | The block cipher `algorithm` keyed with `key`. |
+| `Hash` | `static IncrementalHash Hash(int algorithm)` | The hash of OpenPGP hash algorithm `algorithm` (section 9.5). |
+| `KeyLength` | `static int KeyLength(int algorithm)` | The key length of symmetric algorithm `algorithm`. |
+| `StringToKey` | `static byte[] StringToKey(int type, int hash, ReadOnlySpan<byte> salt, int countByte, ReadOnlySpan<byte> passphrase, int keyLength)` | The string-to-key derivation (section 3.7): simple (0), salted (1) or iterated and salted (3), as many hash contexts as the key needs, each preloaded with one more zero byte. |
 
 ### Namespace `Compression.Core.DataStructures`
 
@@ -421,7 +713,7 @@ Circular buffer that supports byte-by-byte writing and distance/length copying (
 
 ### Namespace `Compression.Core.Deflate`
 
-[`Deflate64BuildingBlock`](#deflate64buildingblock) · [`Deflate64Compressor`](#deflate64compressor) · [`Deflate64Constants`](#deflate64constants) · [`Deflate64Decompressor`](#deflate64decompressor) · [`DeflateBuildingBlock`](#deflatebuildingblock) · [`DeflateCompressionLevel`](#deflatecompressionlevel) · [`DeflateCompressor`](#deflatecompressor) · [`DeflateConstants`](#deflateconstants) · [`DeflateDecompressor`](#deflatedecompressor) · [`DeflateHuffmanTable`](#deflatehuffmantable) · [`DeflateLevelOption`](#deflateleveloption) · [`MsZipCompressor`](#mszipcompressor) · [`MsZipDecompressor`](#mszipdecompressor) · [`RawDeflateStream`](#rawdeflatestream) · [`ZopfliBuildingBlock`](#zopflibuildingblock)
+[`Deflate64BuildingBlock`](#deflate64buildingblock) · [`Deflate64Compressor`](#deflate64compressor) · [`Deflate64Constants`](#deflate64constants) · [`Deflate64Decompressor`](#deflate64decompressor) · [`DeflateBuildingBlock`](#deflatebuildingblock) · [`DeflateCompressionLevel`](#deflatecompressionlevel) · [`DeflateCompressor`](#deflatecompressor) · [`DeflateConstants`](#deflateconstants) · [`DeflateDecompressor`](#deflatedecompressor) · [`DeflateHuffmanTable`](#deflatehuffmantable) · [`DeflateLevelOption`](#deflateleveloption) · [`MsZipCompressor`](#mszipcompressor) · [`MsZipDecompressor`](#mszipdecompressor) · [`RawDeflateStream`](#rawdeflatestream) · [`ZopfliBuildingBlock`](#zopflibuildingblock) · [`ZopfliDeflater`](#zopflideflater)
 
 #### `Deflate64BuildingBlock`
 
@@ -513,6 +805,8 @@ Compresses data in the DEFLATE format (RFC 1951).
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DeflateCompressor` | `DeflateCompressor(Stream output, DeflateCompressionLevel level = 6)` | Initializes a new `DeflateCompressor` for streaming compression. |
+| `CodeLengthOrder` | `ReadOnlySpan<int> CodeLengthOrder { get; init; }` | Order in which dynamic blocks list their code-length code lengths: RFC 1951's `CodeLengthOrder` unless replaced by a permutation, as ALZip's obfuscated deflate (method 3) does. |
+| `DistanceCountBits` | `int DistanceCountBits { get; init; }` | Width of the HDIST field of dynamic blocks: 5 bits in RFC 1951 (the default), 6 in the modified Deflate of StuffIt X. |
 | `Compress` | `static byte[] Compress(ReadOnlySpan<byte> data, DeflateCompressionLevel level = 6)` | Compresses data in one shot. |
 | `Finish` | `void Finish()` | Writes the final block and flushes all remaining data. |
 | `Write` | `void Write(ReadOnlySpan<byte> data)` | Buffers input data for compression. Emits blocks when the buffer is full. |
@@ -550,6 +844,8 @@ Decompresses data in the DEFLATE format (RFC 1951).
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DeflateDecompressor` | `DeflateDecompressor(Stream input)` | Initializes a new `DeflateDecompressor` for streaming decompression. |
+| `CodeLengthOrder` | `ReadOnlySpan<int> CodeLengthOrder { get; init; }` | Order in which a dynamic block lists its code-length code lengths: RFC 1951's `CodeLengthOrder` unless replaced by a permutation, as ALZip's obfuscated deflate (method 3) does. |
+| `DistanceCountBits` | `int DistanceCountBits { get; init; }` | Width of a dynamic block's distance-code count (HDIST): 5 bits in RFC 1951, 6 in the modified Deflate of StuffIt X. |
 | `IsFinished` | `bool IsFinished { get; }` | Gets a value indicating whether the final block has been decoded. |
 | `StoredBlocksOmitComplement` | `bool StoredBlocksOmitComplement { get; set; }` | Gets or sets a value indicating whether stored blocks carry only LEN and no NLEN. |
 | `UnconsumedBytes` | `int UnconsumedBytes { get; }` | Gets the number of whole bytes read from the underlying stream but not consumed by the DEFLATE data. Once the stream has ended on a seekable input this is zero, because the read-ahead has already been handed back by seeking. |
@@ -636,20 +932,29 @@ Implements `IBuildingBlock`.
 | `Compress` | `byte[] Compress(ReadOnlySpan<byte> data)` |  |
 | `Decompress` | `byte[] Decompress(ReadOnlySpan<byte> data)` |  |
 
+#### `ZopfliDeflater`
+
+Zopfli-class DEFLATE encoder producing standard zlib-wrapped output.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Compress` | `static byte[] Compress(ReadOnlySpan<byte> data, bool hyper, int iterations = 15)` | Compress data to zlib-wrapped DEFLATE format |
+
 ### Namespace `Compression.Core.Dictionary.Ace`
 
 [`AceBlockedCompressor`](#aceblockedcompressor) · [`AceBlowfish`](#aceblowfish) · [`AceBuildingBlock`](#acebuildingblock) · [`AceCompressor`](#acecompressor) · [`AceConstants`](#aceconstants) · [`AceDecompressor`](#acedecompressor)
 
 #### `AceBlockedCompressor`
 
-Writes ACE 2.0 blocked streams (compression type 2): LZ77 with the four repeat-distance codes, optionally behind the EXE filter (x86 CALL targets made absolute) or the DELTA filter (bytes split into planes and differenced), chosen per member by trial. One instance per archive; with `solid` the dictionary carries over between members as the decoder's does.
+Writes ACE 2.0 blocked streams (compression type 2): LZ77 with the four repeat-distance codes, optionally behind the EXE filter (x86 CALL targets made absolute) or the DELTA filter (bytes split into planes and differenced), or in the SOUND (audio predictor) or PIC (pixel predictor) mode, chosen per member by trial. One instance per archive; with `solid` the dictionary carries over between members as the decoder's does.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `AceBlockedCompressor` | `AceBlockedCompressor(int dictionaryBits = 20, bool solid = false)` | Creates a compressor with a dictionary of 2^`dictionaryBits` bytes. |
 | `DictionaryBits` | `int DictionaryBits { get; }` | Dictionary size in bits (what the file header's parameter field records). |
-| `LastMode` | `string LastMode { get; }` | The filter the last `Compress` call chose: "lz77", "exe" or "delta:N". |
-| `Compress` | `byte[] Compress(ReadOnlySpan<byte> data)` | Compresses one member, trying the plain, EXE and DELTA layouts and keeping the smallest. |
+| `ForcedMode` | `string ForcedMode { get; set; }` | Encodes every member with one layout instead of the smallest (null, the default: choose by size): "sound:N" puts the whole member in SOUND mode N (3 to 6) whatever it holds, "pic:W:P" codes rows of W bytes with P interleaved planes from the start and the remainder as LZ77. A layout that does not fit the data throws `ArgumentException`. |
+| `LastMode` | `string LastMode { get; }` | The filter the last `Compress` call chose: "lz77", "exe", "delta:N", "sound:N" (N the mode number) or "pic". |
+| `Compress` | `byte[] Compress(ReadOnlySpan<byte> data)` | Compresses one member, trying the plain, EXE, DELTA, SOUND (WAVE files) and PIC (BMP files) layouts and keeping the smallest. |
 | `RegisterStored` | `void RegisterStored(ReadOnlySpan<byte> data)` | Tells a solid compressor about a member that was stored: the decoder adds stored bytes to its dictionary too. |
 
 #### `AceBlowfish`
@@ -711,6 +1016,7 @@ Decompresses ACE members. One instance serves a whole archive: the LZ77 dictiona
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `AceDecompressor` | `AceDecompressor()` |  |
+| `LastModes` | `IReadOnlyList<int> LastModes { get; }` | The mode instructions the last ACE 2.0 member switched to, in stream order. |
 | `DecompressComment` | `static byte[] DecompressComment(ReadOnlySpan<byte> packed)` | Decodes an archive or file comment: a 15-bit length, one LZ77-sized Huffman tree, then literals and copies whose source is found through a hash of the two preceding bytes. |
 | `Decompress` | `byte[] Decompress(ReadOnlyMemory<byte> packed, long size, int compressionType, int dictionaryBits)` | Decodes one member of `size` bytes compressed with `compressionType`. |
 
@@ -1381,6 +1687,33 @@ Implements `IBuildingBlock`.
 | `Compress` | `byte[] Compress(ReadOnlySpan<byte> data)` |  |
 | `Decompress` | `byte[] Decompress(ReadOnlySpan<byte> data)` |  |
 
+### Namespace `Compression.Core.Dictionary.Lz5`
+
+[`Lz5Block`](#lz5block) · [`Lz5Frame`](#lz5frame)
+
+#### `Lz5Block`
+
+The LZ5 1.5 block format (Przemysław Skibiński's LZ4 derivative, the coder 7-Zip-zstd registers as 04 F7 11 05): sequences of a token, literals, an offset and a match length, with three offset widths and a repeat-offset code.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaxDistance` | `const int MaxDistance` | The farthest a match reaches back: 4 MiB − 1. |
+| `MinMatch` | `const int MinMatch` | The shortest match. |
+| `Decode` | `static int Decode(ReadOnlySpan<byte> source, Span<byte> window, int prefixLength)` | Decodes one block from `source` into `window` after its first `prefixLength` bytes, which hold the history matches may reach into. Returns the number of bytes decoded. |
+| `Encode` | `static int Encode(ReadOnlySpan<byte> source, Span<byte> destination)` | Encodes `source` as one independent block into `destination` (at least `MaxEncodedLength` bytes) and returns its length: a greedy parse over a hash of 4-byte prefixes, choosing the shortest offset code for every match. |
+| `MaxEncodedLength` | `static int MaxEncodedLength(int length)` | The largest block `Encode` can write for `length` input bytes. |
+
+#### `Lz5Frame`
+
+The LZ5 1.5 frame: the LZ4 frame layout under its own magic, with LZ5 blocks and LZ5's block sizes (identifier 1-7 for 64 KiB × 4^(id−1), up to 256 MiB).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Magic` | `const uint Magic` | The frame magic. |
+| `BlockSize` | `static int BlockSize(int id)` | The maximum block size of block size identifier `id` (1-7). |
+| `Decode` | `static void Decode(ReadOnlySpan<byte> data, Stream output)` | Decodes every frame in `data` (skippable frames passed over) to `output`. Memory holds one block and at most 4 MiB of history. |
+| `Write` | `static void Write(ReadOnlySpan<byte> data, Stream output)` | Writes `data` as one frame — independent blocks of at most 4 MiB, content size and content checksum present — to `output`. |
+
 ### Namespace `Compression.Core.Dictionary.Lz77`
 
 [`Lz77BuildingBlock`](#lz77buildingblock) · [`Lz77Compressor`](#lz77compressor) · [`Lz77Decompressor`](#lz77decompressor) · [`Lz77OptimalBuildingBlock`](#lz77optimalbuildingblock) · [`Lz77Token`](#lz77token)
@@ -1713,7 +2046,7 @@ Implements `IBuildingBlock`.
 
 ### Namespace `Compression.Core.Dictionary.Lzh`
 
-[`Lh1Decoder`](#lh1decoder) · [`Lh1Encoder`](#lh1encoder) · [`Lh2Decoder`](#lh2decoder) · [`Lh3Decoder`](#lh3decoder) · [`Lz5Decoder`](#lz5decoder) · [`Lz5Encoder`](#lz5encoder) · [`LzhBuildingBlock`](#lzhbuildingblock) · [`LzhConstants`](#lzhconstants) · [`LzhDecoder`](#lzhdecoder) · [`LzhEncoder`](#lzhencoder) · [`LzsDecoder`](#lzsdecoder) · [`LzsEncoder`](#lzsencoder) · [`Pm1Decoder`](#pm1decoder) · [`Pm2Decoder`](#pm2decoder)
+[`Lh1Decoder`](#lh1decoder) · [`Lh1Encoder`](#lh1encoder) · [`Lh2Decoder`](#lh2decoder) · [`Lh3Decoder`](#lh3decoder) · [`Lz5Decoder`](#lz5decoder) · [`Lz5Encoder`](#lz5encoder) · [`LzhBuildingBlock`](#lzhbuildingblock) · [`LzhConstants`](#lzhconstants) · [`LzhDecoder`](#lzhdecoder) · [`LzhEncoder`](#lzhencoder) · [`LzsDecoder`](#lzsdecoder) · [`LzsEncoder`](#lzsencoder) · [`Pm1Decoder`](#pm1decoder) · [`Pm2Decoder`](#pm2decoder) · [`ZoomLzhufDecoder`](#zoomlzhufdecoder)
 
 #### `Lh1Decoder`
 
@@ -1862,6 +2195,14 @@ Decodes PMarc `-pm2-`: LZSS over an 8 KiB window with literals coded against a m
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Decode` | `static byte[] Decode(byte[] compressed, int originalSize)` | Decodes `originalSize` bytes of `-pm2-` data. |
+
+#### `ZoomLzhufDecoder`
+
+Decodes the LZHUF stage of the Amiga Zoom disk archiver: Yoshizaki/Okumura LZHUF with Zoom's own parameters.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decode` | `static byte[] Decode(ReadOnlySpan<byte> packed, int size)` | Decodes `packed` to exactly `size` bytes. |
 
 ### Namespace `Compression.Core.Dictionary.Lzjb`
 
@@ -3378,7 +3719,17 @@ Decompresses data in the Snappy block format.
 
 ### Namespace `Compression.Core.Dictionary.Sqx`
 
-[`SqxBuildingBlock`](#sqxbuildingblock) · [`SqxLzDecoder`](#sqxlzdecoder) · [`SqxLzEncoder`](#sqxlzencoder) · [`SqxTables`](#sqxtables)
+[`SqxAudioDecoder`](#sqxaudiodecoder) · [`SqxBuildingBlock`](#sqxbuildingblock) · [`SqxLzDecoder`](#sqxlzdecoder) · [`SqxLzEncoder`](#sqxlzencoder) · [`SqxPpmdDecoder`](#sqxppmddecoder) · [`SqxTables`](#sqxtables) · [`SqxUltraDecoder`](#sqxultradecoder)
+
+#### `SqxAudioDecoder`
+
+SQX method 5 ("audio"): a WAV file as an 18-byte audio header (skip, tail and sample byte counts, channels, bits per sample), the skipped header bytes raw, the coded samples and the tail bytes raw. Format 1.1 codes 8-bit samples with Huffman-coded deltas behind six adaptively chosen predictors and 16-bit samples in 384-sample frames with polynomial prediction; format 2.0 codes 8-bit samples with a range coder over nibble models and an adaptive delta predictor, and 16-bit samples in 4608-sample frames with polynomial or FIR prediction and fixed-width or adaptive Rice residuals. Converted from Squeez-c (MIT) src/audio.c. The file CRC of an audio member covers the audio header as well as the file.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SqxAudioDecoder` | `SqxAudioDecoder()` |  |
+| `HeaderSize` | `const int HeaderSize` | Bytes of the audio header at the start of every stream. |
+| `Decode` | `ValueTuple<byte[], byte[]> Decode(byte[] packed, long originalSize, int archiveVersion)` | Decodes one file of `originalSize` bytes. |
 
 #### `SqxBuildingBlock`
 
@@ -3413,6 +3764,16 @@ Encoder of SQX methods 1-4, converted from Squeez-c's `create.c`, `enc.c` and `h
 | --- | --- | --- |
 | `Encode` | `static byte[] Encode(ReadOnlySpan<byte> data, byte format, int dictionarySize, int effort)` | Encodes `data` as one file's stream. |
 
+#### `SqxPpmdDecoder`
+
+SQX 2.0 method 6 ("text"): PPMd var. I driven by SQX's carryless range coder. Each stream starts with a flag bit: 0 opens a new model (8-bit order, 10-bit memory in MiB), 1 continues the model of the file before (solid). Converted from Squeez-c (MIT) src/ppm8.c; the model is `Ppmd8` with the cut-off restore its memory runs out into.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SqxPpmdDecoder` | `SqxPpmdDecoder()` |  |
+| `MaxMemoryMb` | `const int MaxMemoryMb` | The largest model memory this decoder allocates, in MiB. |
+| `Decode` | `byte[] Decode(byte[] packed, long originalSize)` | Decodes one file of `originalSize` bytes. |
+
 #### `SqxTables`
 
 Constants of the SQX LZ77 + Huffman stream (methods 1-4), as Squeez-c's `huff.h`/`huff.c` and `lz.h` define them: symbol alphabets of formats 1.1 and 2.0, length and distance base tables, and match-length thresholds.
@@ -3423,6 +3784,15 @@ Constants of the SQX LZ77 + Huffman stream (methods 1-4), as Squeez-c's `huff.h`
 | `Format20` | `const byte Format20` | Archive format 2.0 (`cArcerExVer` 20). |
 | `DictionaryFlags` | `static ushort DictionaryFlags(int dictionarySize, byte format)` | File header flag bits that announce `dictionarySize`. |
 | `DictionarySize` | `static int DictionarySize(ushort flags, byte format)` | Dictionary size from a file header's flags (bits 8-10, and bit 11 for 2.0's extended sizes). |
+
+#### `SqxUltraDecoder`
+
+SQX 2.0 method 7 ("ultra"): LZ77 whose literals, match flags, lengths and distances are coded with a carryless range coder over adaptive Fenwick-tree frequency models. Converted from Squeez-c (MIT) src/ultra.c. In a solid chain the window and the models carry over from file to file; the match state and repeated distances start afresh with every file.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SqxUltraDecoder` | `SqxUltraDecoder()` | Creates a decoder; its models and window are set up by the first file decoded. |
+| `Decode` | `byte[] Decode(byte[] packed, long originalSize, bool solid, int dictionarySize)` | Decodes one file of `originalSize` bytes. With `solid` the window and models of the file before are kept. |
 
 ### Namespace `Compression.Core.Dictionary.StackerSd4`
 
@@ -5519,6 +5889,22 @@ A clean-room neural compressor: an online-trained multi-layer perceptron (`Neura
 | `Compress` | `static byte[] Compress(ReadOnlySpan<byte> data)` | Compresses data with the online neural predictor. |
 | `Decompress` | `static byte[] Decompress(ReadOnlySpan<byte> compressed)` | Decompresses data produced by `Compress`. |
 
+### Namespace `Compression.Core.Entropy.PackMp3`
+
+[`PackMp3Codec`](#packmp3codec)
+
+#### `PackMp3Codec`
+
+packMP3 v1.0g (Matthias Stirner): lossless recompression of MPEG-1 Layer III files into the PMP format, and back. WinZip stores exactly this stream as ZIP method 94.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Version` | `const byte Version` | packMP3's format version byte (1.0). |
+| `Magic` | `static ReadOnlySpan<byte> Magic { get; }` | The PMP signature, "MS". |
+| `Compress` | `static byte[] Compress(ReadOnlySpan<byte> mp3)` | Compresses an MP3 file to a PMP stream. |
+| `Decompress` | `static byte[] Decompress(ReadOnlySpan<byte> pmp)` | Decompresses a PMP stream back to the original MP3 file. |
+| `TryCompress` | `static bool TryCompress(ReadOnlySpan<byte> mp3, out byte[] pmp)` | Compresses an MP3 file when packMP3 can carry it and the result decompresses to the very same bytes; returns false for anything else (other audio, unsupported MP3 features, non-MP3 data). |
+
 ### Namespace `Compression.Core.Entropy.Ppmd`
 
 [`IPpmd7RangeDecoder`](#ippmd7rangedecoder) · [`IPpmd7RangeEncoder`](#ippmd7rangeencoder) · [`Ppmd7`](#ppmd7) · [`Ppmd8`](#ppmd8) · [`Ppmd8RestoreMethod`](#ppmd8restoremethod) · [`PpmdBuildingBlock`](#ppmdbuildingblock) · [`PpmdContext`](#ppmdcontext) · [`PpmdModelBase`](#ppmdmodelbase) · [`PpmdModelBase.ContextKey`](#ppmdmodelbasecontextkey) · [`PpmdModelH`](#ppmdmodelh) · [`PpmdRangeDecoder`](#ppmdrangedecoder) · [`PpmdRangeEncoder`](#ppmdrangeencoder) · [`RarPpmdRangeDecoder`](#rarppmdrangedecoder) · [`SevenZipPpmd`](#sevenzipppmd) · [`SevenZipPpmdRangeDecoder`](#sevenzipppmdrangedecoder) · [`SevenZipPpmdRangeEncoder`](#sevenzipppmdrangeencoder)
@@ -5818,6 +6204,26 @@ Implements `IBuildingBlock`.
 | `Decode` | `static byte[] Decode(ReadOnlySpan<byte> data)` | Decodes a complete pack file. |
 | `Decompress` | `byte[] Decompress(ReadOnlySpan<byte> data)` |  |
 | `Encode` | `static byte[] Encode(ReadOnlySpan<byte> data)` | Encodes `data` as a pack file. |
+
+### Namespace `Compression.Core.Entropy.WinZipJpeg`
+
+[`WinZipJpegDecoder`](#winzipjpegdecoder) · [`WinZipJpegEncoder`](#winzipjpegencoder)
+
+#### `WinZipJpegDecoder`
+
+Decoder for ZIP compression method 96, WinZip's lossless JPEG recompression: LZMA-packed JPEG metadata and arithmetic-coded DCT coefficients, re-entropy-coded into the original JPEG file bit for bit.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decode` | `static byte[] Decode(ReadOnlySpan<byte> data)` | Decodes a method-96 stream back to the original JPEG file. |
+
+#### `WinZipJpegEncoder`
+
+Encoder for ZIP compression method 96 (WinZip JPEG), the inverse of `WinZipJpegDecoder`: the JPEG's Huffman-coded scan is decoded to DCT coefficients, which are arithmetic-coded with the same context model; the marker segments around the scan travel as LZMA-packed metadata.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TryEncode` | `static bool TryEncode(ReadOnlySpan<byte> jpeg, out byte[] payload)` | Encodes a JPEG as a method-96 stream; false when method 96 cannot represent it. |
 
 ### Namespace `Compression.Core.ExecutableUnpacking`
 
@@ -6271,6 +6677,71 @@ Pixel layouts recognised by `Split`.
 | `Rgb` | `0` | 3 bytes per pixel: R, G, B. |
 | `Rgba` | `1` | 4 bytes per pixel: R, G, B, A. |
 | `Grayscale` | `2` | 1 byte per pixel: luminance. |
+
+### Namespace `Compression.Core.Image.Ccitt`
+
+[`CcittFillOrder`](#ccittfillorder) · [`CcittG3Decoder`](#ccittg3decoder) · [`CcittG3Encoder`](#ccittg3encoder) · [`CcittG4BuildingBlock`](#ccittg4buildingblock) · [`CcittG4Decoder`](#ccittg4decoder) · [`CcittG4Encoder`](#ccittg4encoder)
+
+#### `CcittFillOrder`
+
+Turns a fax stream whose bits run from the bottom of each byte into one that runs from the top.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Reverse` | `static byte[] Reverse(ReadOnlySpan<byte> coded)` | Returns a copy of the coding with every byte's bits turned over. |
+
+#### `CcittG3Decoder`
+
+Decodes CCITT Group 3 1D (Modified Huffman, ITU-T T.4) compressed data to raw 1bpp scanlines.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decode` | `static byte[] Decode(byte[] compressedData, int width, int height)` | Decodes Group 3 1D compressed bytes to 1bpp pixel data. |
+| `Decode` | `static byte[] Decode(byte[] compressedData, int width, int height, out int rowsDecoded)` | Decodes, reporting how many rows the coding actually held. |
+| `MeasureWidth` | `static int MeasureWidth(byte[] compressedData)` | Measures how wide a line is by adding up the runs of the first one. |
+
+#### `CcittG3Encoder`
+
+Encodes raw 1bpp scanlines to CCITT Group 3 1D (Modified Huffman, ITU-T T.4) compressed data.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Encode` | `static byte[] Encode(byte[] pixelData, int width, int height, bool leadingEndOfLine = false, bool returnToControl = false)` | Encodes 1bpp pixel data to Group 3 1D compressed bytes. |
+
+#### `CcittG4BuildingBlock`
+
+Exposes CCITT Group 4 (ITU-T T.6) as a benchmarkable building block, reading the input as a bilevel raster of `RowBits`-pixel rows.
+
+Implements `IBuildingBlock`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CcittG4BuildingBlock` | `CcittG4BuildingBlock()` |  |
+| `RowBits` | `const int RowBits` | Pixels per row of the raster the input is read as. |
+| `RowBytes` | `const int RowBytes` | Bytes per row of the raster the input is read as. |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Compress` | `byte[] Compress(ReadOnlySpan<byte> data)` |  |
+| `Decompress` | `byte[] Decompress(ReadOnlySpan<byte> data)` |  |
+
+#### `CcittG4Decoder`
+
+Decodes CCITT Group 4 (T.6) compressed data to raw 1bpp scanlines.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decode` | `static byte[] Decode(byte[] compressedData, int width, int height)` | Decodes Group 4 compressed bytes to 1bpp pixel data. |
+| `Decode` | `static byte[] Decode(byte[] compressedData, int width, int height, out int rowsDecoded)` | Decodes, reporting how many rows the coding actually held. |
+
+#### `CcittG4Encoder`
+
+Encodes raw 1bpp scanlines to CCITT Group 4 (T.6) compressed data.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Encode` | `static byte[] Encode(byte[] pixelData, int width, int height)` | Encodes 1bpp pixel data to Group 4 compressed bytes. |
 
 ### Namespace `Compression.Core.Layout`
 
@@ -6812,6 +7283,7 @@ sfArk V2 (`.sfArk`): SoundFont 2 banks with the sample data coded losslessly by 
 | `Decode` | `static byte[] Decode(ReadOnlySpan<byte> data)` | Decodes an sfArk V2 file to the SoundFont it packs. |
 | `Decode` | `static byte[] Decode(ReadOnlySpan<byte> data, out SfArkInfo info)` | Decodes an sfArk V2 file and reports what its header and text files say. |
 | `Encode` | `static byte[] Encode(ReadOnlySpan<byte> data, string fileName = "sound.sf2")` | Packs a file as sfArk (Fast method). For a SoundFont 2 bank the `smpl` data is coded as audio; any other input is stored as zlib blocks only. |
+| `Encode` | `static byte[] Encode(ReadOnlySpan<byte> data, string fileName, bool turbo)` | Packs a file as sfArk, with the Fast method or, when `turbo` is set, the Turbo method (4096-sample blocks, 0-2 plain integrators chosen per block, 256-sample residual windows). |
 
 #### `SfArkInfo`
 
@@ -7340,7 +7812,7 @@ ZLE, the zero-length encoding ZFS offers as `compression=zle`: runs of zero byte
 
 ### Namespace `Compression.Registry`
 
-[`AlgorithmFamily`](#algorithmfamily) · [`ApeTagReader`](#apetagreader) · [`ApeTagReader.ApeTag`](#apetagreaderapetag) · [`ArchiveEntryInfo`](#archiveentryinfo) · [`ArchiveEntryMetadata`](#archiveentrymetadata) · [`ArchiveFormatOperationsExtensions`](#archiveformatoperationsextensions) · [`ArchiveInputInfo`](#archiveinputinfo) · [`ArchiveMutationOptions`](#archivemutationoptions) · [`ArchivePasswordException`](#archivepasswordexception) · [`ArchiveRename`](#archiverename) · [`ArchiveRenames`](#archiverenames) · [`ArchiveSemanticManifest`](#archivesemanticmanifest) · [`ArchiveSemanticManifest.Entry`](#archivesemanticmanifestentry) · [`ArchiveShrinker`](#archiveshrinker) · [`AudioEncodedStream`](#audioencodedstream) · [`AudioPacket`](#audiopacket) · [`AudioPcmBuffer`](#audiopcmbuffer) · [`AudioPcmEncoding`](#audiopcmencoding) · [`AudioPcmFormat`](#audiopcmformat) · [`AudioPseudoArchive`](#audiopseudoarchive) · [`AudioPseudoArchive.Entry`](#audiopseudoarchiveentry) · [`AudioStreamFormat`](#audiostreamformat) · [`BlockDeviceGeometry`](#blockdevicegeometry) · [`BlockDeviceStream`](#blockdevicestream) · [`BuildingBlockRegistry`](#buildingblockregistry) · [`CompoundTarDescriptor`](#compoundtardescriptor) · [`ContentPreservation`](#contentpreservation) · [`DefragBlockClass`](#defragblockclass) · [`DefragBlockInfo`](#defragblockinfo) · [`DefragBlockKind`](#defragblockkind) · [`DefragContentGuard`](#defragcontentguard) · [`DefragFeature`](#defragfeature) · [`DefragMode`](#defragmode) · [`DefragOptions`](#defragoptions) · [`DefragProgressEvent`](#defragprogressevent) · [`DefragRebuilder`](#defragrebuilder) · [`DefragSupport`](#defragsupport) · [`EncryptedVolumeCredentials`](#encryptedvolumecredentials) · [`EntropyDetector`](#entropydetector) · [`FatDirStamp`](#fatdirstamp) · [`FilesystemAllocationMapCompleter`](#filesystemallocationmapcompleter) · [`FilesystemBlockMoverAttribute`](#filesystemblockmoverattribute) · [`FilesystemCompressionParameter`](#filesystemcompressionparameter) · [`FilesystemCompressionProfile`](#filesystemcompressionprofile) · [`FilesystemDirectoryEntry`](#filesystemdirectoryentry) · [`FilesystemDriverBindingKind`](#filesystemdriverbindingkind) · [`FilesystemDriverCapabilities`](#filesystemdrivercapabilities) · [`FilesystemDriverCoverage`](#filesystemdrivercoverage) · [`FilesystemDriverDerivation`](#filesystemdriverderivation) · [`FilesystemDriverProfile`](#filesystemdriverprofile) · [`FilesystemDriverReadinessLayer`](#filesystemdriverreadinesslayer) · [`FilesystemDriverReadinessReport`](#filesystemdriverreadinessreport) · [`FilesystemDriverTarget`](#filesystemdrivertarget) · [`FilesystemMetadataPatch`](#filesystemmetadatapatch) · [`FilesystemMutationModel`](#filesystemmutationmodel) · [`FilesystemNodeId`](#filesystemnodeid) · [`FilesystemNodeInfo`](#filesystemnodeinfo) · [`FilesystemNodeKind`](#filesystemnodekind) · [`FilesystemOpenOptions`](#filesystemopenoptions) · [`FilesystemOptimization`](#filesystemoptimization) · [`FilesystemOptimizationAdapters`](#filesystemoptimizationadapters) · [`FilesystemOptimizationAdapters.HardLinkDeduplicator`](#filesystemoptimizationadaptershardlinkdeduplicator) · [`FilesystemOptimizationAdapters.SymbolicLinkDeduplicator`](#filesystemoptimizationadapterssymboliclinkdeduplicator) · [`FilesystemOptimizationExtensions`](#filesystemoptimizationextensions) · [`FilesystemOptimizationFeatures`](#filesystemoptimizationfeatures) · [`FilesystemOptimizationOptions`](#filesystemoptimizationoptions) · [`FilesystemSchemaPresets`](#filesystemschemapresets) · [`FilesystemSnapshotDirectoryEntry`](#filesystemsnapshotdirectoryentry) · [`FilesystemSnapshotNode`](#filesystemsnapshotnode) · [`FilesystemSourceRole`](#filesystemsourcerole) · [`FilesystemStreamSet`](#filesystemstreamset) · [`FilesystemStreamSource`](#filesystemstreamsource) · [`FormatCapabilities`](#formatcapabilities) · [`FormatCategory`](#formatcategory) · [`FormatCreateOptions`](#formatcreateoptions) · [`FormatDetectionSignature`](#formatdetectionsignature) · [`FormatHeaderMatch`](#formatheadermatch) · [`FormatHealth`](#formathealth) · [`FormatHelpers`](#formathelpers) · [`FormatMethodInfo`](#formatmethodinfo) · [`FormatOptionDescriptor`](#formatoptiondescriptor) · [`FormatOptionKeys`](#formatoptionkeys) · [`FormatOptionKind`](#formatoptionkind) · [`FormatRegistry`](#formatregistry) · [`HardLinkDeduplicationSemantics`](#hardlinkdeduplicationsemantics) · [`IArchiveCanonicalizable`](#iarchivecanonicalizable) · [`IArchiveCreatable`](#iarchivecreatable) · [`IArchiveDefragmentable`](#iarchivedefragmentable) · [`IArchiveFormatOperations`](#iarchiveformatoperations) · [`IArchiveInMemoryExtract`](#iarchiveinmemoryextract) · [`IArchiveLayoutMap`](#iarchivelayoutmap) · [`IArchiveModifiable`](#iarchivemodifiable) · [`IArchivePurgeable`](#iarchivepurgeable) · [`IArchiveRenamable`](#iarchiverenamable) · [`IArchiveRepackable`](#iarchiverepackable) · [`IArchiveSemanticMetadataProvider`](#iarchivesemanticmetadataprovider) · [`IArchiveShrinkable`](#iarchiveshrinkable) · [`IArchiveWriteConstraints`](#iarchivewriteconstraints) · [`IAsyncArchiveOperations`](#iasyncarchiveoperations) · [`IAudioContainerFormat`](#iaudiocontainerformat) · [`IAudioDemuxSource`](#iaudiodemuxsource) · [`IAudioMuxTarget`](#iaudiomuxtarget) · [`IAudioPcmSource`](#iaudiopcmsource) · [`IAudioPcmTarget`](#iaudiopcmtarget) · [`IBlockDeviceFilesystemDriverProvider`](#iblockdevicefilesystemdriverprovider) · [`IBlockDeviceProvider`](#iblockdeviceprovider) · [`IBuildingBlock`](#ibuildingblock) · [`ICompressionOptimizable`](#icompressionoptimizable) · [`IContainerRemuxable`](#icontainerremuxable) · [`IEncryptedBlockDeviceProvider`](#iencryptedblockdeviceprovider) · [`IFileInternalChunkMover`](#ifileinternalchunkmover) · [`IFileInternalLayoutMap`](#ifileinternallayoutmap) · [`IFilesystemBlockMover`](#ifilesystemblockmover) · [`IFilesystemDirectoryOrderer`](#ifilesystemdirectoryorderer) · [`IFilesystemDriverAdapter`](#ifilesystemdriveradapter) · [`IFilesystemDriverProvider`](#ifilesystemdriverprovider) · [`IFilesystemDriverReadinessProvider`](#ifilesystemdriverreadinessprovider) · [`IFilesystemExtendedAttributeReader`](#ifilesystemextendedattributereader) · [`IFilesystemExtentMap`](#ifilesystemextentmap) · [`IFilesystemFileHandle`](#ifilesystemfilehandle) · [`IFilesystemMetadataMover`](#ifilesystemmetadatamover) · [`IFilesystemPlaceable`](#ifilesystemplaceable) · [`IFilesystemScrambleable`](#ifilesystemscrambleable) · [`IFilesystemSession`](#ifilesystemsession) · [`IFilesystemTransaction`](#ifilesystemtransaction) · [`IFormatDescriptor`](#iformatdescriptor) · [`IFormatDetectionSource`](#iformatdetectionsource) · [`IFormatOptionsSchema`](#iformatoptionsschema) · [`IFormatValidator`](#iformatvalidator) · [`ILayoutOptimizable`](#ilayoutoptimizable) · [`IMultiStreamFilesystemDriverProvider`](#imultistreamfilesystemdriverprovider) · [`IMultiStreamFilesystemDriverReadinessProvider`](#imultistreamfilesystemdriverreadinessprovider) · [`IPartitionEditable`](#ipartitioneditable) · [`IRandomAccessBlockDevice`](#irandomaccessblockdevice) · [`IRandomAccessBlockDeviceProvider`](#irandomaccessblockdeviceprovider) · [`IRawTrackDevice`](#irawtrackdevice) · [`IRawTrackDeviceProvider`](#irawtrackdeviceprovider) · [`ISectorCipher`](#isectorcipher) · [`IStreamFormatOperations`](#istreamformatoperations) · [`ISymbolicLinkDeduplicationLayout`](#isymboliclinkdeduplicationlayout) · [`ISyntheticEntryNames`](#isyntheticentrynames) · [`IWipeEmpty`](#iwipeempty) · [`InPlacePatchJournal`](#inplacepatchjournal) · [`InnerFsDetector`](#innerfsdetector) · [`IssueSeverity`](#issueseverity) · [`LayoutAnalysis`](#layoutanalysis) · [`LayoutPatch`](#layoutpatch) · [`LayoutProfile`](#layoutprofile) · [`LayoutRebuildOptions`](#layoutrebuildoptions) · [`LayoutReclaim`](#layoutreclaim) · [`MagicSignature`](#magicsignature) · [`MaintenanceCapabilities`](#maintenancecapabilities) · [`MaintenanceCapability`](#maintenancecapability) · [`MaintenanceProfile`](#maintenanceprofile) · [`MaintenanceResult`](#maintenanceresult) · [`MaintenanceVerbs`](#maintenanceverbs) · [`MediaProfile`](#mediaprofile) · [`MediaProfileLookup`](#mediaprofilelookup) · [`MetadataPlacementProfile`](#metadataplacementprofile) · [`MetadataPlacementRule`](#metadataplacementrule) · [`MetadataZone`](#metadatazone) · [`MethodNameParser`](#methodnameparser) · [`ModifyRebuilder`](#modifyrebuilder) · [`MutableRebuildFilesystemSession`](#mutablerebuildfilesystemsession) · [`MutableRebuildFilesystemSession.RebuildImage`](#mutablerebuildfilesystemsessionrebuildimage) · [`MutableRebuildFilesystemSession.ValidateImage`](#mutablerebuildfilesystemsessionvalidateimage) · [`PartitionBlockDevice`](#partitionblockdevice) · [`PlacementOptions`](#placementoptions) · [`PlacementZone`](#placementzone) · [`RawDiskShrinkRebuilder`](#rawdiskshrinkrebuilder) · [`RawTrackInfo`](#rawtrackinfo) · [`ReadOnlyFilesystemSnapshotSession`](#readonlyfilesystemsnapshotsession) · [`RebuildFilesystemEntry`](#rebuildfilesystementry) · [`RebuildVerb`](#rebuildverb) · [`ScrambleOptions`](#scrambleoptions) · [`SectorCipherBlockDevice`](#sectorcipherblockdevice) · [`SfxTrailer`](#sfxtrailer) · [`SfxTrailer.Location`](#sfxtrailerlocation) · [`SpoolingReadOnlyFileHandle`](#spoolingreadonlyfilehandle) · [`StreamBlockDevice`](#streamblockdevice) · [`SubStream`](#substream) · [`SymlinkResolver`](#symlinkresolver) · [`UnusedSpaceWiper`](#unusedspacewiper) · [`ValidationIssue`](#validationissue) · [`ValidationLevel`](#validationlevel) · [`ValidationResult`](#validationresult) · [`WholeImageRebuildCommitter`](#wholeimagerebuildcommitter)
+[`AlgorithmFamily`](#algorithmfamily) · [`ApeTagReader`](#apetagreader) · [`ApeTagReader.ApeTag`](#apetagreaderapetag) · [`ArchiveEntryInfo`](#archiveentryinfo) · [`ArchiveEntryMetadata`](#archiveentrymetadata) · [`ArchiveFormatOperationsExtensions`](#archiveformatoperationsextensions) · [`ArchiveInputInfo`](#archiveinputinfo) · [`ArchiveMutationOptions`](#archivemutationoptions) · [`ArchivePasswordException`](#archivepasswordexception) · [`ArchiveRename`](#archiverename) · [`ArchiveRenames`](#archiverenames) · [`ArchiveSemanticManifest`](#archivesemanticmanifest) · [`ArchiveSemanticManifest.Entry`](#archivesemanticmanifestentry) · [`ArchiveShrinker`](#archiveshrinker) · [`AudioEncodedStream`](#audioencodedstream) · [`AudioPacket`](#audiopacket) · [`AudioPcmBuffer`](#audiopcmbuffer) · [`AudioPcmEncoding`](#audiopcmencoding) · [`AudioPcmFormat`](#audiopcmformat) · [`AudioPseudoArchive`](#audiopseudoarchive) · [`AudioPseudoArchive.Entry`](#audiopseudoarchiveentry) · [`AudioStreamFormat`](#audiostreamformat) · [`BlockDeviceGeometry`](#blockdevicegeometry) · [`BlockDeviceStream`](#blockdevicestream) · [`BuildingBlockRegistry`](#buildingblockregistry) · [`CompoundTarDescriptor`](#compoundtardescriptor) · [`ContentPreservation`](#contentpreservation) · [`DefragBlockClass`](#defragblockclass) · [`DefragBlockInfo`](#defragblockinfo) · [`DefragBlockKind`](#defragblockkind) · [`DefragContentGuard`](#defragcontentguard) · [`DefragFeature`](#defragfeature) · [`DefragMode`](#defragmode) · [`DefragOptions`](#defragoptions) · [`DefragProgressEvent`](#defragprogressevent) · [`DefragRebuilder`](#defragrebuilder) · [`DefragSupport`](#defragsupport) · [`EncryptedVolumeCredentials`](#encryptedvolumecredentials) · [`EntropyDetector`](#entropydetector) · [`FatDirStamp`](#fatdirstamp) · [`FilesystemAllocationMapCompleter`](#filesystemallocationmapcompleter) · [`FilesystemBlockMoverAttribute`](#filesystemblockmoverattribute) · [`FilesystemCompressionParameter`](#filesystemcompressionparameter) · [`FilesystemCompressionProfile`](#filesystemcompressionprofile) · [`FilesystemDirectoryEntry`](#filesystemdirectoryentry) · [`FilesystemDriverBindingKind`](#filesystemdriverbindingkind) · [`FilesystemDriverCapabilities`](#filesystemdrivercapabilities) · [`FilesystemDriverCoverage`](#filesystemdrivercoverage) · [`FilesystemDriverDerivation`](#filesystemdriverderivation) · [`FilesystemDriverProfile`](#filesystemdriverprofile) · [`FilesystemDriverReadinessLayer`](#filesystemdriverreadinesslayer) · [`FilesystemDriverReadinessReport`](#filesystemdriverreadinessreport) · [`FilesystemDriverTarget`](#filesystemdrivertarget) · [`FilesystemMetadataPatch`](#filesystemmetadatapatch) · [`FilesystemMutationModel`](#filesystemmutationmodel) · [`FilesystemNodeId`](#filesystemnodeid) · [`FilesystemNodeInfo`](#filesystemnodeinfo) · [`FilesystemNodeKind`](#filesystemnodekind) · [`FilesystemOpenOptions`](#filesystemopenoptions) · [`FilesystemOptimization`](#filesystemoptimization) · [`FilesystemOptimizationAdapters`](#filesystemoptimizationadapters) · [`FilesystemOptimizationAdapters.HardLinkDeduplicator`](#filesystemoptimizationadaptershardlinkdeduplicator) · [`FilesystemOptimizationAdapters.SymbolicLinkDeduplicator`](#filesystemoptimizationadapterssymboliclinkdeduplicator) · [`FilesystemOptimizationExtensions`](#filesystemoptimizationextensions) · [`FilesystemOptimizationFeatures`](#filesystemoptimizationfeatures) · [`FilesystemOptimizationOptions`](#filesystemoptimizationoptions) · [`FilesystemSchemaPresets`](#filesystemschemapresets) · [`FilesystemSnapshotDirectoryEntry`](#filesystemsnapshotdirectoryentry) · [`FilesystemSnapshotNode`](#filesystemsnapshotnode) · [`FilesystemSourceRole`](#filesystemsourcerole) · [`FilesystemStreamSet`](#filesystemstreamset) · [`FilesystemStreamSource`](#filesystemstreamsource) · [`FormatCapabilities`](#formatcapabilities) · [`FormatCategory`](#formatcategory) · [`FormatCreateOptions`](#formatcreateoptions) · [`FormatDetectionSignature`](#formatdetectionsignature) · [`FormatHeaderMatch`](#formatheadermatch) · [`FormatHealth`](#formathealth) · [`FormatHelpers`](#formathelpers) · [`FormatMethodInfo`](#formatmethodinfo) · [`FormatOptionDescriptor`](#formatoptiondescriptor) · [`FormatOptionKeys`](#formatoptionkeys) · [`FormatOptionKind`](#formatoptionkind) · [`FormatRegistry`](#formatregistry) · [`HardLinkDeduplicationSemantics`](#hardlinkdeduplicationsemantics) · [`IArchiveCanonicalizable`](#iarchivecanonicalizable) · [`IArchiveCreatable`](#iarchivecreatable) · [`IArchiveDefragmentable`](#iarchivedefragmentable) · [`IArchiveFormatOperations`](#iarchiveformatoperations) · [`IArchiveInMemoryExtract`](#iarchiveinmemoryextract) · [`IArchiveInPlaceMountWriter`](#iarchiveinplacemountwriter) · [`IArchiveLayoutMap`](#iarchivelayoutmap) · [`IArchiveModifiable`](#iarchivemodifiable) · [`IArchivePurgeable`](#iarchivepurgeable) · [`IArchiveRenamable`](#iarchiverenamable) · [`IArchiveRepackable`](#iarchiverepackable) · [`IArchiveSemanticMetadataProvider`](#iarchivesemanticmetadataprovider) · [`IArchiveShrinkable`](#iarchiveshrinkable) · [`IArchiveWriteConstraints`](#iarchivewriteconstraints) · [`IAsyncArchiveOperations`](#iasyncarchiveoperations) · [`IAudioContainerFormat`](#iaudiocontainerformat) · [`IAudioDemuxSource`](#iaudiodemuxsource) · [`IAudioMuxTarget`](#iaudiomuxtarget) · [`IAudioPcmSource`](#iaudiopcmsource) · [`IAudioPcmTarget`](#iaudiopcmtarget) · [`IBlockDeviceFilesystemDriverProvider`](#iblockdevicefilesystemdriverprovider) · [`IBlockDeviceProvider`](#iblockdeviceprovider) · [`IBuildingBlock`](#ibuildingblock) · [`ICompressionOptimizable`](#icompressionoptimizable) · [`IContainerRemuxable`](#icontainerremuxable) · [`IEncryptedBlockDeviceProvider`](#iencryptedblockdeviceprovider) · [`IFileInternalChunkMover`](#ifileinternalchunkmover) · [`IFileInternalLayoutMap`](#ifileinternallayoutmap) · [`IFilesystemBlockMover`](#ifilesystemblockmover) · [`IFilesystemDirectoryOrderer`](#ifilesystemdirectoryorderer) · [`IFilesystemDriverAdapter`](#ifilesystemdriveradapter) · [`IFilesystemDriverProvider`](#ifilesystemdriverprovider) · [`IFilesystemDriverReadinessProvider`](#ifilesystemdriverreadinessprovider) · [`IFilesystemExtendedAttributeReader`](#ifilesystemextendedattributereader) · [`IFilesystemExtentMap`](#ifilesystemextentmap) · [`IFilesystemFileHandle`](#ifilesystemfilehandle) · [`IFilesystemMetadataMover`](#ifilesystemmetadatamover) · [`IFilesystemPlaceable`](#ifilesystemplaceable) · [`IFilesystemScrambleable`](#ifilesystemscrambleable) · [`IFilesystemSession`](#ifilesystemsession) · [`IFilesystemTransaction`](#ifilesystemtransaction) · [`IFormatDescriptor`](#iformatdescriptor) · [`IFormatDetectionSource`](#iformatdetectionsource) · [`IFormatOptionsSchema`](#iformatoptionsschema) · [`IFormatValidator`](#iformatvalidator) · [`ILayoutOptimizable`](#ilayoutoptimizable) · [`IMultiStreamFilesystemDriverProvider`](#imultistreamfilesystemdriverprovider) · [`IMultiStreamFilesystemDriverReadinessProvider`](#imultistreamfilesystemdriverreadinessprovider) · [`IPartitionEditable`](#ipartitioneditable) · [`IRandomAccessBlockDevice`](#irandomaccessblockdevice) · [`IRandomAccessBlockDeviceProvider`](#irandomaccessblockdeviceprovider) · [`IRawTrackDevice`](#irawtrackdevice) · [`IRawTrackDeviceProvider`](#irawtrackdeviceprovider) · [`ISectorCipher`](#isectorcipher) · [`IStreamFormatOperations`](#istreamformatoperations) · [`ISymbolicLinkDeduplicationLayout`](#isymboliclinkdeduplicationlayout) · [`ISyntheticEntryNames`](#isyntheticentrynames) · [`IWipeEmpty`](#iwipeempty) · [`InPlacePatchJournal`](#inplacepatchjournal) · [`InnerFsDetector`](#innerfsdetector) · [`IssueSeverity`](#issueseverity) · [`LayoutAnalysis`](#layoutanalysis) · [`LayoutPatch`](#layoutpatch) · [`LayoutProfile`](#layoutprofile) · [`LayoutRebuildOptions`](#layoutrebuildoptions) · [`LayoutReclaim`](#layoutreclaim) · [`MagicSignature`](#magicsignature) · [`MaintenanceCapabilities`](#maintenancecapabilities) · [`MaintenanceCapability`](#maintenancecapability) · [`MaintenanceProfile`](#maintenanceprofile) · [`MaintenanceResult`](#maintenanceresult) · [`MaintenanceVerbs`](#maintenanceverbs) · [`MediaProfile`](#mediaprofile) · [`MediaProfileLookup`](#mediaprofilelookup) · [`MetadataPlacementProfile`](#metadataplacementprofile) · [`MetadataPlacementRule`](#metadataplacementrule) · [`MetadataZone`](#metadatazone) · [`MethodNameParser`](#methodnameparser) · [`ModifyRebuilder`](#modifyrebuilder) · [`MutableRebuildFilesystemSession`](#mutablerebuildfilesystemsession) · [`MutableRebuildFilesystemSession.RebuildImage`](#mutablerebuildfilesystemsessionrebuildimage) · [`MutableRebuildFilesystemSession.ValidateImage`](#mutablerebuildfilesystemsessionvalidateimage) · [`PartitionBlockDevice`](#partitionblockdevice) · [`PlacementOptions`](#placementoptions) · [`PlacementZone`](#placementzone) · [`RawDiskShrinkRebuilder`](#rawdiskshrinkrebuilder) · [`RawTrackInfo`](#rawtrackinfo) · [`ReadOnlyFilesystemSnapshotSession`](#readonlyfilesystemsnapshotsession) · [`RebuildFilesystemEntry`](#rebuildfilesystementry) · [`RebuildVerb`](#rebuildverb) · [`ScrambleOptions`](#scrambleoptions) · [`SectorCipherBlockDevice`](#sectorcipherblockdevice) · [`SfxTrailer`](#sfxtrailer) · [`SfxTrailer.Location`](#sfxtrailerlocation) · [`SpoolingReadOnlyFileHandle`](#spoolingreadonlyfilehandle) · [`StreamBlockDevice`](#streamblockdevice) · [`SubStream`](#substream) · [`SymlinkResolver`](#symlinkresolver) · [`UnusedSpaceWiper`](#unusedspacewiper) · [`ValidationIssue`](#validationissue) · [`ValidationLevel`](#validationlevel) · [`ValidationResult`](#validationresult) · [`WholeImageRebuildCommitter`](#wholeimagerebuildcommitter)
 
 #### `AlgorithmFamily`
 
@@ -7621,7 +8093,9 @@ Shared plumbing for audio containers surfaced as pseudo-archives. The model sepa
 | --- | --- | --- |
 | `ExtractEntry` | `static void ExtractEntry(IReadOnlyList<Entry> entries, string entryName, Stream output)` | Streams a single named entry to `output`, materialising only the requested entry. |
 | `Extract` | `static void Extract(IReadOnlyList<Entry> entries, string outputDir, string[] files)` | Writes the entries to `outputDir`, honouring an optional name filter. Only the entries actually written are materialised. |
+| `IsParseFailure` | `static bool IsParseFailure(Exception error)` | Whether `error` is a parse failure of malformed input (as opposed to an environmental failure such as running out of memory or I/O). |
 | `List` | `static List<ArchiveEntryInfo> List(IReadOnlyList<Entry> entries)` | Projects built entries into `ArchiveEntryInfo` rows for listing. Lazy entries report their `DeclaredSize` without being materialised, so listing stays fast regardless of how expensive a render would be. |
+| `Unparsed` | `static IReadOnlyList<Entry> Unparsed(string fullName, string section, byte[] blob, Exception error)` | The entries of a file whose structure could not be parsed: the whole file as `fullName` plus a `metadata.ini` recording `parse_status = partial` and the reason, so listing and extraction still succeed instead of throwing. |
 
 #### `AudioPseudoArchive.Entry`
 
@@ -8026,8 +8500,8 @@ Common entry point for filesystem frontends. Native filesystem providers are alw
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Assess` | `static FilesystemDriverReadinessReport Assess(IFormatDescriptor descriptor, Stream image, FilesystemDriverTarget target, string password = null)` |  |
-| `Open` | `static IFilesystemSession Open(IFormatDescriptor descriptor, Stream image, FilesystemOpenOptions options, string password = null)` |  |
-| `Probe` | `static FilesystemDriverProfile Probe(IFormatDescriptor descriptor, Stream image, string password = null)` |  |
+| `Open` | `static IFilesystemSession Open(IFormatDescriptor descriptor, Stream image, FilesystemOpenOptions options, string password = null, bool preserveFileIdentity = false)` |  |
+| `Probe` | `static FilesystemDriverProfile Probe(IFormatDescriptor descriptor, Stream image, string password = null, bool preserveFileIdentity = false)` |  |
 
 #### `FilesystemDriverProfile`
 
@@ -8456,6 +8930,8 @@ Shared utility methods for format descriptors (path sanitization, filtering, etc
 | `FlatFiles` | `static IEnumerable<ValueTuple<string, byte[]>> FlatFiles(IReadOnlyList<ArchiveInputInfo> inputs)` | Flattens all entries to root level (filename only) with their data. For formats without path support. |
 | `MatchesFilter` | `static bool MatchesFilter(string name, string[] filters)` | Returns true if `name` matches any of the `filters` by exact name, trailing path segment, or filename-only comparison. |
 | `MethodWithEffort` | `static string MethodWithEffort(FormatCreateOptions options, string method = null)` | The method name to hand a writer that reads its own effort tier out of the name, with the "+" run the caller asked for restored. |
+| `OutputFilePath` | `static string OutputFilePath(Stream output)` | The path an archive is being written to, when `output` is a file: the target behind an atomic-write temp name (`name.tmp.xxxxxxxx`) is what further volumes are named after. Null for any other stream. |
+| `ParseVolumeSize` | `static long ParseVolumeSize(string text)` | A volume size as the `VolumeSize` option carries it: bytes, or a number with a k/m/g/t suffix (powers of 1024); empty means 0, one file. |
 | `WriteFile` | `static void WriteFile(string baseDir, string entryName, byte[] data)` | Sanitizes an entry name and writes its data to disk under `baseDir`. Prevents path traversal attacks. |
 
 #### `FormatMethodInfo`
@@ -8605,6 +9081,14 @@ Opt-in capability: the descriptor can extract a single named entry straight to a
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `ExtractEntry` | `void ExtractEntry(Stream input, string entryName, Stream output, string password)` | Writes the bytes of `entryName` (as named by `List`) into `output`. |
+
+#### `IArchiveInPlaceMountWriter`
+
+Explicit opt-in for native archive editors whose Add/Remove mutation path can operate directly on a seekable source stream under an external persistent undo journal. This is distinct from CanModify: a format that uses a full create-only rebuild must not claim direct in-place editing.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CanEditInPlace` | `bool CanEditInPlace(Stream source)` | Returns true only for source profiles that the descriptor can edit directly. The mounting layer must additionally verify a writable named FileStream, create and persist an undo journal and validate the result. |
 
 #### `IArchiveLayoutMap`
 
@@ -9400,7 +9884,7 @@ Implements `IDisposable`, `IFilesystemSession`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `MutableRebuildFilesystemSession` | `MutableRebuildFilesystemSession(FilesystemDriverProfile profile, Stream image, IEnumerable<RebuildFilesystemEntry> entries, RebuildImage rebuild, ValidateImage validate = null, bool leaveOpen = true)` |  |
+| `MutableRebuildFilesystemSession` | `MutableRebuildFilesystemSession(FilesystemDriverProfile profile, Stream image, IEnumerable<RebuildFilesystemEntry> entries, RebuildImage rebuild, ValidateImage validate = null, bool leaveOpen = true, long maxTotalContentBytes = 9223372036854775807)` |  |
 | `Profile` | `FilesystemDriverProfile Profile { get; }` |  |
 | `RootNodeId` | `FilesystemNodeId RootNodeId { get; }` |  |
 | `BeginTransaction` | `IFilesystemTransaction BeginTransaction()` |  |
@@ -10065,6 +10549,7 @@ ALZip's bzip2 variant (ALZ compression method 1): no "BZh" stream header, each b
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `Compress` | `static byte[] Compress(ReadOnlySpan<byte> data)` | Encodes `data` as an ALZ bzip2 stream (900k blocks), the inverse of `Decompress`. |
 | `Decompress` | `static byte[] Decompress(ReadOnlySpan<byte> data, long expectedSize)` | Decodes an ALZ bzip2 stream; stops at the end marker or once `expectedSize` bytes are out. |
 
 #### `Bzip2BuildingBlock`
@@ -10128,6 +10613,7 @@ Inherits `CompressionStream`. Implements `IAsyncDisposable`, `IDisposable`.
 | `DecompressBlock` | `protected override int DecompressBlock(byte[] buffer, int offset, int count)` | Decompresses data from the inner stream into the provided buffer. |
 | `FinishCompression` | `protected override void FinishCompression()` | Called when the stream is being closed in Compress mode. Implementations should flush any remaining compressed data. |
 | `OpenNsisDecoder` | `static Bzip2Stream OpenNsisDecoder(Stream stream, bool leaveOpen = false)` | Opens a decoder for the header-less bzip2 dialect embedded in NSIS installers: no "BZh" stream header, a single 0x31 byte before each block, 0x17 at the end, no CRCs. |
+| `OpenNsisEncoder` | `static Bzip2Stream OpenNsisEncoder(Stream stream, bool leaveOpen = false)` | Opens an encoder for the NSIS dialect `OpenNsisDecoder` reads: no stream header, 0x31 before each 900k block, 0x17 after the last, no CRCs and no randomised blocks. |
 
 ### Namespace `FileFormat.Gzip`
 
@@ -10671,7 +11157,9 @@ ZIP compression methods.
 | `BZip2` | `12` | BZip2 compression. |
 | `Lzma` | `14` | LZMA compression. |
 | `Zstd` | `93` | Zstandard compression. |
+| `Mp3` | `94` | WinZip MP3: lossless recompression of an MP3 file as a packMP3 stream; decoded by `PackMp3Codec`. |
 | `Xz` | `95` | XZ compression (a complete .xz stream, APPNOTE 4.4.5 method 95). |
+| `Jpeg` | `96` | WinZip JPEG: lossless recompression of a JPEG file; decoded by `WinZipJpegDecoder`. |
 | `WavPack` | `97` | WinZip WavPack (a wrapped WavPack image of a WAV file); decoded through `ZipMethodCodecs`. |
 | `Ppmd` | `98` | PPMd version I, Rev 1 compression. |
 | `WinZipAes` | `99` | WinZip AES encryption (actual method stored in extra field). |
@@ -10686,6 +11174,7 @@ ZIP encryption method selection.
 | `Aes256` | `1` | WinZip AES-256 encryption (AE-2). |
 | `PkzipTraditional` | `2` | Traditional PKZIP encryption (weak, for compatibility). |
 | `PkwareStrongAes256` | `3` | PKWARE Strong Encryption, password-based AES-256 (general-purpose bit 6). |
+| `PkwareStrong3Des168` | `4` | PKWARE Strong Encryption, password-based three-key 3DES (168-bit, general-purpose bit 6). |
 
 #### `ZipEntry`
 
@@ -10710,7 +11199,7 @@ Represents a single entry in a ZIP archive.
 
 ZIP archive — the universal container with per-entry compression methods. References: `https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT` — PKWARE APPNOTE.TXT — the canonical .ZIP file format specification`https://en.wikipedia.org/wiki/ZIP_(file_format)` — Wikipedia overviewInfo-ZIP zip/unzip — long-standing open reference implementations
 
-Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveRenamable`, `IArchiveRepackable`, `IArchiveShrinkable`, `ICompressionOptimizable`, `IFormatDescriptor`, `IFormatOptionsSchema`, `IFormatValidator`, `IWipeEmpty`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveInPlaceMountWriter`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveRenamable`, `IArchiveRepackable`, `IArchiveShrinkable`, `ICompressionOptimizable`, `IFormatDescriptor`, `IFormatOptionsSchema`, `IFormatValidator`, `IWipeEmpty`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -10730,6 +11219,7 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`,
 | `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
 | `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds (or replaces by name) files inside an existing ZIP archive. Uses `ZipModifier` for true O(touched bytes) random-access I/O — only the central directory, the EOCD, and the appended file's local file header + compressed data are read or written. On-disk inputs are streamed (no size limit) and keep their last-write time. |
+| `CanEditInPlace` | `bool CanEditInPlace(Stream source)` | ZIP's native central-directory editor supports positional additions and removals. The mount layer decides whether the exact archive qualifies (unencrypted, no unsupported entry types) and wraps edits in its undo journal before allowing direct mutations of a live source. |
 | `CreateFromStreams` | `void CreateFromStreams(Stream target, IEnumerable<StreamingArchiveInput> inputs, FormatCreateOptions options)` | Large-file-safe streaming variant of `Create` for the STORE method. STORE entries are uncompressed, so the local header can be written with the pre-known `Size` up front and the payload copied in 64 KB chunks while the CRC is computed incrementally and patched back into the header — peak memory is the copy buffer regardless of entry size. Output is byte-identical to `Create` with `Method=store`. |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Builds a ZIP archive from `inputs`. Honors all of `FormatCreateOptions`: method, level, dict-size, threads, password, encryption mode, and incompressibility hints. |
 | `EnumerateLayout` | `IEnumerable<DefragBlockInfo> EnumerateLayout(Stream archive)` |  |

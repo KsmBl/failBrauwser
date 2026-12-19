@@ -38,6 +38,7 @@ Arj	ok
 Asar	ok
 Atari8	ok	case
 Awb	fail list: Exception: listed: cue_00000.bin, cue_00001.bin, metadata.ini
+Axfs	ok
 B1	ok
 B64Encoding	ok
 Ba2	ok
@@ -57,6 +58,7 @@ BriefLz	ok
 Brotli	ok
 Bsa	ok
 Bsc	ok
+Btoa	ok
 Btrfs	ok
 Bza	ok
 Bzip021	ok
@@ -71,9 +73,10 @@ Cbz	ok
 CdXa	fail create: ArgumentException: 'a.txt' is not a CD-XA member; accepts: track.mpg (an MPEG program stream with packs of at most 2324 bytes), metadata.ini
 Cdi	ok
 CephFs	fail list: Exception: listed: rados/@default/a.txt, rados/@default/b.bin
+Chfs	ok
 Chm	ok	extra
 ChromiumPak	fail create: ArgumentException: PAK: 'a.txt' is not a resource id (0..65535). (Parameter 'name')
-CloneCd	fail create: ArgumentException: CloneCD: exactly one ISO image is needed, not 2 files.
+CloneCd	fail create: ArgumentException: 'a.txt' is no CloneCD track; accepts: tracks in disc order - .iso (Mode 1, whole 2048-byte sectors), .wav (CD-DA PCM: 44.1 kHz, 16-bit, stereo), .mode2 (Mode 2, whole 2336-byte sectors: subheader and data); tracks under session-NN/ go to session NN; the .img and .sub are written beside the .ccd
 Coherent	ok	flat
 CommodoreLbr	ok
 CompactPro	ok
@@ -99,6 +102,7 @@ Daa	fail create: ArgumentException: DAA holds exactly one image. (Parameter 'inp
 Dar	ok
 Deb	ok
 Density	ok
+DietData	ok
 DiskCopy42	fail create: ArgumentException: Disk Copy 4.2 holds exactly one disk image. (Parameter 'inputs')
 DmCryptPlain	fail create: ArgumentException: dm-crypt plain creation needs a passphrase. (Parameter 'options')
 Dmg	ok
@@ -110,9 +114,11 @@ DragonFs	ok	flat
 DriveSpace	fail detect: Exception: recognised as DoubleSpace
 DriveSpace3	fail detect: Exception: recognised as DoubleSpace
 Dtb	fail list: Exception: listed: metadata.ini, _root/#size-cells.bin, _root/#address-cells.bin, _root/a.txt, d/b.bin
+DvdisasterEcc	fail create: NotSupportedException: dvdisaster ecc: an ecc file protects exactly one image (2 given).
 Dxbc	fail create: ArgumentException: DXBC entry 'a.txt' must be named by a four-character chunk code (e.g. SHEX, RDEF).
 Dzip	ok
 Ear	ok
+EcSbx	ok
 Ecm	ok
 Ecryptfs	fail create: ArgumentException: A passphrase is required to create an eCryptfs lower file. (Parameter 'options')
 Efs	ok
@@ -134,6 +140,7 @@ Fits	fail list: Exception: listed: FULL.fits, hdu_00_primary.header, hdu_00_prim
 Fla	fail create: ArgumentException: A compressed XFL FLA must contain a root DOMDocument.xml project document. (Parameter 'inputs')
 Flac	fail extract: Exception: content differs: RIGHT.wav, LEFT.wav, FULL.flac
 Flex	fail extract: Exception: a.txt differs	case
+Fossil	fail list: Exception: listed: active/a.txt, active/d/b.bin
 FreeArc	ok
 Freeze	ok
 G64	fail list: Exception: listed: metadata.ini, track_00.bin, track_02.bin, track_04.bin, track_06.bin, track_08.bin, track_10.bin, track_12.bin, track_14.bin, track_16.bin, track_18.bin, track_20.bin, track_22.bin, track_24.bin, track_26.bin, track_28.bin, track_30.bin, track_32.bin, track_34.bin, track_36.bin, track_38.bin, track_40.bin, track_42.bin, track_44.bin, track_46.bin, track_48.bin, track_50.bin, track_52.bin, track_54.bin, track_56.bin, track_58.bin, track_60.bin, track_62.bin, track_64.bin, track_66.bin, track_68.bin
@@ -173,6 +180,7 @@ Ipsw	ok	extra
 Iso	ok
 Isz	fail create: ArgumentException: ISZ holds exactly one image. (Parameter 'inputs')
 Jar	ok
+Jffs1	ok
 Jffs2	ok	extra
 Jfs	ok
 Jfs1	ok
@@ -184,6 +192,7 @@ Lbr	ok
 Lfd	fail list: Exception: listed: RMAP.resource, DATA.a, DATA.b
 Lfs	ok
 Lif	fail extract: Exception: a.txt differs
+LittleBit	fail create: InvalidDataException: safetensors header length 8031924123371070824 is out of range.
 LittleFs	ok
 LiveMaker	ok
 Lizard	ok
@@ -197,6 +206,7 @@ Lzg	ok
 Lzh	ok
 Lzham	ok
 Lzip	ok
+LzipFec	fail create: NotSupportedException: fec: a fec file protects exactly one file (2 given).
 Lzma	ok
 Lzop	ok
 LzxAmiga	ok
@@ -232,6 +242,7 @@ NetgearChk	fail create: ArgumentException: CHK: 'a.txt' is not a CHK member (ker
 Nib	fail list: Exception: listed: metadata.ini, track_00.bin, track_02.bin, track_04.bin, track_06.bin, track_08.bin, track_10.bin, track_12.bin, track_14.bin, track_16.bin, track_18.bin, track_20.bin, track_22.bin, track_24.bin, track_26.bin, track_28.bin, track_30.bin, track_32.bin, track_34.bin, track_36.bin, track_38.bin, track_40.bin, track_42.bin, track_44.bin, track_46.bin, track_48.bin, track_50.bin, track_52.bin, track_54.bin, track_56.bin, track_58.bin, track_60.bin, track_62.bin, track_64.bin, track_66.bin, track_68.bin
 Nilfs1	ok	flat
 Nilfs2	ok	extra
+NowCompress	ok
 Npy	fail list: Exception: listed: metadata.ini, header.bin, array.bin
 Npz	fail list: Exception: listed: metadata.ini, a.txt.npy, d/b.bin.npy
 Nrbf	ok
@@ -254,6 +265,7 @@ Os9Rbf	ok
 Ova	fail create: InvalidOperationException: An OVA needs at least one disk image or an .ovf descriptor.
 PackIt	ok
 Pak	ok
+Paq8l	ok
 Par2	fail list: Exception: listed: FULL.par2, metadata.ini, files.ini, packets/0000_Main.bin, packets/0001_FileDesc.bin, packets/0002_IFSC.bin, packets/0003_FileDesc.bin, packets/0004_IFSC.bin, packets/0005_RecvSlic.bin, packets/0006_RecvSlic.bin, packets/0007_RecvSlic.bin, packets/0008_RecvSlic.bin, packets/0009_RecvSlic.bin, packets/0010_RecvSlic.bin, packets/0011_RecvSlic.bin, packets/0012_RecvSlic.bin, packets/0013_RecvSlic.bin, packets/0014_RecvSlic.bin, packets/0015_RecvSlic.bin, packets/0016_RecvSlic.bin, packets/0017_RecvSlic.bin, packets/0018_RecvSlic.bin, packets/0019_RecvSlic.bin, packets/0020_RecvSlic.bin, packets/0021_RecvSlic.bin, packets/0022_RecvSlic.bin, packets/0023_RecvSlic.bin, packets/0024_RecvSlic.bin, packets/0025_RecvSlic.bin, packets/0026_RecvSlic.bin, packets/0027_RecvSlic.bin, packets/0028_RecvSlic.bin, packets/0029_RecvSlic.bin, packets/0030_RecvSlic.bin, packets/0031_RecvSlic.bin, packets/0032_RecvSlic.bin, packets/0033_RecvSlic.bin, packets/0034_RecvSlic.bin, packets/0035_RecvSlic.bin, packets/0036_RecvSlic.bin, packets/0037_RecvSlic.bin, packets/0038_RecvSlic.bin, packets/0039_RecvSlic.bin, packets/0040_RecvSlic.bin, packets/0041_RecvSlic.bin, packets/0042_RecvSlic.bin, packets/0043_Creator.bin
 Paragon	fail list: Exception: listed: metadata.ini, chunk_000000.bin, chunk_000001.bin
 Partclone	fail create: ArgumentException: Partclone images hold one partition: expected image.img with optional metadata.ini and allocation.map, got 'a.txt'. (Parameter 'inputs')
@@ -286,6 +298,7 @@ QuickLz	ok
 Rar	ok
 Rarc	ok
 RefPack	ok
+Refs	ok
 Reg	fail list: Exception: listed: HKEY_CURRENT_USER/Software/CompressionWorkbench/PseudoArchive/a.txt, HKEY_CURRENT_USER/Software/CompressionWorkbench/PseudoArchive/d/b.bin
 Reiser4	ok
 ReiserFs	ok
@@ -360,6 +373,7 @@ Trsdos	ok	case
 Trx	fail create: ArgumentException: TRX: 'a.txt' is not a TRX member (partition_N.bin, trailer.bin, metadata.ini).
 Ttc	fail create: ArgumentException: TTC: at least one .ttf or .otf input is required. (Parameter 'inputs')
 Tux2	ok
+Tux3	ok
 U8	ok
 UImage	fail list: Exception: listed: metadata.ini, header.bin, payload.bin, payload_decompressed.bin
 Ubifs	ok
@@ -368,10 +382,12 @@ Udf	ok
 UefiFv	fail list: Exception: listed: metadata.ini, 09cbb718-9e9a-f5a3-0ba8-99b5ba81e0d3_RAW.bin, fec6b687-fcb9-a994-9980-18df8566c728_RAW.bin
 Ufs	ok
 Uharc	ok
+Uif	fail create: ArgumentException: UIF: give exactly one ISO image to compress (2 files given). (Parameter 'files')
 Um3	fail create: InvalidDataException: UM3 holds an Ogg stream; the input is not one.
 UnityBundle	ok
 UnityPackage	fail list: Exception: listed: Assets/a.txt, Assets/a.txt.meta, Assets/d.meta, Assets/d/b.bin, Assets/d/b.bin.meta
 UnixPack	fail detect: Exception: recognised as Compress
+UnixV6	ok
 UnixV7	ok
 UnrealPak	ok
 Utage	ok
@@ -416,6 +432,7 @@ YEnc	ok
 Yaffs2	fail list: Exception: listed: FULL.yaffs2, metadata.ini, directory_tree.txt, files/a.txt, files/b.bin
 Yaz0	ok
 Ypf	ok
+Zap	fail create: ArgumentException: ZAP holds exactly one floppy image (plus an optional banner.txt).
 Zfs	ok	extra
 Zip	ok
 Zlib	ok

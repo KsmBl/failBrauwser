@@ -12,10 +12,9 @@ namespace FileFormat.StuffIt;
 /// </summary>
 /// <remarks>
 /// Forks are decoded with methods 0 (store), 1 (RLE90), 2 (compress LZW), 3 (Huffman), 5 (LZAH),
-/// 13 (LZ+Huffman) and 15 (Arsenic). Encrypted forks are decrypted when the password is given:
+/// 8 (MW), 13 (LZ+Huffman), 14 (installer LZ77) and 15 (Arsenic). Encrypted forks are decrypted when the password is given:
 /// StuffIt 5's RC4 scheme, and classic StuffIt's scheme, whose key check lives in the archive's
-/// resource fork (an archive wrapped in MacBinary carries it). Method 8 (MW) and 14 (installer)
-/// are listed but refused on extraction. Layouts follow XADMaster's XADStuffItParser and
+/// resource fork (an archive wrapped in MacBinary carries it). Layouts follow XADMaster's XADStuffItParser and
 /// XADStuffIt5Parser (LGPL-2.1-or-later).
 /// </remarks>
 public sealed class StuffItReader : IDisposable {
@@ -60,7 +59,15 @@ public sealed class StuffItReader : IDisposable {
   /// <param name="leaveOpen"><see langword="true"/> to leave <paramref name="stream"/> open after disposal.</param>
   /// <exception cref="InvalidDataException">The stream is not a StuffIt archive or its directory is damaged.</exception>
   public StuffItReader(Stream stream, string? password, bool leaveOpen = false) {
-    this._stream = stream ?? throw new ArgumentNullException(nameof(stream));
+    ArgumentNullException.ThrowIfNull(stream);
+    if (OpensSegment(stream)) {
+      // A part of a segmented set: read the archive its parts hold together.
+      var joined = StuffItSegments.Join(stream);
+      if (!leaveOpen) stream.Dispose();
+      stream = new MemoryStream(joined, writable: false);
+      leaveOpen = false;
+    }
+    this._stream = stream;
     this._leaveOpen = leaveOpen;
     this._password = password;
     this._base = stream.CanSeek ? stream.Position : 0;
@@ -91,6 +98,16 @@ public sealed class StuffItReader : IDisposable {
     } else {
       throw new InvalidDataException("Not a StuffIt archive (no 'SIT!'/'rLau' header and no StuffIt 5 banner).");
     }
+  }
+
+  /// <summary>Whether a seekable stream starts with the header of a segmented set's part (position kept).</summary>
+  private static bool OpensSegment(Stream stream) {
+    if (!stream.CanSeek) return false;
+    var at = stream.Position;
+    Span<byte> head = stackalloc byte[StuffItSegments.HeaderSize];
+    var got = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+    stream.Position = at;
+    return got == head.Length && StuffItSegments.IsSegment(head);
   }
 
   /// <summary>Gets whether the archive uses the StuffIt 5 layout.</summary>
@@ -155,7 +172,10 @@ public sealed class StuffItReader : IDisposable {
       2 => StuffItLzw.Decode(compressed, length),
       3 => StuffItHuffman.Decode(compressed, length),
       5 => StuffItLzahDecoder.Decode(compressed, length),
+      6 => StuffItFixedHuffmanDecoder.Decode(compressed, length),
+      8 => StuffItMwDecoder.Decode(compressed, length),
       13 => StuffIt13Decoder.Decode(compressed, length),
+      14 => StuffIt14Decoder.Decode(compressed, length),
       15 => StuffItArsenicDecoder.Decode(compressed, length),
       _ => throw new NotSupportedException($"StuffIt compression method {method} ({MethodName(method)}) is not supported."),
     };

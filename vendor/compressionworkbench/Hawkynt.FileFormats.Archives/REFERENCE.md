@@ -3140,12 +3140,13 @@ A software player for Impulse Tracker (`.it`) modules that renders the song to i
 
 #### `ItSample`
 
-A parsed IT sample (IMPS header) with its PCM expanded to signed 16-bit. Handles 8/16-bit, signed/unsigned, and IT214/IT215 compression via `ItSampleDecompressor`. Stereo samples (flag 0x04) are downmixed to mono for the engine (documented limitation).
+A parsed IT sample (IMPS header) with its PCM expanded to signed 16-bit. Handles 8/16-bit, signed/unsigned, and IT214/IT215 compression via `ItSampleDecompressor`. Stereo samples (flag 0x04, honoured from tracker version 2.14 on) store their left channel, then their right channel, plain or as two block sequences; `SourcePcm` keeps both channels and `Pcm` is their mono downmix for the engine.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `ItSample` | `ItSample()` |  |
 | `C5Speed` | `int C5Speed` | Provides the c 5 speed value. |
+| `Channels` | `int Channels` | Channels of the stored sample: 2 for a stereo sample, else 1. |
 | `DefaultPan` | `int DefaultPan` | Provides the default pan value. |
 | `DefaultVolume` | `int DefaultVolume` | Provides the default volume value. |
 | `GlobalVolume` | `int GlobalVolume` | Provides the global volume value. |
@@ -3155,6 +3156,7 @@ A parsed IT sample (IMPS header) with its PCM expanded to signed 16-bit. Handles
 | `Name` | `string Name` | Provides the name value. |
 | `Pcm` | `short[] Pcm` | Provides the pcm value. |
 | `PingPong` | `bool PingPong` | Provides the ping pong value. |
+| `SourcePcm` | `short[] SourcePcm` | The stored sample as signed 16-bit PCM, interleaved by frame when `Channels` is 2. |
 | `SustainEnd` | `int SustainEnd` | Provides the sustain end value. |
 | `SustainLoop` | `bool SustainLoop` | Provides the sustain loop value. |
 | `SustainPingPong` | `bool SustainPingPong` | Provides the sustain ping pong value. |
@@ -3164,7 +3166,7 @@ A parsed IT sample (IMPS header) with its PCM expanded to signed 16-bit. Handles
 | `VibratoRate` | `int VibratoRate` | Provides the vibrato speed and vibrato depth and vibrato rate and vibrato type value. |
 | `VibratoSpeed` | `int VibratoSpeed` | Provides the vibrato speed and vibrato depth and vibrato rate and vibrato type value. |
 | `VibratoType` | `int VibratoType` | Provides the vibrato speed and vibrato depth and vibrato rate and vibrato type value. |
-| `Parse` | `static ItSample Parse(byte[] blob, int off)` | Parses the value from the supplied data. |
+| `Parse` | `static ItSample Parse(byte[] blob, int off, int createdWith = 532)` | Parses the value from the supplied data. |
 
 #### `ItSampleDecompressor`
 
@@ -3172,7 +3174,9 @@ Decoder for Impulse Tracker compressed samples (IT 2.14 single-delta and IT 2.15
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `Decompress16` | `static short[] Decompress16(ReadOnlySpan<byte> compressed, int frames, int channels, bool it215)` | Decodes a compressed 16-bit sample of `channels` channels, as `Decompress8`. |
 | `Decompress16` | `static short[] Decompress16(ReadOnlySpan<byte> compressed, int lengthSamples, bool it215)` | Decodes an IT214/IT215-compressed 16-bit sample. |
+| `Decompress8` | `static sbyte[] Decompress8(ReadOnlySpan<byte> compressed, int frames, int channels, bool it215)` | Decodes a compressed 8-bit sample of `channels` channels. Each channel is a complete block sequence of `frames` samples, the second one starting where the first one's last block ends. |
 | `Decompress8` | `static sbyte[] Decompress8(ReadOnlySpan<byte> compressed, int lengthSamples, bool it215)` | Decodes an IT214/IT215-compressed 8-bit sample. |
 
 #### `TrackerRender`
@@ -3826,7 +3830,7 @@ The memory and I/O abstraction the `Cpu` core talks to. Every memory fetch, read
 
 ### Namespace `Compression.Registry`
 
-[`AlgorithmFamily`](#algorithmfamily) · [`ApeTagReader`](#apetagreader) · [`ApeTagReader.ApeTag`](#apetagreaderapetag) · [`ArchiveEntryInfo`](#archiveentryinfo) · [`ArchiveEntryMetadata`](#archiveentrymetadata) · [`ArchiveFormatOperationsExtensions`](#archiveformatoperationsextensions) · [`ArchiveInputInfo`](#archiveinputinfo) · [`ArchiveMutationOptions`](#archivemutationoptions) · [`ArchivePasswordException`](#archivepasswordexception) · [`ArchiveRename`](#archiverename) · [`ArchiveRenames`](#archiverenames) · [`ArchiveSemanticManifest`](#archivesemanticmanifest) · [`ArchiveSemanticManifest.Entry`](#archivesemanticmanifestentry) · [`ArchiveShrinker`](#archiveshrinker) · [`AudioEncodedStream`](#audioencodedstream) · [`AudioPacket`](#audiopacket) · [`AudioPcmBuffer`](#audiopcmbuffer) · [`AudioPcmEncoding`](#audiopcmencoding) · [`AudioPcmFormat`](#audiopcmformat) · [`AudioPseudoArchive`](#audiopseudoarchive) · [`AudioPseudoArchive.Entry`](#audiopseudoarchiveentry) · [`AudioStreamFormat`](#audiostreamformat) · [`BlockDeviceGeometry`](#blockdevicegeometry) · [`BlockDeviceStream`](#blockdevicestream) · [`BuildingBlockRegistry`](#buildingblockregistry) · [`CompoundTarDescriptor`](#compoundtardescriptor) · [`ContentPreservation`](#contentpreservation) · [`DefragBlockClass`](#defragblockclass) · [`DefragBlockInfo`](#defragblockinfo) · [`DefragBlockKind`](#defragblockkind) · [`DefragContentGuard`](#defragcontentguard) · [`DefragFeature`](#defragfeature) · [`DefragMode`](#defragmode) · [`DefragOptions`](#defragoptions) · [`DefragProgressEvent`](#defragprogressevent) · [`DefragRebuilder`](#defragrebuilder) · [`DefragSupport`](#defragsupport) · [`EncryptedVolumeCredentials`](#encryptedvolumecredentials) · [`EntropyDetector`](#entropydetector) · [`FatDirStamp`](#fatdirstamp) · [`FilesystemAllocationMapCompleter`](#filesystemallocationmapcompleter) · [`FilesystemBlockMoverAttribute`](#filesystemblockmoverattribute) · [`FilesystemCompressionParameter`](#filesystemcompressionparameter) · [`FilesystemCompressionProfile`](#filesystemcompressionprofile) · [`FilesystemDirectoryEntry`](#filesystemdirectoryentry) · [`FilesystemDriverBindingKind`](#filesystemdriverbindingkind) · [`FilesystemDriverCapabilities`](#filesystemdrivercapabilities) · [`FilesystemDriverCoverage`](#filesystemdrivercoverage) · [`FilesystemDriverDerivation`](#filesystemdriverderivation) · [`FilesystemDriverProfile`](#filesystemdriverprofile) · [`FilesystemDriverReadinessLayer`](#filesystemdriverreadinesslayer) · [`FilesystemDriverReadinessReport`](#filesystemdriverreadinessreport) · [`FilesystemDriverTarget`](#filesystemdrivertarget) · [`FilesystemMetadataPatch`](#filesystemmetadatapatch) · [`FilesystemMutationModel`](#filesystemmutationmodel) · [`FilesystemNodeId`](#filesystemnodeid) · [`FilesystemNodeInfo`](#filesystemnodeinfo) · [`FilesystemNodeKind`](#filesystemnodekind) · [`FilesystemOpenOptions`](#filesystemopenoptions) · [`FilesystemOptimization`](#filesystemoptimization) · [`FilesystemOptimizationAdapters`](#filesystemoptimizationadapters) · [`FilesystemOptimizationAdapters.HardLinkDeduplicator`](#filesystemoptimizationadaptershardlinkdeduplicator) · [`FilesystemOptimizationAdapters.SymbolicLinkDeduplicator`](#filesystemoptimizationadapterssymboliclinkdeduplicator) · [`FilesystemOptimizationExtensions`](#filesystemoptimizationextensions) · [`FilesystemOptimizationFeatures`](#filesystemoptimizationfeatures) · [`FilesystemOptimizationOptions`](#filesystemoptimizationoptions) · [`FilesystemSchemaPresets`](#filesystemschemapresets) · [`FilesystemSnapshotDirectoryEntry`](#filesystemsnapshotdirectoryentry) · [`FilesystemSnapshotNode`](#filesystemsnapshotnode) · [`FilesystemSourceRole`](#filesystemsourcerole) · [`FilesystemStreamSet`](#filesystemstreamset) · [`FilesystemStreamSource`](#filesystemstreamsource) · [`FormatCapabilities`](#formatcapabilities) · [`FormatCategory`](#formatcategory) · [`FormatCreateOptions`](#formatcreateoptions) · [`FormatDetectionSignature`](#formatdetectionsignature) · [`FormatHeaderMatch`](#formatheadermatch) · [`FormatHealth`](#formathealth) · [`FormatHelpers`](#formathelpers) · [`FormatMethodInfo`](#formatmethodinfo) · [`FormatOptionDescriptor`](#formatoptiondescriptor) · [`FormatOptionKeys`](#formatoptionkeys) · [`FormatOptionKind`](#formatoptionkind) · [`FormatRegistry`](#formatregistry) · [`HardLinkDeduplicationSemantics`](#hardlinkdeduplicationsemantics) · [`IArchiveCanonicalizable`](#iarchivecanonicalizable) · [`IArchiveCreatable`](#iarchivecreatable) · [`IArchiveDefragmentable`](#iarchivedefragmentable) · [`IArchiveFormatOperations`](#iarchiveformatoperations) · [`IArchiveInMemoryExtract`](#iarchiveinmemoryextract) · [`IArchiveLayoutMap`](#iarchivelayoutmap) · [`IArchiveModifiable`](#iarchivemodifiable) · [`IArchivePurgeable`](#iarchivepurgeable) · [`IArchiveRenamable`](#iarchiverenamable) · [`IArchiveRepackable`](#iarchiverepackable) · [`IArchiveSemanticMetadataProvider`](#iarchivesemanticmetadataprovider) · [`IArchiveShrinkable`](#iarchiveshrinkable) · [`IArchiveWriteConstraints`](#iarchivewriteconstraints) · [`IAsyncArchiveOperations`](#iasyncarchiveoperations) · [`IAudioContainerFormat`](#iaudiocontainerformat) · [`IAudioDemuxSource`](#iaudiodemuxsource) · [`IAudioMuxTarget`](#iaudiomuxtarget) · [`IAudioPcmSource`](#iaudiopcmsource) · [`IAudioPcmTarget`](#iaudiopcmtarget) · [`IBlockDeviceFilesystemDriverProvider`](#iblockdevicefilesystemdriverprovider) · [`IBlockDeviceProvider`](#iblockdeviceprovider) · [`IBuildingBlock`](#ibuildingblock) · [`ICompressionOptimizable`](#icompressionoptimizable) · [`IContainerRemuxable`](#icontainerremuxable) · [`IEncryptedBlockDeviceProvider`](#iencryptedblockdeviceprovider) · [`IFileInternalChunkMover`](#ifileinternalchunkmover) · [`IFileInternalLayoutMap`](#ifileinternallayoutmap) · [`IFilesystemBlockMover`](#ifilesystemblockmover) · [`IFilesystemDirectoryOrderer`](#ifilesystemdirectoryorderer) · [`IFilesystemDriverAdapter`](#ifilesystemdriveradapter) · [`IFilesystemDriverProvider`](#ifilesystemdriverprovider) · [`IFilesystemDriverReadinessProvider`](#ifilesystemdriverreadinessprovider) · [`IFilesystemExtendedAttributeReader`](#ifilesystemextendedattributereader) · [`IFilesystemExtentMap`](#ifilesystemextentmap) · [`IFilesystemFileHandle`](#ifilesystemfilehandle) · [`IFilesystemMetadataMover`](#ifilesystemmetadatamover) · [`IFilesystemPlaceable`](#ifilesystemplaceable) · [`IFilesystemScrambleable`](#ifilesystemscrambleable) · [`IFilesystemSession`](#ifilesystemsession) · [`IFilesystemTransaction`](#ifilesystemtransaction) · [`IFormatDescriptor`](#iformatdescriptor) · [`IFormatDetectionSource`](#iformatdetectionsource) · [`IFormatOptionsSchema`](#iformatoptionsschema) · [`IFormatValidator`](#iformatvalidator) · [`ILayoutOptimizable`](#ilayoutoptimizable) · [`IMultiStreamFilesystemDriverProvider`](#imultistreamfilesystemdriverprovider) · [`IMultiStreamFilesystemDriverReadinessProvider`](#imultistreamfilesystemdriverreadinessprovider) · [`IPartitionEditable`](#ipartitioneditable) · [`IRandomAccessBlockDevice`](#irandomaccessblockdevice) · [`IRandomAccessBlockDeviceProvider`](#irandomaccessblockdeviceprovider) · [`IRawTrackDevice`](#irawtrackdevice) · [`IRawTrackDeviceProvider`](#irawtrackdeviceprovider) · [`ISectorCipher`](#isectorcipher) · [`IStreamFormatOperations`](#istreamformatoperations) · [`ISymbolicLinkDeduplicationLayout`](#isymboliclinkdeduplicationlayout) · [`ISyntheticEntryNames`](#isyntheticentrynames) · [`IWipeEmpty`](#iwipeempty) · [`InPlacePatchJournal`](#inplacepatchjournal) · [`InnerFsDetector`](#innerfsdetector) · [`IssueSeverity`](#issueseverity) · [`LayoutAnalysis`](#layoutanalysis) · [`LayoutPatch`](#layoutpatch) · [`LayoutProfile`](#layoutprofile) · [`LayoutRebuildOptions`](#layoutrebuildoptions) · [`LayoutReclaim`](#layoutreclaim) · [`MagicSignature`](#magicsignature) · [`MaintenanceCapabilities`](#maintenancecapabilities) · [`MaintenanceCapability`](#maintenancecapability) · [`MaintenanceProfile`](#maintenanceprofile) · [`MaintenanceResult`](#maintenanceresult) · [`MaintenanceVerbs`](#maintenanceverbs) · [`MediaProfile`](#mediaprofile) · [`MediaProfileLookup`](#mediaprofilelookup) · [`MetadataPlacementProfile`](#metadataplacementprofile) · [`MetadataPlacementRule`](#metadataplacementrule) · [`MetadataZone`](#metadatazone) · [`MethodNameParser`](#methodnameparser) · [`ModifyRebuilder`](#modifyrebuilder) · [`MutableRebuildFilesystemSession`](#mutablerebuildfilesystemsession) · [`MutableRebuildFilesystemSession.RebuildImage`](#mutablerebuildfilesystemsessionrebuildimage) · [`MutableRebuildFilesystemSession.ValidateImage`](#mutablerebuildfilesystemsessionvalidateimage) · [`PartitionBlockDevice`](#partitionblockdevice) · [`PlacementOptions`](#placementoptions) · [`PlacementZone`](#placementzone) · [`RawDiskShrinkRebuilder`](#rawdiskshrinkrebuilder) · [`RawTrackInfo`](#rawtrackinfo) · [`ReadOnlyFilesystemSnapshotSession`](#readonlyfilesystemsnapshotsession) · [`RebuildFilesystemEntry`](#rebuildfilesystementry) · [`RebuildVerb`](#rebuildverb) · [`ScrambleOptions`](#scrambleoptions) · [`SectorCipherBlockDevice`](#sectorcipherblockdevice) · [`SfxTrailer`](#sfxtrailer) · [`SfxTrailer.Location`](#sfxtrailerlocation) · [`SpoolingReadOnlyFileHandle`](#spoolingreadonlyfilehandle) · [`StreamBlockDevice`](#streamblockdevice) · [`SubStream`](#substream) · [`SymlinkResolver`](#symlinkresolver) · [`UnusedSpaceWiper`](#unusedspacewiper) · [`ValidationIssue`](#validationissue) · [`ValidationLevel`](#validationlevel) · [`ValidationResult`](#validationresult) · [`WholeImageRebuildCommitter`](#wholeimagerebuildcommitter)
+[`AlgorithmFamily`](#algorithmfamily) · [`ApeTagReader`](#apetagreader) · [`ApeTagReader.ApeTag`](#apetagreaderapetag) · [`ArchiveEntryInfo`](#archiveentryinfo) · [`ArchiveEntryMetadata`](#archiveentrymetadata) · [`ArchiveFormatOperationsExtensions`](#archiveformatoperationsextensions) · [`ArchiveInputInfo`](#archiveinputinfo) · [`ArchiveMutationOptions`](#archivemutationoptions) · [`ArchivePasswordException`](#archivepasswordexception) · [`ArchiveRename`](#archiverename) · [`ArchiveRenames`](#archiverenames) · [`ArchiveSemanticManifest`](#archivesemanticmanifest) · [`ArchiveSemanticManifest.Entry`](#archivesemanticmanifestentry) · [`ArchiveShrinker`](#archiveshrinker) · [`AudioEncodedStream`](#audioencodedstream) · [`AudioPacket`](#audiopacket) · [`AudioPcmBuffer`](#audiopcmbuffer) · [`AudioPcmEncoding`](#audiopcmencoding) · [`AudioPcmFormat`](#audiopcmformat) · [`AudioPseudoArchive`](#audiopseudoarchive) · [`AudioPseudoArchive.Entry`](#audiopseudoarchiveentry) · [`AudioStreamFormat`](#audiostreamformat) · [`BlockDeviceGeometry`](#blockdevicegeometry) · [`BlockDeviceStream`](#blockdevicestream) · [`BuildingBlockRegistry`](#buildingblockregistry) · [`CompoundTarDescriptor`](#compoundtardescriptor) · [`ContentPreservation`](#contentpreservation) · [`DefragBlockClass`](#defragblockclass) · [`DefragBlockInfo`](#defragblockinfo) · [`DefragBlockKind`](#defragblockkind) · [`DefragContentGuard`](#defragcontentguard) · [`DefragFeature`](#defragfeature) · [`DefragMode`](#defragmode) · [`DefragOptions`](#defragoptions) · [`DefragProgressEvent`](#defragprogressevent) · [`DefragRebuilder`](#defragrebuilder) · [`DefragSupport`](#defragsupport) · [`EncryptedVolumeCredentials`](#encryptedvolumecredentials) · [`EntropyDetector`](#entropydetector) · [`FatDirStamp`](#fatdirstamp) · [`FilesystemAllocationMapCompleter`](#filesystemallocationmapcompleter) · [`FilesystemBlockMoverAttribute`](#filesystemblockmoverattribute) · [`FilesystemCompressionParameter`](#filesystemcompressionparameter) · [`FilesystemCompressionProfile`](#filesystemcompressionprofile) · [`FilesystemDirectoryEntry`](#filesystemdirectoryentry) · [`FilesystemDriverBindingKind`](#filesystemdriverbindingkind) · [`FilesystemDriverCapabilities`](#filesystemdrivercapabilities) · [`FilesystemDriverCoverage`](#filesystemdrivercoverage) · [`FilesystemDriverDerivation`](#filesystemdriverderivation) · [`FilesystemDriverProfile`](#filesystemdriverprofile) · [`FilesystemDriverReadinessLayer`](#filesystemdriverreadinesslayer) · [`FilesystemDriverReadinessReport`](#filesystemdriverreadinessreport) · [`FilesystemDriverTarget`](#filesystemdrivertarget) · [`FilesystemMetadataPatch`](#filesystemmetadatapatch) · [`FilesystemMutationModel`](#filesystemmutationmodel) · [`FilesystemNodeId`](#filesystemnodeid) · [`FilesystemNodeInfo`](#filesystemnodeinfo) · [`FilesystemNodeKind`](#filesystemnodekind) · [`FilesystemOpenOptions`](#filesystemopenoptions) · [`FilesystemOptimization`](#filesystemoptimization) · [`FilesystemOptimizationAdapters`](#filesystemoptimizationadapters) · [`FilesystemOptimizationAdapters.HardLinkDeduplicator`](#filesystemoptimizationadaptershardlinkdeduplicator) · [`FilesystemOptimizationAdapters.SymbolicLinkDeduplicator`](#filesystemoptimizationadapterssymboliclinkdeduplicator) · [`FilesystemOptimizationExtensions`](#filesystemoptimizationextensions) · [`FilesystemOptimizationFeatures`](#filesystemoptimizationfeatures) · [`FilesystemOptimizationOptions`](#filesystemoptimizationoptions) · [`FilesystemSchemaPresets`](#filesystemschemapresets) · [`FilesystemSnapshotDirectoryEntry`](#filesystemsnapshotdirectoryentry) · [`FilesystemSnapshotNode`](#filesystemsnapshotnode) · [`FilesystemSourceRole`](#filesystemsourcerole) · [`FilesystemStreamSet`](#filesystemstreamset) · [`FilesystemStreamSource`](#filesystemstreamsource) · [`FormatCapabilities`](#formatcapabilities) · [`FormatCategory`](#formatcategory) · [`FormatCreateOptions`](#formatcreateoptions) · [`FormatDetectionSignature`](#formatdetectionsignature) · [`FormatHeaderMatch`](#formatheadermatch) · [`FormatHealth`](#formathealth) · [`FormatHelpers`](#formathelpers) · [`FormatMethodInfo`](#formatmethodinfo) · [`FormatOptionDescriptor`](#formatoptiondescriptor) · [`FormatOptionKeys`](#formatoptionkeys) · [`FormatOptionKind`](#formatoptionkind) · [`FormatRegistry`](#formatregistry) · [`HardLinkDeduplicationSemantics`](#hardlinkdeduplicationsemantics) · [`IArchiveCanonicalizable`](#iarchivecanonicalizable) · [`IArchiveCreatable`](#iarchivecreatable) · [`IArchiveDefragmentable`](#iarchivedefragmentable) · [`IArchiveFormatOperations`](#iarchiveformatoperations) · [`IArchiveInMemoryExtract`](#iarchiveinmemoryextract) · [`IArchiveInPlaceMountWriter`](#iarchiveinplacemountwriter) · [`IArchiveLayoutMap`](#iarchivelayoutmap) · [`IArchiveModifiable`](#iarchivemodifiable) · [`IArchivePurgeable`](#iarchivepurgeable) · [`IArchiveRenamable`](#iarchiverenamable) · [`IArchiveRepackable`](#iarchiverepackable) · [`IArchiveSemanticMetadataProvider`](#iarchivesemanticmetadataprovider) · [`IArchiveShrinkable`](#iarchiveshrinkable) · [`IArchiveWriteConstraints`](#iarchivewriteconstraints) · [`IAsyncArchiveOperations`](#iasyncarchiveoperations) · [`IAudioContainerFormat`](#iaudiocontainerformat) · [`IAudioDemuxSource`](#iaudiodemuxsource) · [`IAudioMuxTarget`](#iaudiomuxtarget) · [`IAudioPcmSource`](#iaudiopcmsource) · [`IAudioPcmTarget`](#iaudiopcmtarget) · [`IBlockDeviceFilesystemDriverProvider`](#iblockdevicefilesystemdriverprovider) · [`IBlockDeviceProvider`](#iblockdeviceprovider) · [`IBuildingBlock`](#ibuildingblock) · [`ICompressionOptimizable`](#icompressionoptimizable) · [`IContainerRemuxable`](#icontainerremuxable) · [`IEncryptedBlockDeviceProvider`](#iencryptedblockdeviceprovider) · [`IFileInternalChunkMover`](#ifileinternalchunkmover) · [`IFileInternalLayoutMap`](#ifileinternallayoutmap) · [`IFilesystemBlockMover`](#ifilesystemblockmover) · [`IFilesystemDirectoryOrderer`](#ifilesystemdirectoryorderer) · [`IFilesystemDriverAdapter`](#ifilesystemdriveradapter) · [`IFilesystemDriverProvider`](#ifilesystemdriverprovider) · [`IFilesystemDriverReadinessProvider`](#ifilesystemdriverreadinessprovider) · [`IFilesystemExtendedAttributeReader`](#ifilesystemextendedattributereader) · [`IFilesystemExtentMap`](#ifilesystemextentmap) · [`IFilesystemFileHandle`](#ifilesystemfilehandle) · [`IFilesystemMetadataMover`](#ifilesystemmetadatamover) · [`IFilesystemPlaceable`](#ifilesystemplaceable) · [`IFilesystemScrambleable`](#ifilesystemscrambleable) · [`IFilesystemSession`](#ifilesystemsession) · [`IFilesystemTransaction`](#ifilesystemtransaction) · [`IFormatDescriptor`](#iformatdescriptor) · [`IFormatDetectionSource`](#iformatdetectionsource) · [`IFormatOptionsSchema`](#iformatoptionsschema) · [`IFormatValidator`](#iformatvalidator) · [`ILayoutOptimizable`](#ilayoutoptimizable) · [`IMultiStreamFilesystemDriverProvider`](#imultistreamfilesystemdriverprovider) · [`IMultiStreamFilesystemDriverReadinessProvider`](#imultistreamfilesystemdriverreadinessprovider) · [`IPartitionEditable`](#ipartitioneditable) · [`IRandomAccessBlockDevice`](#irandomaccessblockdevice) · [`IRandomAccessBlockDeviceProvider`](#irandomaccessblockdeviceprovider) · [`IRawTrackDevice`](#irawtrackdevice) · [`IRawTrackDeviceProvider`](#irawtrackdeviceprovider) · [`ISectorCipher`](#isectorcipher) · [`IStreamFormatOperations`](#istreamformatoperations) · [`ISymbolicLinkDeduplicationLayout`](#isymboliclinkdeduplicationlayout) · [`ISyntheticEntryNames`](#isyntheticentrynames) · [`IWipeEmpty`](#iwipeempty) · [`InPlacePatchJournal`](#inplacepatchjournal) · [`InnerFsDetector`](#innerfsdetector) · [`IssueSeverity`](#issueseverity) · [`LayoutAnalysis`](#layoutanalysis) · [`LayoutPatch`](#layoutpatch) · [`LayoutProfile`](#layoutprofile) · [`LayoutRebuildOptions`](#layoutrebuildoptions) · [`LayoutReclaim`](#layoutreclaim) · [`MagicSignature`](#magicsignature) · [`MaintenanceCapabilities`](#maintenancecapabilities) · [`MaintenanceCapability`](#maintenancecapability) · [`MaintenanceProfile`](#maintenanceprofile) · [`MaintenanceResult`](#maintenanceresult) · [`MaintenanceVerbs`](#maintenanceverbs) · [`MediaProfile`](#mediaprofile) · [`MediaProfileLookup`](#mediaprofilelookup) · [`MetadataPlacementProfile`](#metadataplacementprofile) · [`MetadataPlacementRule`](#metadataplacementrule) · [`MetadataZone`](#metadatazone) · [`MethodNameParser`](#methodnameparser) · [`ModifyRebuilder`](#modifyrebuilder) · [`MutableRebuildFilesystemSession`](#mutablerebuildfilesystemsession) · [`MutableRebuildFilesystemSession.RebuildImage`](#mutablerebuildfilesystemsessionrebuildimage) · [`MutableRebuildFilesystemSession.ValidateImage`](#mutablerebuildfilesystemsessionvalidateimage) · [`PartitionBlockDevice`](#partitionblockdevice) · [`PlacementOptions`](#placementoptions) · [`PlacementZone`](#placementzone) · [`RawDiskShrinkRebuilder`](#rawdiskshrinkrebuilder) · [`RawTrackInfo`](#rawtrackinfo) · [`ReadOnlyFilesystemSnapshotSession`](#readonlyfilesystemsnapshotsession) · [`RebuildFilesystemEntry`](#rebuildfilesystementry) · [`RebuildVerb`](#rebuildverb) · [`ScrambleOptions`](#scrambleoptions) · [`SectorCipherBlockDevice`](#sectorcipherblockdevice) · [`SfxTrailer`](#sfxtrailer) · [`SfxTrailer.Location`](#sfxtrailerlocation) · [`SpoolingReadOnlyFileHandle`](#spoolingreadonlyfilehandle) · [`StreamBlockDevice`](#streamblockdevice) · [`SubStream`](#substream) · [`SymlinkResolver`](#symlinkresolver) · [`UnusedSpaceWiper`](#unusedspacewiper) · [`ValidationIssue`](#validationissue) · [`ValidationLevel`](#validationlevel) · [`ValidationResult`](#validationresult) · [`WholeImageRebuildCommitter`](#wholeimagerebuildcommitter)
 
 #### `AlgorithmFamily`
 
@@ -4107,7 +4111,9 @@ Shared plumbing for audio containers surfaced as pseudo-archives. The model sepa
 | --- | --- | --- |
 | `ExtractEntry` | `static void ExtractEntry(IReadOnlyList<Entry> entries, string entryName, Stream output)` | Streams a single named entry to `output`, materialising only the requested entry. |
 | `Extract` | `static void Extract(IReadOnlyList<Entry> entries, string outputDir, string[] files)` | Writes the entries to `outputDir`, honouring an optional name filter. Only the entries actually written are materialised. |
+| `IsParseFailure` | `static bool IsParseFailure(Exception error)` | Whether `error` is a parse failure of malformed input (as opposed to an environmental failure such as running out of memory or I/O). |
 | `List` | `static List<ArchiveEntryInfo> List(IReadOnlyList<Entry> entries)` | Projects built entries into `ArchiveEntryInfo` rows for listing. Lazy entries report their `DeclaredSize` without being materialised, so listing stays fast regardless of how expensive a render would be. |
+| `Unparsed` | `static IReadOnlyList<Entry> Unparsed(string fullName, string section, byte[] blob, Exception error)` | The entries of a file whose structure could not be parsed: the whole file as `fullName` plus a `metadata.ini` recording `parse_status = partial` and the reason, so listing and extraction still succeed instead of throwing. |
 
 #### `AudioPseudoArchive.Entry`
 
@@ -4512,8 +4518,8 @@ Common entry point for filesystem frontends. Native filesystem providers are alw
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Assess` | `static FilesystemDriverReadinessReport Assess(IFormatDescriptor descriptor, Stream image, FilesystemDriverTarget target, string password = null)` |  |
-| `Open` | `static IFilesystemSession Open(IFormatDescriptor descriptor, Stream image, FilesystemOpenOptions options, string password = null)` |  |
-| `Probe` | `static FilesystemDriverProfile Probe(IFormatDescriptor descriptor, Stream image, string password = null)` |  |
+| `Open` | `static IFilesystemSession Open(IFormatDescriptor descriptor, Stream image, FilesystemOpenOptions options, string password = null, bool preserveFileIdentity = false)` |  |
+| `Probe` | `static FilesystemDriverProfile Probe(IFormatDescriptor descriptor, Stream image, string password = null, bool preserveFileIdentity = false)` |  |
 
 #### `FilesystemDriverProfile`
 
@@ -4942,6 +4948,8 @@ Shared utility methods for format descriptors (path sanitization, filtering, etc
 | `FlatFiles` | `static IEnumerable<ValueTuple<string, byte[]>> FlatFiles(IReadOnlyList<ArchiveInputInfo> inputs)` | Flattens all entries to root level (filename only) with their data. For formats without path support. |
 | `MatchesFilter` | `static bool MatchesFilter(string name, string[] filters)` | Returns true if `name` matches any of the `filters` by exact name, trailing path segment, or filename-only comparison. |
 | `MethodWithEffort` | `static string MethodWithEffort(FormatCreateOptions options, string method = null)` | The method name to hand a writer that reads its own effort tier out of the name, with the "+" run the caller asked for restored. |
+| `OutputFilePath` | `static string OutputFilePath(Stream output)` | The path an archive is being written to, when `output` is a file: the target behind an atomic-write temp name (`name.tmp.xxxxxxxx`) is what further volumes are named after. Null for any other stream. |
+| `ParseVolumeSize` | `static long ParseVolumeSize(string text)` | A volume size as the `VolumeSize` option carries it: bytes, or a number with a k/m/g/t suffix (powers of 1024); empty means 0, one file. |
 | `WriteFile` | `static void WriteFile(string baseDir, string entryName, byte[] data)` | Sanitizes an entry name and writes its data to disk under `baseDir`. Prevents path traversal attacks. |
 
 #### `FormatMethodInfo`
@@ -5091,6 +5099,14 @@ Opt-in capability: the descriptor can extract a single named entry straight to a
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `ExtractEntry` | `void ExtractEntry(Stream input, string entryName, Stream output, string password)` | Writes the bytes of `entryName` (as named by `List`) into `output`. |
+
+#### `IArchiveInPlaceMountWriter`
+
+Explicit opt-in for native archive editors whose Add/Remove mutation path can operate directly on a seekable source stream under an external persistent undo journal. This is distinct from CanModify: a format that uses a full create-only rebuild must not claim direct in-place editing.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CanEditInPlace` | `bool CanEditInPlace(Stream source)` | Returns true only for source profiles that the descriptor can edit directly. The mounting layer must additionally verify a writable named FileStream, create and persist an undo journal and validate the result. |
 
 #### `IArchiveLayoutMap`
 
@@ -5886,7 +5902,7 @@ Implements `IDisposable`, `IFilesystemSession`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `MutableRebuildFilesystemSession` | `MutableRebuildFilesystemSession(FilesystemDriverProfile profile, Stream image, IEnumerable<RebuildFilesystemEntry> entries, RebuildImage rebuild, ValidateImage validate = null, bool leaveOpen = true)` |  |
+| `MutableRebuildFilesystemSession` | `MutableRebuildFilesystemSession(FilesystemDriverProfile profile, Stream image, IEnumerable<RebuildFilesystemEntry> entries, RebuildImage rebuild, ValidateImage validate = null, bool leaveOpen = true, long maxTotalContentBytes = 9223372036854775807)` |  |
 | `Profile` | `FilesystemDriverProfile Profile { get; }` |  |
 | `RootNodeId` | `FilesystemNodeId RootNodeId { get; }` |  |
 | `BeginTransaction` | `IFilesystemTransaction BeginTransaction()` |  |
@@ -7390,7 +7406,7 @@ Implements `IDisposable`.
 
 #### `AceWriter`
 
-Writes single-volume ACE archives: stored, ACE 1.0 LZ77 or (with `ace20`) ACE 2.0 blocked members (LZ77 with repeat distances, behind the EXE or DELTA filter where that is smaller), optionally solid and/or Blowfish-encrypted, with directory entries. No comments, adverts or recovery records.
+Writes single-volume ACE archives: stored, ACE 1.0 LZ77 or (with `ace20`) ACE 2.0 blocked members (LZ77 with repeat distances, behind the EXE or DELTA filter, or WAVE files in SOUND and BMP pixel rows in PIC mode, where that is smaller), optionally solid and/or Blowfish-encrypted, with directory entries. No comments, adverts or recovery records.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -8715,7 +8731,7 @@ Implements `IDisposable`.
 
 ### Namespace `FileFormat.AlZip`
 
-[`AlZipEntry`](#alzipentry) · [`AlZipFormatDescriptor`](#alzipformatdescriptor) · [`AlZipReader`](#alzipreader) · [`AlZipWriter`](#alzipwriter)
+[`AlZipEntry`](#alzipentry) · [`AlZipFormatDescriptor`](#alzipformatdescriptor) · [`AlZipObfuscatedDeflate`](#alzipobfuscateddeflate) · [`AlZipReader`](#alzipreader) · [`AlZipVolumes`](#alzipvolumes) · [`AlZipWriter`](#alzipwriter)
 
 #### `AlZipEntry`
 
@@ -8738,9 +8754,9 @@ One local file header of an ALZip archive.
 
 #### `AlZipFormatDescriptor`
 
-ALZip (ESTsoft), the Korean archiver: stored, deflate and ALZ-bzip2 members, ZipCrypto encryption. References: `https://github.com/alkegi/unalz` — unalz (MIT), its CC0 test archives, and the reader the layout follows`https://github.com/MacPaw/XADMaster` — XADALZipParser (LGPL-2.1)
+ALZip (ESTsoft), the Korean archiver: stored, deflate, obfuscated-deflate and ALZ-bzip2 members, ZipCrypto encryption. References: `https://github.com/alkegi/unalz` — unalz (MIT), its CC0 test archives, and the reader the layout follows`https://github.com/MacPaw/XADMaster` — XADALZipParser (LGPL-2.1), the source of method 3's code-length order
 
-Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IWipeEmpty`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IFormatOptionsSchema`, `IWipeEmpty`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -8756,6 +8772,7 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`,
 | `Id` | `string Id { get; }` |  |
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` |  |
 | `EnumerateLayout` | `IEnumerable<DefragBlockInfo> EnumerateLayout(Stream archive)` |  |
@@ -8763,9 +8780,19 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`,
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
+#### `AlZipObfuscatedDeflate`
+
+ALZip's obfuscated deflate (method 3): RFC 1951 Deflate whose dynamic blocks list their 19 code-length code lengths in a permuted order instead of RFC 1951's, the permutation keyed on the member's uncompressed size modulo 16. Everything else in the bit stream is plain Deflate.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodeLengthOrder` | `static int[] CodeLengthOrder(long uncompressedSize)` | The code-length order for a member of `uncompressedSize` bytes: start from the identity order 0..18, then for each position i swap it with (i mod 6)·3 + (size mod 16), that index reduced modulo 18 when it exceeds 18. |
+| `Compress` | `static byte[] Compress(ReadOnlySpan<byte> data, DeflateCompressionLevel level = 6)` | Encodes `data` as a method-3 member. |
+| `Decompress` | `static byte[] Decompress(byte[] packed, long uncompressedSize)` | Decodes a method-3 member whose uncompressed size is `uncompressedSize`. |
+
 #### `AlZipReader`
 
-Reads single-volume ALZip archives: "ALZ\x01" + 4 bytes, local file headers ("BLZ\x01"), then the central-directory and end records ("CLZ\x01", "CLZ\x02"). Members are stored, deflated or ALZ-bzip2'd, optionally ZipCrypto-encrypted. Names are CP949.
+Reads ALZip archives (split sets through `Open` or `Join`): "ALZ\x01" + 4 bytes, local file headers ("BLZ\x01"), then the central-directory and end records ("CLZ\x01", "CLZ\x02"). Members are stored, deflated, obfuscated-deflated (method 3) or ALZ-bzip2'd, optionally ZipCrypto-encrypted. Names are CP949.
 
 Implements `IDisposable`.
 
@@ -8776,16 +8803,28 @@ Implements `IDisposable`.
 | `IsSplit` | `bool IsSplit { get; }` | Whether the archive is one volume of a split set (only whole entries of it are readable). |
 | `Dispose` | `void Dispose()` |  |
 | `Extract` | `byte[] Extract(AlZipEntry entry, string password = null)` | Decompresses (and if needed decrypts) a member, verifying its CRC-32. |
+| `Open` | `static AlZipReader Open(Stream stream, bool leaveOpen = false)` | Opens an archive; a file stream that is a volume of a split set (`name.alz`, `name.aNN`) is read together with the volumes beside it. |
+
+#### `AlZipVolumes`
+
+ALZip split sets: `name.alz`, `name.a00`, `name.a01`, …. Every volume starts with the 8-byte archive header, whose bytes 6–7 hold the volume number (0 for `.alz`). Every volume but the last ends with the 16-byte record `CLZ\x01`, eight zero bytes, `CLZ\x03`; the last ends with the ordinary end records. The archive is the first volume up to its trailer followed by each later volume without its header (and without its trailer, except the last), so members may run across volumes. Measured on split sets ALZip 12.38 wrote.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ContinuesInNextVolume` | `static bool ContinuesInNextVolume(ReadOnlySpan<byte> volume)` | Whether `volume` is a volume that continues in another one. |
+| `Join` | `static byte[] Join(IReadOnlyList<byte[]> volumes)` | Joins the volumes of a set, in order, into the one archive they hold. |
+| `Split` | `static List<byte[]> Split(byte[] archive, long volumeSize)` | Cuts a complete archive into a split set of volumes of at most `volumeSize` bytes, laid out as `Join` reads them back; the last volume keeps the whole end record. An archive that fits one volume stays one. |
+| `VolumePath` | `static string VolumePath(string firstVolume, int number)` | The path of volume `number` of the set whose first volume is `firstVolume`. |
 
 #### `AlZipWriter`
 
-Writes single-volume ALZip archives as ALZip 8 lays them out: the "ALZ\x01" header with version 0x0A, one "BLZ\x01" local header per member (stored or deflated, size fields as narrow as the sizes allow, CP949 names, optional ZipCrypto), then the "CLZ\x01" and "CLZ\x02" end records.
+Writes single-volume ALZip archives as ALZip 8 lays them out: the "ALZ\x01" header with version 0x0A, one "BLZ\x01" local header per member (stored, deflated, obfuscated-deflated or ALZ-bzip2'd, size fields as narrow as the sizes allow, CP949 names, optional ZipCrypto), then the "CLZ\x01" and "CLZ\x02" end records.
 
 Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `AlZipWriter` | `AlZipWriter(Stream stream, bool leaveOpen = false, string password = null, bool store = false)` |  |
+| `AlZipWriter` | `AlZipWriter(Stream stream, bool leaveOpen = false, string password = null, bool store = false, bool bzip2 = false, bool obfuscated = false)` |  |
 | `AddDirectory` | `void AddDirectory(string dirName, DateTime? modified = null)` |  |
 | `AddFile` | `void AddFile(string fileName, byte[] data, DateTime? modified = null)` |  |
 | `Dispose` | `void Dispose()` |  |
@@ -10223,6 +10262,7 @@ Constants for the ARC archive format.
 | `MethodCrunched6` | `const byte MethodCrunched6` | Method 6: Crunched — LZW 9-12 bits, no RLE (not supported). |
 | `MethodCrunched7` | `const byte MethodCrunched7` | Method 7: Crunched — LZW 9-12 bits, new hash (not supported). |
 | `MethodCrunched8` | `const byte MethodCrunched8` | Method 8: Crunched — LZW 9-13 bits, dynamic reset. |
+| `MethodCrushed` | `const byte MethodCrushed` | Method 10: Crushed — PAK 1.x/2.x LZW with a recycled 8192-entry table (read only). |
 | `MethodDistilled` | `const byte MethodDistilled` | Method 11: Distilled — PAK 2.x LZSS + Huffman (see `ArcDistillBuildingBlock`). |
 | `MethodEndOfArchive` | `const byte MethodEndOfArchive` | Method code that marks the end of the archive. |
 | `MethodPacked` | `const byte MethodPacked` | Method 3: Packed — ARC run-length encoding (RLE) using 0x90 as the repeat marker. |
@@ -12728,6 +12768,45 @@ BSC (libbsc) file-stream framing around `BscBlockCodec`.
 | `Compress` | `static void Compress(Stream input, Stream output)` | Encodes using libbsc's default 25 MiB block size, following contexts and QLFC-static coder. |
 | `Decompress` | `static void Decompress(Stream input, Stream output)` | Decodes a bsc1 stream. |
 
+### Namespace `FileFormat.Btoa`
+
+[`BtoaCodec`](#btoacodec) · [`BtoaFormatDescriptor`](#btoaformatdescriptor)
+
+#### `BtoaCodec`
+
+The btoa 4.0 text encoding (Paul Rutter, Joe Orost): the input is taken four bytes at a time as a big-endian 32-bit word and written as five base-85 digits from `'!'` upward, a zero word as the single letter `z`, between an `xbtoa Begin` line and an `xbtoa End` trailer that carries the byte count and three running checksums.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BeginLine` | `const string BeginLine` | The line that opens the encoded data. |
+| `LineLength` | `const int LineLength` | Characters per encoded line. |
+| `Decode` | `static byte[] Decode(ReadOnlySpan<byte> text)` | Decodes btoa 4.0 text. Anything before the `xbtoa Begin` line (a mail header, say) is skipped; a character outside the alphabet, a misplaced `z`, a group that does not fit 32 bits, a malformed trailer or a checksum that does not match throws `InvalidDataException` and nothing is returned. |
+| `Encode` | `static void Encode(ReadOnlySpan<byte> data, Stream output)` | Encodes `data` into btoa 4.0 text. |
+
+#### `BtoaFormatDescriptor`
+
+btoa 4.0 (Paul Rutter, Joe Orost): the base-85 text encoding that later became Adobe's ASCII85, framed by `xbtoa Begin` and an `xbtoa End` trailer with the byte count and three checksums. Decoding checks every checksum and refuses on a mismatch; encoding writes byte-for-byte what btoa 4.0 writes. See `BtoaCodec`.
+
+Implements `IFormatDescriptor`, `IStreamFormatOperations`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BtoaFormatDescriptor` | `BtoaFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities. |
+| `Category` | `FormatCategory Category { get; }` | Gets the category. |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
+| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension. |
+| `Description` | `string Description { get; }` | Gets the description. |
+| `DisplayName` | `string DisplayName { get; }` | Gets the display name. |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions. |
+| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
+| `Id` | `string Id { get; }` | Gets the id. |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures: the `xbtoa Begin` line at the start of the file. |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `Compress` | `void Compress(Stream input, Stream output)` | Encodes the input as btoa 4.0 text. |
+| `Decompress` | `void Decompress(Stream input, Stream output)` | Decodes btoa text, checking the trailer's count and checksums. |
+
 ### Namespace `FileFormat.Bwav`
 
 [`BwavFormatDescriptor`](#bwavformatdescriptor) · [`BwavReader`](#bwavreader) · [`BwavReader.ChannelInfo`](#bwavreaderchannelinfo) · [`BwavReader.ParsedBwav`](#bwavreaderparsedbwav) · [`BwavWriter`](#bwavwriter)
@@ -13533,7 +13612,7 @@ One file or folder of a Compact Pro archive's directory.
 
 #### `CompactProFormatDescriptor`
 
-Compact Pro (Bill Goodman / Cyclos, 1990-1995), the classic Mac archiver. Each file's forks are RLE-coded, optionally LZH-compressed below that. A resource fork is exposed as "name.rsrc". References: `https://github.com/MacPaw/XADMaster` — The Unarchiver's XADCompactProParser and fork handles (LGPL-2.1), converted for the reader`http://justsolve.archiveteam.org/wiki/Compact_Pro` — format overview
+Compact Pro (Bill Goodman / Cyclos, 1990-1995), the classic Mac archiver. Each file's forks are RLE-coded, optionally LZH-compressed below that. A resource fork is exposed as "name.rsrc". References: `https://github.com/MacPaw/XADMaster` — The Unarchiver's XADCompactProParser and fork handles (LGPL-2.1), converted for the reader`https://github.com/uzTools/MacExtract` — MacExtract's Compact Pro cipher (0BSD), converted for reading encrypted entries; decryption verified against MacExtract (rev 4b507c2…) only; no real Compact Pro-encrypted sample`http://justsolve.archiveteam.org/wiki/Compact_Pro` — format overview
 
 Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IWipeEmpty`.
 
@@ -13569,7 +13648,7 @@ Reads Compact Pro (.cpt) archives: an 8-byte header (0x01, volume, magic, direct
 | `MacEpoch` | `static readonly DateTime MacEpoch` |  |
 | `Comment` | `string Comment { get; }` |  |
 | `Entries` | `IReadOnlyList<CompactProEntry> Entries { get; }` |  |
-| `ExtractForks` | `ValueTuple<byte[], byte[]> ExtractForks(CompactProEntry entry)` | Decodes both forks and verifies the entry's CRC (computed over resource, then data fork). |
+| `ExtractForks` | `ValueTuple<byte[], byte[]> ExtractForks(CompactProEntry entry, string password = null)` | Decodes both forks and verifies the entry's CRC (computed over resource, then data fork). |
 
 #### `CompactProWriter`
 
@@ -13625,6 +13704,74 @@ Inherits `CompressionStream`. Implements `IAsyncDisposable`, `IDisposable`.
 | `CompressBlock` | `protected override void CompressBlock(byte[] buffer, int offset, int count)` |  |
 | `DecompressBlock` | `protected override int DecompressBlock(byte[] buffer, int offset, int count)` |  |
 | `FinishCompression` | `protected override void FinishCompression()` | Writes the compress header and the LZW-coded payload for the buffered input. |
+
+### Namespace `FileFormat.Courgette`
+
+[`CourgetteFormatDescriptor`](#courgetteformatdescriptor) · [`CourgettePatch`](#courgettepatch) · [`CourgettePatch.Element`](#courgettepatchelement) · [`CourgettePatch.Header`](#courgettepatchheader)
+
+#### `CourgetteFormatDescriptor`
+
+Courgette ensemble patches (Chromium's binary-update format). A patch is not an archive of files: listing shows `metadata.ini` with the header and the element transformations. Applying a patch needs the old file and is done through `Apply`.
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CourgetteFormatDescriptor` | `CourgetteFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities. |
+| `Category` | `FormatCategory Category { get; }` | Gets the category. |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
+| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension. |
+| `Description` | `string Description { get; }` | Gets the description. |
+| `DisplayName` | `string DisplayName { get; }` | Gets the display name. |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions. |
+| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
+| `Id` | `string Id { get; }` | Gets the id. |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures: the varint-coded magic "Cou" and version 20110216. |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Writes `metadata.ini`. |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists `metadata.ini`. |
+
+#### `CourgettePatch`
+
+Applies Courgette ensemble patches (Chromium's binary-update format, the one `courgette -gen` writes). Converted from Chromium's `courgette/ensemble_apply.cc` and its helpers (BSD-3-Clause; see THIRD-PARTY-NOTICE.Courgette.txt).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Magic` | `const uint Magic` | The varint magic: `'C' \| 'o' << 8 \| 'u' << 16`. |
+| `Version` | `const uint Version` | The only patch version Courgette writes and reads. |
+| `ApplyBsdiff` | `static byte[] ApplyBsdiff(byte[] oldFile, byte[] patch)` | Applies a stand-alone GBSDIF42 delta (what `courgette -genbsdiff` writes) and returns the new file; the old file's length and checksum are verified. |
+| `Apply` | `static byte[] Apply(byte[] oldFile, byte[] patch)` | Applies `patch` to `oldFile` and returns the new file. Throws `InvalidDataException` when the patch is malformed, was made for a different old file, or does not produce the file it was made from. |
+| `Create` | `static byte[] Create(byte[] oldFile, byte[] newFile)` | Writes an ensemble patch from `oldFile` to `newFile`. It names no element transformations: the final GBSDIF42 delta does all the work on raw bytes, so the patch is larger than one `courgette -gen` makes from executables, but it is a complete Courgette patch that `courgette -apply` accepts. |
+| `ReadElements` | `static IReadOnlyList<Element> ReadElements(byte[] patch)` | Lists the element transformations the patch names. |
+| `ReadHeader` | `static Header ReadHeader(byte[] patch)` | Reads the header, or throws `InvalidDataException`. |
+
+#### `CourgettePatch.Element`
+
+One element transformation named by a patch.
+
+Implements `IEquatable<Element>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Element` | `Element(uint Kind, uint BaseOffset, uint BaseLength)` | One element transformation named by a patch. |
+| `BaseLength` | `uint BaseLength { get; init; }` |  |
+| `BaseOffset` | `uint BaseOffset { get; init; }` |  |
+| `Kind` | `uint Kind { get; init; }` |  |
+
+#### `CourgettePatch.Header`
+
+The header of a Courgette ensemble patch.
+
+Implements `IEquatable<Header>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Header` | `Header(uint SourceChecksum, uint TargetChecksum, uint FinalPatchInputSize)` | The header of a Courgette ensemble patch. |
+| `FinalPatchInputSize` | `uint FinalPatchInputSize { get; init; }` |  |
+| `SourceChecksum` | `uint SourceChecksum { get; init; }` |  |
+| `TargetChecksum` | `uint TargetChecksum { get; init; }` |  |
 
 ### Namespace `FileFormat.Cpio`
 
@@ -14046,7 +14193,7 @@ Reader for a DAR archive (archive formats 8.1 through 11.3, each verified on arc
 | `AlgorithmName` | `static string AlgorithmName(char a)` | A display name for a catalogue compression letter. |
 | `CopyData` | `void CopyData(DarEntry entry, Stream destination)` | Streams the data of `entry` into `destination` through the escape, compression and sparse layers, in constant memory whatever its size, and checks its size and checksum at the end. |
 | `ReadData` | `byte[] ReadData(DarEntry entry)` | Reads, decompresses, expands and checks the data of `entry`. |
-| `Read` | `static DarArchive Read(Stream archive)` | Reads the archive-level stream (slice headers and trailers already removed). |
+| `Read` | `static DarArchive Read(Stream archive, string password = null, int clearBlockSize = 10240)` | Reads the archive-level stream (slice headers and trailers already removed). |
 
 #### `DarEntry`
 
@@ -14096,15 +14243,19 @@ What a catalogue entry describes (the low five bits of its signature byte).
 
 #### `DarFormatDescriptor`
 
-DAR (Disk ARchive), the archive format of `dar`/libdar. Every slice file starts with a slice header (`DarSliceHeader`) and ends with a one-byte trailer; the bytes between, glued across all slices, hold a version header, the file data, the catalogue and, at the end, two terminators that lead back to the version trailer and the catalogue (`DarArchive`). Reading: archive formats 8.1 to 11.3, single or multi-slice (the sibling `basename.N.dar` files are picked up from the slice's directory), with or without tape marks, uncompressed or gzip, bzip2, xz, zstd, lz4 or lzo compressed in streaming or block mode, sparse files expanded, hard links resolved, every data and catalogue checksum checked, members of any size streamed to disk. Directories and regular files are extracted; symlinks, devices, pipes and sockets are listed but not materialised. Encrypted archives, unknown compression and newer formats are refused: listing then falls back to the raw slice (`FULL.dar`) and a `metadata.ini` naming the reason, and never throws.Writing: format 11.3, stored or compressed with gzip, bzip2, xz, zstd or lz4, in one slice or cut at `SliceSizeOption` / `FirstSliceSizeOption` (dar's `-s` / `-S`), with or without `TapeMarksOption`; file data is streamed, symlinks and uid/gid/permissions/times are kept. dar 2.7.13 and 2.8.6 accept it (`dar -t`, also sequentially) and restore the input byte for byte (see `Compression.Tests/Dar/DarExternalConformanceTests.cs`).Layout derived from dar's documentation and from archives written by dar 2.4.24 to 2.8.6: `docs/DAR-ON-DISK.md`.
+DAR (Disk ARchive), the archive format of `dar`/libdar. Every slice file starts with a slice header (`DarSliceHeader`) and ends with a one-byte trailer; the bytes between, glued across all slices, hold a version header, the file data, the catalogue and, at the end, two terminators that lead back to the version trailer and the catalogue (`DarArchive`). Reading: archive formats 8.1 to 11.3, single or multi-slice (the sibling `basename.N.dar` files are picked up from the slice's directory), with or without tape marks, uncompressed or gzip, bzip2, xz, zstd, lz4 or lzo compressed in streaming or block mode, sparse files expanded, hard links resolved, every data and catalogue checksum checked, members of any size streamed to disk. Directories and regular files are extracted; symlinks, devices, pipes and sockets are listed but not materialised. Password-encrypted archives (scrambling, Blowfish, AES-256, Twofish-256, Serpent-256, Camellia-256 under argon2 or PBKDF2) are read with their password, archives encrypted for GnuPG recipients with an exported secret key (see `GnuPgRecipientsOption`); unknown compression and newer formats are refused: listing then falls back to the raw slice (`FULL.dar`) and a `metadata.ini` naming the reason, and never throws.Writing: format 11.3, stored or compressed with gzip, bzip2, xz, zstd or lz4, in one slice or cut at `SliceSizeOption` / `FirstSliceSizeOption` (dar's `-s` / `-S`), with or without `TapeMarksOption`, encrypted with a password like dar's `-K`; file data is streamed, symlinks and uid/gid/permissions/times are kept. dar 2.7.13 and 2.8.6 accept it (`dar -t`, also sequentially) and restore the input byte for byte (see `Compression.Tests/Dar/DarExternalConformanceTests.cs` and `DarEncryptionOracleTests.cs`).Editing: files are added, replaced and removed in place, kept entries carried over byte for byte under the archive's own settings (`DarEditor`); dar tests and restores the result (`DarEditOracleTests.cs`).Layout derived from dar's documentation and from archives written by dar 2.4.24 to 2.8.6: `docs/DAR-ON-DISK.md`.
 
-Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`, `IFormatOptionsSchema`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IFormatOptionsSchema`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DarFormatDescriptor` | `DarFormatDescriptor()` |  |
 | `CompressionBlockSizeOption` | `const string CompressionBlockSizeOption` | Option key: dar's block-mode compression block size (`-z algo:level:size`). |
 | `FirstSliceSizeOption` | `const string FirstSliceSizeOption` | Option key: size of the first slice when it differs (dar's `-S`). |
+| `GnuPgRecipientsOption` | `const string GnuPgRecipientsOption` | Option key: encrypt for GnuPG recipients (dar's `-K gnupg:cipher:recipient`): paths of exported OpenPGP keys (`gpg --export`, binary or armored) separated by `;`. The archive key is random and needs no password; the cipher is `EncryptionMethod` (aes256 by default). |
+| `GnuPgSignerOption` | `const string GnuPgSignerOption` | Option key: with `GnuPgRecipientsOption`, sign the archive key (dar's `--sign`): the path of an exported secret key (RSA, ECDSA or EdDSA), optionally followed by `\|` and its passphrase. |
+| `KdfHashOption` | `const string KdfHashOption` | Option key: the key-derivation hash for the block ciphers (dar's `--kdf-param :hash`): argon2 (the default), sha512, sha1 or md5. |
+| `KdfIterationsOption` | `const string KdfIterationsOption` | Option key: the key-derivation iteration count (dar's `--kdf-param count`); 10 000 for argon2 and 200 000 for the others by default, as dar. |
 | `SliceSizeOption` | `const string SliceSizeOption` | Option key: size of every slice file in bytes (dar's `-s`); `k`, `M`, `G` and `T` suffixes count in 1024s. Empty or 0 writes one slice. |
 | `TapeMarksOption` | `const string TapeMarksOption` | Option key: write tape marks, the escape layer dar's sequential reading needs (dar's default; `false` is `dar -at`). |
 | `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
@@ -14120,9 +14271,13 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`,
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces files in place (`DarEditor`); an encrypted archive needs the password overload. |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs, ArchiveMutationOptions options)` |  |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes entries in place, a directory with everything below it (`DarEditor`). |
+| `Remove` | `void Remove(Stream archive, string[] entryNames, ArchiveMutationOptions options)` |  |
 
 #### `DarSavedStatus`
 
@@ -14178,9 +14333,12 @@ Implements `IEquatable<DarVersionHeader>`.
 | `ChecksumWidth` | `const int ChecksumWidth` | Width of the version header's checksum. |
 | `Algorithm` | `char Algorithm { get; init; }` | Compression letter (`n`, `z`, `y`, `x`, `d`, `q`, `l`...). |
 | `BlockSize` | `ulong BlockSize { get; init; }` | Compression block size; 0 for streaming compression. |
+| `Cipher` | `char Cipher { get; init; }` | The cipher letter (`s` scrambling, `b` Blowfish, `a` AES-256, `t` Twofish-256, `p` Serpent-256, `c` Camellia-256); NUL when not encrypted or, before format 9, not recorded. |
 | `Flags` | `uint Flags { get; init; }` | The flag field with continuation bits removed. |
+| `HasCryptedKey` | `bool HasCryptedKey { get; }` | Whether the key is stored encrypted for GnuPG recipients (flag 0x04). |
 | `HasTapeMarks` | `bool HasTapeMarks { get; }` | Whether escape marks (tape marks) are interleaved with the data. |
 | `InitialOffset` | `ulong InitialOffset { get; init; }` | Where file data starts in the archive; 0 when not recorded. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether the archive is encrypted (flag 0x20). |
 | `Major` | `int Major { get; init; }` | Archive format major number. |
 | `Minor` | `int Minor { get; init; }` | Archive format minor number. |
 | `UserComment` | `string UserComment { get; init; }` | The user comment (dar writes `N/A` unless told otherwise). |
@@ -14293,6 +14451,52 @@ Reads Outlook Express 5/6 DBX files: a 0x24BC-byte header, a B-tree of index nod
 | `Kind` | `DbxKind Kind { get; }` | What the file holds. |
 | `ReadFolders` | `IReadOnlyList<DbxFolder> ReadFolders()` | The folder tree of Folders.dbx, in index-tree order. |
 | `ReadMessages` | `IReadOnlyList<DbxMessage> ReadMessages()` | The messages of a mail folder, in index-tree order. |
+
+### Namespace `FileFormat.Dcs`
+
+[`DcsFormatDescriptor`](#dcsformatdescriptor) · [`DcsReader`](#dcsreader)
+
+#### `DcsFormatDescriptor`
+
+Amiga DCS (Device Compression System, ParCon Software) archive (".dcs"): an 880 KiB floppy packed cylinder by cylinder with XPK. Read-only: `disk.adf` is the floppy image. References: `docs/DCS-ON-DISK.md` — layout measured on DCS 0.10 output`https://github.com/MacPaw/XADMaster` — libxad's DCS client (`libxad/clients/DCS.c`)
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DcsFormatDescriptor` | `DcsFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `DcsReader`
+
+Reads an Amiga DCS (Device Compression System) archive and rebuilds its floppy image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DcsReader` | `DcsReader(Stream stream)` | Reads the header and walks the cylinder records. |
+| `CylinderSize` | `const int CylinderSize` | Bytes in one cylinder: 2 tracks × 11 sectors × 512 bytes. |
+| `Cylinders` | `const int Cylinders` | Cylinders on a DD floppy. |
+| `HeaderSize` | `const int HeaderSize` | Bytes in the file header. |
+| `RecordHeaderSize` | `const int RecordHeaderSize` | Bytes in a cylinder record header. |
+| `EncryptionPasses` | `int EncryptionPasses { get; }` | Encryption passes recorded in the header (0 = not encrypted). |
+| `HighCylinder` | `int HighCylinder { get; }` | Last cylinder in the archive. |
+| `LowCylinder` | `int LowCylinder { get; }` | First cylinder in the archive. |
+| `Packers` | `IReadOnlyList<string> Packers { get; }` | Names of the XPK sub-libraries the cylinders use. |
+| `ExtractDisk` | `byte[] ExtractDisk()` | Rebuilds the 880 KiB floppy; cylinders outside the archive are zero. |
+| `IsDcs` | `static bool IsDcs(ReadOnlySpan<byte> data)` | Returns true when `data` starts like a DCS archive. |
 
 ### Namespace `FileFormat.Deb`
 
@@ -14950,17 +15154,18 @@ Implements `IArchiveFormatOperations`, `IArchiveInMemoryExtract`, `IFormatDescri
 
 ### Namespace `FileFormat.DvdisasterEcc`
 
-[`DvdisasterEccFormatDescriptor`](#dvdisastereccformatdescriptor) · [`DvdisasterEccHeader`](#dvdisastereccheader)
+[`DvdisasterEccFormatDescriptor`](#dvdisastereccformatdescriptor) · [`DvdisasterEccHeader`](#dvdisastereccheader) · [`DvdisasterEccWriter`](#dvdisastereccwriter)
 
 #### `DvdisasterEccFormatDescriptor`
 
-dvdisaster error-correction file (`.ecc`), read-only: the parity a disc image is repaired from. It holds no files, so the view is its header as `metadata.ini` and, for the RS01 method, the per-sector CRC table and the Reed-Solomon parity layers; RS03 files list their header and raw data. Test checks the ecc MD5 the header records. References: `https://dvdisaster.jcea.es/` — dvdisaster documentation, RS01/RS03 methods and the ecc header
+dvdisaster error-correction file (`.ecc`): the parity a disc image is repaired from; RS01 and RS03 files are created by `DvdisasterEccWriter`. It holds no files, so the view is its header as `metadata.ini` and, for RS01, the per-sector CRC table and the Reed-Solomon parity; for RS03, the CRC layer and the parity layers. Test checks the ecc MD5 the header records (RS01) or the header's and CRC blocks' self CRCs (RS03). References: `https://dvdisaster.jcea.es/` — dvdisaster documentation, RS01/RS03 methods and the ecc header
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveWriteConstraints`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DvdisasterEccFormatDescriptor` | `DvdisasterEccFormatDescriptor()` |  |
+| `AcceptedInputsDescription` | `string AcceptedInputsDescription { get; }` |  |
 | `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
 | `Category` | `FormatCategory Category { get; }` |  |
 | `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
@@ -14971,9 +15176,12 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Family` | `AlgorithmFamily Family { get; }` |  |
 | `Id` | `string Id { get; }` |  |
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `MaxTotalArchiveSize` | `long? MaxTotalArchiveSize { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
-| `EccDataIntact` | `static bool EccDataIntact(ReadOnlySpan<byte> file)` | Whether the data after the header still has the MD5 the header records. |
+| `CanAccept` | `bool CanAccept(ArchiveInputInfo input, out string reason)` | Any one file; a directory has nothing to protect. The writer takes exactly one file in all. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Creates the RS01 (default) or RS03 (method `rs03`) ecc file of the one input image. Option `Roots` (default 32; 8-100 for RS01, 8-170 for RS03) sets the parity bytes per codeword. |
+| `EccDataIntact` | `static bool EccDataIntact(ReadOnlySpan<byte> file)` | Whether the file is intact as far as it records: for RS01 the data after the header still has the MD5 the header records; for RS03 the header and every CRC block still have their self CRCs. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
@@ -15000,6 +15208,17 @@ Implements `IEquatable<DvdisasterEccHeader>`.
 | `Sectors` | `long Sectors { get; init; }` |  |
 | `Read` | `static DvdisasterEccHeader Read(ReadOnlySpan<byte> file)` |  |
 | `Version` | `static string Version(int v)` | Formats a dvdisaster version number (7910 = 0.79.10). |
+
+#### `DvdisasterEccWriter`
+
+Writes dvdisaster RS01 error-correction files as `docs/DVDISASTER-ECC-ON-DISK.md` describes them: the 4 KiB header, one CRC per 2048-byte image sector, and Reed-Solomon parity over GF(2^8) (polynomial 0x187, first root 112, primitive element 11) computed across ndata = 255 − nroots layers of the image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultRoots` | `const int DefaultRoots` | Parity bytes per codeword when none are asked for (dvdisaster's "normal" redundancy). |
+| `Rs03NeededVersion` | `const int Rs03NeededVersion` | The version RS03 files require (0.79). |
+| `CreateRs01` | `static byte[] CreateRs01(ReadOnlySpan<byte> image, int roots = 32, int? creatorVersion = null)` | Creates the RS01 ecc file of the image `image`. |
+| `CreateRs03` | `static byte[] CreateRs03(ReadOnlySpan<byte> image, int roots = 32, int? creatorVersion = null, bool developmentBuild = false)` | Creates the RS03 ecc file of the image `image` (docs/DVDISASTER-ECC-ON-DISK.md, RS03): the 4 KiB header, the CRC layer and `roots` parity layers. |
 
 ### Namespace `FileFormat.DxArchive`
 
@@ -15480,7 +15699,7 @@ Linear scanner that locates zlib substreams inside an EaseUS Todo Backup `.pbd` 
 
 ### Namespace `FileFormat.EcSbx`
 
-[`EcSbxContent`](#ecsbxcontent) · [`EcSbxFormatDescriptor`](#ecsbxformatdescriptor)
+[`EcSbxContent`](#ecsbxcontent) · [`EcSbxFormatDescriptor`](#ecsbxformatdescriptor) · [`EcSbxWriter`](#ecsbxwriter)
 
 #### `EcSbxContent`
 
@@ -15500,13 +15719,14 @@ Implements `IEquatable<EcSbxContent>`.
 
 #### `EcSbxFormatDescriptor`
 
-Error-correcting SeqBox (`.ecsbx`, blkar's SBX versions 17/18/19), read-only. Every block carries its sequence number, so the protected file is reassembled from the data blocks wherever the burst interleaving put them, and checked against the stored hash. A container whose data blocks are damaged or missing needs a Reed-Solomon repair, which is refused rather than guessed. References: `https://github.com/darrenldl/blockyarchive/blob/master/SBX_FORMAT.md` — blkar's SBX/EC-SBX specification (MIT)`https://github.com/MarcoPon/SeqBox` — the original SeqBox format
+Error-correcting SeqBox (`.ecsbx`, blkar's SBX versions 17/18/19); `EcSbxWriter` creates them. Every block carries its sequence number, so the protected file is reassembled from the data blocks wherever the burst interleaving put them, and checked against the stored hash. A container whose data blocks are damaged or missing needs a Reed-Solomon repair, which is refused rather than guessed. References: `https://github.com/darrenldl/blockyarchive/blob/master/SBX_FORMAT.md` — blkar's SBX/EC-SBX specification (MIT)`https://github.com/MarcoPon/SeqBox` — the original SeqBox format
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveWriteConstraints`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `EcSbxFormatDescriptor` | `EcSbxFormatDescriptor()` |  |
+| `AcceptedInputsDescription` | `string AcceptedInputsDescription { get; }` |  |
 | `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
 | `Category` | `FormatCategory Category { get; }` |  |
 | `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
@@ -15517,17 +15737,30 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Family` | `AlgorithmFamily Family { get; }` |  |
 | `Id` | `string Id { get; }` |  |
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `MaxTotalArchiveSize` | `long? MaxTotalArchiveSize { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
 | `BlockCrc` | `static ushort BlockCrc(ReadOnlySpan<byte> block)` | CRC-16-CCITT (polynomial 0x1021, MSB first) seeded with the block's version byte. |
 | `BlockSize` | `static int BlockSize(int version)` |  |
+| `CanAccept` | `bool CanAccept(ArchiveInputInfo input, out string reason)` | Any one file; a directory has nothing to protect. The writer takes exactly one file in all. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Creates the container of the one input file. Options: `Version` (17, 18, 19; default 17), `DataShards` (default 10), `ParityShards` (default 2), `Burst` (default 12), as blkar's defaults. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 | `Read` | `static EcSbxContent Read(ReadOnlySpan<byte> file)` |  |
 
+#### `EcSbxWriter`
+
+Writes error-correcting SeqBox containers as blkar lays them out (SBX_FORMAT.md, and blkar's encoder for what the specification leaves open; MIT): 1 + N copies of the metadata block, the file in data blocks grouped into Reed-Solomon sets of M data and N parity blocks (a short last set filled with padding blocks of 0x1A), all of it interleaved in super block sets of (M + N) · B blocks so that a burst of up to B consecutive lost blocks costs each set at most one block. Parity is a systematic Reed-Solomon code over GF(2^8) (polynomial 0x11D): the Vandermonde matrix V[r][c] = r^c of M + N rows, multiplied by the inverse of its top M rows.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Create` | `static byte[] Create(ReadOnlySpan<byte> data, string fileName, string containerName, DateTime? modified = null, int version = 17, int dataShards = 10, int parityShards = 2, int burst = 12, byte[] uid = null, DateTime? created = null)` | Creates a container for `data`. |
+| `DataIndex` | `static long DataIndex(uint seq, int dataShards, int parityShards, int burst)` | The block index of data sequence number `seq` (1-based): sets are transposed inside each super block set of (M + N)·B blocks, behind the metadata blocks in front of it. |
+| `MetaIndices` | `static IEnumerable<long> MetaIndices(int parity, int burst)` | Block indices of the metadata block and its copies: 0, then i·(1 + B) for i = 1..N. |
+
 ### Namespace `FileFormat.Egg`
 
-[`EggCompressionMethod`](#eggcompressionmethod) · [`EggEntry`](#eggentry) · [`EggFormatDescriptor`](#eggformatdescriptor) · [`EggReader`](#eggreader) · [`EggWriter`](#eggwriter)
+[`EggCompressionMethod`](#eggcompressionmethod) · [`EggEncryptionMethod`](#eggencryptionmethod) · [`EggEntry`](#eggentry) · [`EggFormatDescriptor`](#eggformatdescriptor) · [`EggReader`](#eggreader) · [`EggVolumes`](#eggvolumes) · [`EggWriter`](#eggwriter)
 
 #### `EggCompressionMethod`
 
@@ -15538,6 +15771,20 @@ Compression methods that the native EGG writer can emit.
 | `Auto` | `-1` | Try raw DEFLATE and keep it only when it beats Store. |
 | `Store` | `0` | Store payload bytes verbatim. |
 | `Deflate` | `1` | Compress with raw RFC 1951 DEFLATE. |
+| `Bzip2` | `2` | Compress with bzip2 (a complete .bz2 stream), as ALZip's "-m4" does. |
+| `Lzma` | `4` | Compress with LZMA behind EGG's 9-byte header, as ALZip's "-m3" does. |
+
+#### `EggEncryptionMethod`
+
+Member encryption the EGG writer can apply.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Zip20` | `0` | ZIP 2.0 ("standard") encryption. |
+| `Aes128` | `1` | AES-128, WinZip-style key derivation, CTR and HMAC-SHA1. |
+| `Aes256` | `2` | AES-256, WinZip-style key derivation, CTR and HMAC-SHA1. |
+| `Lea128` | `5` | LEA-128 in CTR mode with the same key derivation. |
+| `Lea256` | `6` | LEA-256 in CTR mode with the same key derivation. |
 
 #### `EggEntry`
 
@@ -15557,9 +15804,9 @@ A file entry parsed from an EGG (ALZip) archive.
 
 #### `EggFormatDescriptor`
 
-EGG (ALZip) archive — ESTsoft's native container for newer ALZip versions, with Unicode filenames, per-file algorithm selection, solid/split modes, and optional encryption. The native implementation reads Store/Deflate and creates non-solid, single-volume Store/Deflate archives; unsupported methods are listed honestly and rejected on extraction rather than returning incorrect data. References: `https://github.com/alkegi/docs/blob/master/egg.md` — CC0 EGG Archive Format Specification`http://justsolve.archiveteam.org/wiki/EGG_(ALZip)` — ArchiveTeam format summary and historical references`EGG Format Specification, Version 1.0` (ESTsoft Corp.) — original published layout
+EGG (ALZip) archive — ESTsoft's native container for newer ALZip versions, with Unicode filenames, per-file algorithm selection, solid/split modes, and optional encryption. The native implementation reads every method, cipher, solid and split archive, and creates non-solid store/deflate/bzip2/LZMA archives, optionally encrypted and split, which ALZip 12.38 extracts; AZO and solid are read only. References: `https://github.com/alkegi/docs/blob/master/egg.md` — CC0 EGG Archive Format Specification`http://justsolve.archiveteam.org/wiki/EGG_(ALZip)` — ArchiveTeam format summary and historical references`EGG Format Specification, Version 1.0` (ESTsoft Corp.) — original published layout
 
-Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IFormatOptionsSchema`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -15575,8 +15822,9 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `Id` | `string Id { get; }` | Gets the id. |
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures. |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
+| `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
-| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Creates a single-volume, non-solid EGG archive using Store/Deflate. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Creates a non-solid EGG archive (store, deflate, bzip2 or LZMA; optionally encrypted; split with VolumeSize). |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` | Native in-memory single-entry extraction routed through the bounded `OpenEntry`. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
@@ -15597,16 +15845,28 @@ Implements `IDisposable`.
 | `IsSplit` | `bool IsSplit { get; }` | True when the archive is a member of a split (multi-volume) set. |
 | `Dispose` | `void Dispose()` |  |
 | `Extract` | `byte[] Extract(EggEntry entry, string password = null)` | Extracts and decompresses an entry: stored, deflate, bzip2, AZO and LZMA blocks, ZIP 2.0 / AES / LEA encryption, solid archives. Split (multi-volume) members raise `NotSupportedException` rather than returning wrong bytes. Every decoded block is checked against its declared size and CRC-32. |
+| `FromJoinedVolumes` | `static EggReader FromJoinedVolumes(byte[] joined)` | Reads an archive `Join` assembled from a whole split set. |
+| `Open` | `static EggReader Open(Stream stream, bool leaveOpen = false)` | Opens an archive; a file stream named `name.volN.egg` is read together with the other volumes of its split set. |
+
+#### `EggVolumes`
+
+EGG split sets: `name.vol1.egg`, `name.vol2.egg`, …. Each volume has its own EGG header (magic, version, header id, reserved) whose split field names the previous and next volume's header id (0 at either end). The archive is the first volume whole, followed by each later volume after its header's end marker, so members and blocks run across volumes. Measured on split sets ALZip 12.38 wrote.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Join` | `static byte[] Join(IReadOnlyList<byte[]> volumes)` | Joins the volumes of a set, in order, into the one archive they hold. |
+| `Split` | `static List<byte[]> Split(byte[] archive, long volumeSize)` | Cuts a complete single-volume archive (as `EggWriter` writes it: header, end marker, members) into a split set of volumes of at most `volumeSize` bytes. Volume 1 keeps the archive's header id; later ids follow from it. Each volume gets a header with the split field naming its neighbours, as `Join` reads them back. |
+| `VolumePath` | `static string VolumePath(string setBase, int number)` | Path of volume `number` (from 1) of the set based at `setBase`. |
 
 #### `EggWriter`
 
-Creates EGG 1.0 archives using the published tagged-record layout. The writer deliberately limits itself to the two methods that the native reader can also decode: Store and raw DEFLATE. AZO, Bzip2, LZMA, encryption, solid mode, and split volumes are not advertised or synthesized.
+Creates EGG 1.0 archives using the published tagged-record layout. Writes stored, deflate, bzip2 and LZMA blocks, optionally encrypted (ZIP 2.0, AES or LEA); split sets come from `Split`. AZO and solid mode are not written.
 
 Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `EggWriter` | `EggWriter(Stream stream, bool leaveOpen = false, uint headerId = 1)` | Creates a writer over a writable stream. |
+| `EggWriter` | `EggWriter(Stream stream, bool leaveOpen = false, uint headerId = 1, string password = null, EggEncryptionMethod encryption = 2)` | Creates a writer over a writable stream. |
 | `AddDirectory` | `void AddDirectory(string path, DateTime? lastModifiedUtc = null)` | Adds an explicit directory entry. Parent directories are inferred for conflict checking. |
 | `AddEntry` | `void AddEntry(string path, byte[] data, EggCompressionMethod method = -1, DeflateCompressionLevel level = 6, DateTime? lastModifiedUtc = null)` | Adds a regular file. |
 | `Dispose` | `void Dispose()` |  |
@@ -15904,7 +16164,7 @@ Implements `IEquatable<ParsedEsps>`.
 
 ### Namespace `FileFormat.ExePackers`
 
-[`AlienyzeExecutablePackerHandler`](#alienyzeexecutablepackerhandler) · [`AmberExecutablePackerHandler`](#amberexecutablepackerhandler) · [`AplibSectionPackerHandler`](#aplibsectionpackerhandler) · [`AplibSectionPackerHandler.Decoded`](#aplibsectionpackerhandlerdecoded) · [`AsPackExecutablePackerHandler`](#aspackexecutablepackerhandler) · [`AsPackFormatDescriptor`](#aspackformatdescriptor) · [`AsProtectFormatDescriptor`](#asprotectformatdescriptor) · [`BeRoExecutablePackerHandler`](#beroexecutablepackerhandler) · [`BzexeExecutablePackerHandler`](#bzexeexecutablepackerhandler) · [`BzexeFormatDescriptor`](#bzexeformatdescriptor) · [`CrinklerFormatDescriptor`](#crinklerformatdescriptor) · [`DescriptorExecutablePackerHandler`](#descriptorexecutablepackerhandler) · [`EnigmaVirtualBoxExecutablePackerHandler`](#enigmavirtualboxexecutablepackerhandler) · [`EronanaExecutablePackerHandler`](#eronanaexecutablepackerhandler) · [`Exe32packExecutablePackerHandler`](#exe32packexecutablepackerhandler) · [`ExpressorExecutablePackerHandler`](#expressorexecutablepackerhandler) · [`EzuriExecutablePackerHandler`](#ezuriexecutablepackerhandler) · [`FsgExecutablePackerHandler`](#fsgexecutablepackerhandler) · [`FsgFallbackExecutablePackerHandler`](#fsgfallbackexecutablepackerhandler) · [`FsgFormatDescriptor`](#fsgformatdescriptor) · [`GenericAplibPackedPeHandler`](#genericaplibpackedpehandler) · [`GenericNrvPackedPeHandler`](#genericnrvpackedpehandler) · [`GoPackerExecutablePackerHandler`](#gopackerexecutablepackerhandler) · [`GoPackerFormatDescriptor`](#gopackerformatdescriptor) · [`GzexeExecutablePackerHandler`](#gzexeexecutablepackerhandler) · [`GzexeFormatDescriptor`](#gzexeformatdescriptor) · [`HuanExecutablePackerHandler`](#huanexecutablepackerhandler) · [`HuanFormatDescriptor`](#huanformatdescriptor) · [`HxorExecutablePackerHandler`](#hxorexecutablepackerhandler) · [`JdpackExecutablePackerHandler`](#jdpackexecutablepackerhandler) · [`KkrunchyFormatDescriptor`](#kkrunchyformatdescriptor) · [`LzExeFormatDescriptor`](#lzexeformatdescriptor) · [`M0dernP4ckerExecutablePackerHandler`](#m0dernp4ckerexecutablepackerhandler) · [`MPressExecutablePackerHandler`](#mpressexecutablepackerhandler) · [`MPressFormatDescriptor`](#mpressformatdescriptor) · [`MewExecutablePackerHandler`](#mewexecutablepackerhandler) · [`MewFormatDescriptor`](#mewformatdescriptor) · [`MidgetPackExecutablePackerHandler`](#midgetpackexecutablepackerhandler) · [`MinorExecutablePackerHandlerBase`](#minorexecutablepackerhandlerbase) · [`MoleboxExecutablePackerHandler`](#moleboxexecutablepackerhandler) · [`MoleboxIdea`](#moleboxidea) · [`NeoliteExecutablePackerHandler`](#neoliteexecutablepackerhandler) · [`NsPackExecutablePackerHandler`](#nspackexecutablepackerhandler) · [`NsPackFormatDescriptor`](#nspackformatdescriptor) · [`OrigamiExecutablePackerHandler`](#origamiexecutablepackerhandler) · [`OrigamiFormatDescriptor`](#origamiformatdescriptor) · [`PackmanExecutablePackerHandler`](#packmanexecutablepackerhandler) · [`PakkeroExecutablePackerHandler`](#pakkeroexecutablepackerhandler) · [`PapawExecutablePackerHandler`](#papawexecutablepackerhandler) · [`PapawFormatDescriptor`](#papawformatdescriptor) · [`PeCompactExecutablePackerHandler`](#pecompactexecutablepackerhandler) · [`PePackerExecutablePackerHandler`](#pepackerexecutablepackerhandler) · [`PeToyExecutablePackerHandler`](#petoyexecutablepackerhandler) · [`PetiteExecutablePackerHandler`](#petiteexecutablepackerhandler) · [`PetiteFormatDescriptor`](#petiteformatdescriptor) · [`PetiteInflate`](#petiteinflate) · [`PetiteUnpacker`](#petiteunpacker) · [`PetiteUnpacker.PetiteBlock`](#petiteunpackerpetiteblock) · [`PetiteUnpacker.PetiteImage`](#petiteunpackerpetiteimage) · [`PkLiteFormatDescriptor`](#pkliteformatdescriptor) · [`ProtectorExecutablePackerHandlerBase`](#protectorexecutablepackerhandlerbase) · [`PyPePackerExecutablePackerHandler`](#pypepackerexecutablepackerhandler) · [`RlPackExecutablePackerHandler`](#rlpackexecutablepackerhandler) · [`ShrinklerFormatDescriptor`](#shrinklerformatdescriptor) · [`SilentPackerExecutablePackerHandler`](#silentpackerexecutablepackerhandler) · [`SilentPackerFormatDescriptor`](#silentpackerformatdescriptor) · [`SimpleDpackExecutablePackerHandler`](#simpledpackexecutablepackerhandler) · [`SquishyExecutablePackerHandler`](#squishyexecutablepackerhandler) · [`TelockExecutablePackerHandler`](#telockexecutablepackerhandler) · [`ThemidaExecutablePackerHandler`](#themidaexecutablepackerhandler) · [`ThemidaFormatDescriptor`](#themidaformatdescriptor) · [`VmProtectFormatDescriptor`](#vmprotectformatdescriptor) · [`WardExecutablePackerHandler`](#wardexecutablepackerhandler) · [`WinUpackExecutablePackerHandler`](#winupackexecutablepackerhandler) · [`WinUpackFallbackExecutablePackerHandler`](#winupackfallbackexecutablepackerhandler) · [`XorPackerExecutablePackerHandler`](#xorpackerexecutablepackerhandler) · [`YodaByteOp`](#yodabyteop) · [`YodaByteOpKind`](#yodabyteopkind) · [`YodaCrypterExecutablePackerHandler`](#yodacrypterexecutablepackerhandler) · [`YodaCrypterFormatDescriptor`](#yodacrypterformatdescriptor) · [`YodaCrypterStub`](#yodacrypterstub) · [`YodaCrypterStubInfo`](#yodacrypterstubinfo) · [`YodaProtectorExecutablePackerHandler`](#yodaprotectorexecutablepackerhandler)
+[`AlienyzeExecutablePackerHandler`](#alienyzeexecutablepackerhandler) · [`AmberExecutablePackerHandler`](#amberexecutablepackerhandler) · [`ApackFormatDescriptor`](#apackformatdescriptor) · [`ApackUnpacker`](#apackunpacker) · [`AplibSectionPackerHandler`](#aplibsectionpackerhandler) · [`AplibSectionPackerHandler.Decoded`](#aplibsectionpackerhandlerdecoded) · [`AsPackExecutablePackerHandler`](#aspackexecutablepackerhandler) · [`AsPackFormatDescriptor`](#aspackformatdescriptor) · [`AsProtectFormatDescriptor`](#asprotectformatdescriptor) · [`AxeFormatDescriptor`](#axeformatdescriptor) · [`AxeUnpacker`](#axeunpacker) · [`BeRoExePackerFormatDescriptor`](#beroexepackerformatdescriptor) · [`BeRoExecutablePackerHandler`](#beroexecutablepackerhandler) · [`BzexeExecutablePackerHandler`](#bzexeexecutablepackerhandler) · [`BzexeFormatDescriptor`](#bzexeformatdescriptor) · [`CrinklerFormatDescriptor`](#crinklerformatdescriptor) · [`DescriptorExecutablePackerHandler`](#descriptorexecutablepackerhandler) · [`DietDataCodec`](#dietdatacodec) · [`DietDataFormatDescriptor`](#dietdataformatdescriptor) · [`DietFormatDescriptor`](#dietformatdescriptor) · [`DietUnpacker`](#dietunpacker) · [`DosExePackerHandler`](#dosexepackerhandler) · [`DosPackedExeDescriptor`](#dospackedexedescriptor) · [`DosTraceUnpacker`](#dostraceunpacker) · [`DosUnpacked`](#dosunpacked) · [`EnigmaVirtualBoxExecutablePackerHandler`](#enigmavirtualboxexecutablepackerhandler) · [`EronanaExecutablePackerHandler`](#eronanaexecutablepackerhandler) · [`Exe32packExecutablePackerHandler`](#exe32packexecutablepackerhandler) · [`ExeLiteFormatDescriptor`](#exeliteformatdescriptor) · [`ExeLiteUnpacker`](#exeliteunpacker) · [`ExePackFormatDescriptor`](#exepackformatdescriptor) · [`ExePackUnpacker`](#exepackunpacker) · [`ExpressorExecutablePackerHandler`](#expressorexecutablepackerhandler) · [`EzuriExecutablePackerHandler`](#ezuriexecutablepackerhandler) · [`FsgExecutablePackerHandler`](#fsgexecutablepackerhandler) · [`FsgFallbackExecutablePackerHandler`](#fsgfallbackexecutablepackerhandler) · [`FsgFormatDescriptor`](#fsgformatdescriptor) · [`GenericAplibPackedPeHandler`](#genericaplibpackedpehandler) · [`GenericNrvPackedPeHandler`](#genericnrvpackedpehandler) · [`GoPackerExecutablePackerHandler`](#gopackerexecutablepackerhandler) · [`GoPackerFormatDescriptor`](#gopackerformatdescriptor) · [`GzexeExecutablePackerHandler`](#gzexeexecutablepackerhandler) · [`GzexeFormatDescriptor`](#gzexeformatdescriptor) · [`HuanExecutablePackerHandler`](#huanexecutablepackerhandler) · [`HuanFormatDescriptor`](#huanformatdescriptor) · [`HxorExecutablePackerHandler`](#hxorexecutablepackerhandler) · [`IDosExeUnpacker`](#idosexeunpacker) · [`JdpackExecutablePackerHandler`](#jdpackexecutablepackerhandler) · [`KkrunchyFormatDescriptor`](#kkrunchyformatdescriptor) · [`LzExeFormatDescriptor`](#lzexeformatdescriptor) · [`LzExeUnpacker`](#lzexeunpacker) · [`M0dernP4ckerExecutablePackerHandler`](#m0dernp4ckerexecutablepackerhandler) · [`MPressExecutablePackerHandler`](#mpressexecutablepackerhandler) · [`MPressFormatDescriptor`](#mpressformatdescriptor) · [`MewExecutablePackerHandler`](#mewexecutablepackerhandler) · [`MewFormatDescriptor`](#mewformatdescriptor) · [`MidgetPackExecutablePackerHandler`](#midgetpackexecutablepackerhandler) · [`MinorExecutablePackerHandlerBase`](#minorexecutablepackerhandlerbase) · [`MoleboxBox`](#moleboxbox) · [`MoleboxBoxEntry`](#moleboxboxentry) · [`MoleboxExecutablePackerHandler`](#moleboxexecutablepackerhandler) · [`MoleboxFormatDescriptor`](#moleboxformatdescriptor) · [`MoleboxIdea`](#moleboxidea) · [`NeoliteExecutablePackerHandler`](#neoliteexecutablepackerhandler) · [`NsPackExecutablePackerHandler`](#nspackexecutablepackerhandler) · [`NsPackFormatDescriptor`](#nspackformatdescriptor) · [`OrigamiExecutablePackerHandler`](#origamiexecutablepackerhandler) · [`OrigamiFormatDescriptor`](#origamiformatdescriptor) · [`PackedExecutableDescriptor`](#packedexecutabledescriptor) · [`PackmanExecutablePackerHandler`](#packmanexecutablepackerhandler) · [`PakkeroExecutablePackerHandler`](#pakkeroexecutablepackerhandler) · [`PapawExecutablePackerHandler`](#papawexecutablepackerhandler) · [`PapawFormatDescriptor`](#papawformatdescriptor) · [`PeCompactExecutablePackerHandler`](#pecompactexecutablepackerhandler) · [`PeCompactFormatDescriptor`](#pecompactformatdescriptor) · [`PePackerExecutablePackerHandler`](#pepackerexecutablepackerhandler) · [`PeToyExecutablePackerHandler`](#petoyexecutablepackerhandler) · [`PetiteExecutablePackerHandler`](#petiteexecutablepackerhandler) · [`PetiteFormatDescriptor`](#petiteformatdescriptor) · [`PetiteInflate`](#petiteinflate) · [`PetiteUnpacker`](#petiteunpacker) · [`PetiteUnpacker.PetiteBlock`](#petiteunpackerpetiteblock) · [`PetiteUnpacker.PetiteImage`](#petiteunpackerpetiteimage) · [`PgmpakFormatDescriptor`](#pgmpakformatdescriptor) · [`PgmpakUnpacker`](#pgmpakunpacker) · [`PkLiteFormatDescriptor`](#pkliteformatdescriptor) · [`PkLiteUnpacker`](#pkliteunpacker) · [`ProtectorExecutablePackerHandlerBase`](#protectorexecutablepackerhandlerbase) · [`PyPePackerExecutablePackerHandler`](#pypepackerexecutablepackerhandler) · [`RlPackExecutablePackerHandler`](#rlpackexecutablepackerhandler) · [`RlPackFormatDescriptor`](#rlpackformatdescriptor) · [`ShrinklerFormatDescriptor`](#shrinklerformatdescriptor) · [`SilentPackerExecutablePackerHandler`](#silentpackerexecutablepackerhandler) · [`SilentPackerFormatDescriptor`](#silentpackerformatdescriptor) · [`SimpleDpackExecutablePackerHandler`](#simpledpackexecutablepackerhandler) · [`SquishyExecutablePackerHandler`](#squishyexecutablepackerhandler) · [`TelockExecutablePackerHandler`](#telockexecutablepackerhandler) · [`ThemidaExecutablePackerHandler`](#themidaexecutablepackerhandler) · [`ThemidaFormatDescriptor`](#themidaformatdescriptor) · [`TinyProgFormatDescriptor`](#tinyprogformatdescriptor) · [`TinyProgUnpacker`](#tinyprogunpacker) · [`VmProtectFormatDescriptor`](#vmprotectformatdescriptor) · [`WardExecutablePackerHandler`](#wardexecutablepackerhandler) · [`WinUpackExecutablePackerHandler`](#winupackexecutablepackerhandler) · [`WinUpackFallbackExecutablePackerHandler`](#winupackfallbackexecutablepackerhandler) · [`WinUpackFormatDescriptor`](#winupackformatdescriptor) · [`WwpackFormatDescriptor`](#wwpackformatdescriptor) · [`WwpackUnpacker`](#wwpackunpacker) · [`XorPackerExecutablePackerHandler`](#xorpackerexecutablepackerhandler) · [`YodaByteOp`](#yodabyteop) · [`YodaByteOpKind`](#yodabyteopkind) · [`YodaCrypterExecutablePackerHandler`](#yodacrypterexecutablepackerhandler) · [`YodaCrypterFormatDescriptor`](#yodacrypterformatdescriptor) · [`YodaCrypterStub`](#yodacrypterstub) · [`YodaCrypterStubInfo`](#yodacrypterstubinfo) · [`YodaProtectorExecutablePackerHandler`](#yodaprotectorexecutablepackerhandler)
 
 #### `AlienyzeExecutablePackerHandler`
 
@@ -15935,6 +16195,34 @@ Inherits `MinorExecutablePackerHandlerBase`. Implements `IExecutablePackerHandle
 | `Detect` | `override DetectionResult Detect(ReadOnlySpan<byte> image)` | Performs the detect operation. |
 | `IsPackerSection` | `protected override bool IsPackerSection(string name)` | Performs the is packer section operation. |
 | `Unpack` | `override UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` | Amber turns a PE into position-independent shellcode plus an embedded copy of the original image that its reflective loader maps at runtime. When that embedded copy is stored as a plaintext `MZ..PE` (the loader relocates it in place) we carve and validate it as a real PE. When it is XOR/RC4-obscured — the common case — the key lives in the shellcode stub, so we honestly stop at locating the payload-bearing region rather than fabricating a decode. |
+
+#### `ApackFormatDescriptor`
+
+aPACK-packed DOS executables (Joergen Ibsen, 1997-2009): lists the restored program, recovered by running aPACK's stub in the built-in 8086 emulator (`DosTracer`). Reference: `https://ibsensoftware.com/products_aPACK.html`.
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ApackFormatDescriptor` | `ApackFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `ApackUnpacker`
+
+aPACK 1.00 (Joergen Ibsen) EXE stubs: the standard one, the one without DS/ES saving (-s) and the tiny one (-t).
+
+Inherits `DosTraceUnpacker`. Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ApackUnpacker` | `ApackUnpacker()` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `Instance` | `static ApackUnpacker Instance { get; }` |  |
 
 #### `AplibSectionPackerHandler`
 
@@ -16030,6 +16318,48 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
+
+#### `AxeFormatDescriptor`
+
+AXE-packed DOS executables (System Enhancement Associates): lists the restored program (8086 emulation of the stub).
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AxeFormatDescriptor` | `AxeFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `AxeUnpacker`
+
+AXE 2.2 (System Enhancement Associates).
+
+Inherits `DosTraceUnpacker`. Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AxeUnpacker` | `AxeUnpacker()` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `Instance` | `static AxeUnpacker Instance { get; }` |  |
+
+#### `BeRoExePackerFormatDescriptor`
+
+BeRoEXEPacker-packed Win32 executables; see `BeRoExecutablePackerHandler`.
+
+Inherits `PackedExecutableDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BeRoExePackerFormatDescriptor` | `BeRoExePackerFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` | Gets the description. |
+| `DisplayName` | `override string DisplayName { get; }` | Gets the display name. |
+| `Handler` | `protected override IExecutablePackerHandler Handler { get; }` | The handler whose results are listed. |
+| `Id` | `override string Id { get; }` | Gets the id. |
 
 #### `BeRoExecutablePackerHandler`
 
@@ -16127,6 +16457,144 @@ Implements `IExecutablePackerHandler`.
 | `Parse` | `PackedExecutable Parse(ReadOnlySpan<byte> image, DetectionResult detection)` | Parses the value from the supplied data. |
 | `Unpack` | `UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` | Performs the unpack operation. |
 
+#### `DietDataCodec`
+
+DIET-compressed data files (Teddy Matsumoto's DIET, non-executable files). Three layouts exist; all carry the same LZ77 stream `DietUnpacker` decodes: 1.44-1.45f: `B4 4C CD 21 9D 89`, then the 11-byte `dlz` header, data at 17;1.02b-1.20: `9D 89`, then the `dlz` header, data at 13;1.00: `B4 4C CD 21 9D 89`, a CRC-16 of the compressed data, data at 8 to the end. The `dlz` header holds the flags and compressed length (4 + 16 bits), the CRC-16/ARC of the compressed bytes and the original length (6 + 16 bits). `Encode` writes the 1.44-1.45f layout, which DIET 1.45f restores with `DIET -R`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaximumCompressedLength` | `const int MaximumCompressedLength` | Largest compressed length the 20-bit field can carry. |
+| `MaximumOriginalLength` | `const int MaximumOriginalLength` | Largest original length the 22-bit field can carry. |
+| `Decode` | `static byte[] Decode(ReadOnlySpan<byte> file)` | Restores a DIET data file. The compressed length, the CRC-16 of the compressed bytes and, from 1.02 on, the original length are checked; any mismatch throws `InvalidDataException`. |
+| `Encode` | `static byte[] Encode(ReadOnlySpan<byte> data)` | Compresses `data` into a DIET 1.44-1.45f data file. |
+| `Identify` | `static string Identify(ReadOnlySpan<byte> file)` | Which layout `file` has, or `null`. |
+
+#### `DietDataFormatDescriptor`
+
+DIET-compressed data files: what Teddy Matsumoto's DIET makes of a file that is not an executable (it keeps the name and compresses in place). Read in all three layouts (1.00, 1.02-1.20, 1.44-1.45f); written in the 1.44-1.45f layout, which DIET 1.45f restores with `DIET -R`. See `DietDataCodec`.
+
+Implements `IFormatDescriptor`, `IStreamFormatOperations`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DietDataFormatDescriptor` | `DietDataFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities. |
+| `Category` | `FormatCategory Category { get; }` | Gets the category. |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
+| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension; DIET keeps the original name, so there is none of its own. |
+| `Description` | `string Description { get; }` | Gets the description. |
+| `DisplayName` | `string DisplayName { get; }` | Gets the display name. |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions. |
+| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
+| `Id` | `string Id { get; }` | Gets the id. |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures of the 1.44-1.45f, 1.02-1.20 and 1.00 layouts. |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `Compress` | `void Compress(Stream input, Stream output)` | Compresses into a DIET 1.44-1.45f data file. |
+| `Decompress` | `void Decompress(Stream input, Stream output)` | Restores the original file. |
+
+#### `DietFormatDescriptor`
+
+Pseudo-archive descriptor for DOS executables and COM files packed by DIET (Teddy Matsumoto, 1991-1992): lists the restored program as `unpacked.exe` or `unpacked.com`. Restoring is done by `DietUnpacker`; on files from DIET 1.45f the result equals UNP 4.11's byte for byte. References: `http://fileformats.archiveteam.org/wiki/DIET` — format overview`https://github.com/jsummers/deark` — modules/diet.c, the converted decoder
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DietFormatDescriptor` | `DietFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `DietUnpacker`
+
+Restores DOS programs packed by Teddy Matsumoto's DIET (EXE and COM; versions 1.00, 1.00d, 1.02b, 1.10a, 1.20, 1.44, 1.45f). Converted from Deark's `modules/diet.c` (MIT; see THIRD-PARTY-NOTICE.Deark.txt). From 1.02 on, a "dlz" header gives the flags, the compressed length (20 bits), a CRC-16 of the compressed bytes and the original length (22 bits). The stream is LZ77 over an 8 KiB window with LSB-first flag bits from 16-bit words (refilled before and after every bit); distances are a byte plus 1 to 5 prefix-coded high bits, lengths a unary-then-binary code. For EXE files the decompressed data holds the image first and the original header behind it (its relocation table delta-coded); a COM file DIET turned into an EXE comes back as the COM.
+
+Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DietUnpacker` | `DietUnpacker()` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Instance` | `static DietUnpacker Instance { get; }` |  |
+| `Detect` | `string Detect(ReadOnlySpan<byte> file)` |  |
+| `Unpack` | `DosUnpacked Unpack(ReadOnlySpan<byte> file)` |  |
+
+#### `DosExePackerHandler`
+
+`IExecutablePackerHandler` over an `IDosExeUnpacker`: detects the packer's stub in a DOS MZ file and rebuilds the original program as `unpacked.exe`.
+
+Implements `IExecutablePackerHandler`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DosExePackerHandler` | `DosExePackerHandler(IDosExeUnpacker unpacker)` | `IExecutablePackerHandler` over an `IDosExeUnpacker`: detects the packer's stub in a DOS MZ file and rebuilds the original program as `unpacked.exe`. |
+| `Capabilities` | `ExecutableUnpackCapabilities Capabilities { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Detect` | `DetectionResult Detect(ReadOnlySpan<byte> image)` |  |
+| `Parse` | `PackedExecutable Parse(ReadOnlySpan<byte> image, DetectionResult detection)` |  |
+| `Unpack` | `UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` |  |
+
+#### `DosPackedExeDescriptor`
+
+Shared pseudo-archive surface of the DOS executable packers: a packed program lists as `unpacked.exe` (the restored original) plus `metadata.ini`. A file that carries the packer's marks but cannot be restored lists as `metadata.ini` with `parse_status = partial` and the untouched `packed_payload.bin`; a file without them is refused with `InvalidDataException`.
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DosPackedExeDescriptor` | `protected DosPackedExeDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `abstract string Description { get; }` |  |
+| `DisplayName` | `abstract string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `abstract string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `MetadataSection` | `protected abstract string MetadataSection { get; }` | Section name in `metadata.ini`. |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Unpacker` | `protected abstract IDosExeUnpacker Unpacker { get; }` | The unpacker behind this descriptor. |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `FindMarker` | `protected virtual string FindMarker(ReadOnlySpan<byte> file)` | A looser recognition for files whose stub is not one the unpacker knows (e.g. the packer's copyright text); returns a description of the mark or null. |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `DosTraceUnpacker`
+
+A DOS packer restored by running its own stub in the emulator (`DosTracer`). Only stubs recognised by `Variant` are taken: each recognised layout was checked against original programs packed by the real packer.
+
+Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DosTraceUnpacker` | `protected DosTraceUnpacker()` |  |
+| `DisplayName` | `abstract string DisplayName { get; }` |  |
+| `Id` | `abstract string Id { get; }` |  |
+| `RoutinePrefix` | `protected virtual int RoutinePrefix { get; }` | Stub bytes in front of a routine the stub unpacks behind the image and runs. |
+| `Detect` | `virtual string Detect(ReadOnlySpan<byte> file)` |  |
+| `Match` | `protected static bool Match(byte[] mem, int pos, string pattern)` | Pattern of byte values (chars 0-255) where '?' matches anything. |
+| `Unpack` | `DosUnpacked Unpack(ReadOnlySpan<byte> file)` |  |
+
+#### `DosUnpacked`
+
+A DOS executable restored from its packed form.
+
+Implements `IEquatable<DosUnpacked>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DosUnpacked` | `DosUnpacked(string Variant, byte[] Executable, string FileName = "unpacked.exe")` | A DOS executable restored from its packed form. |
+| `Executable` | `byte[] Executable { get; init; }` | The restored MZ (or COM) file. |
+| `FileName` | `string FileName { get; init; }` | Suggested entry name, `unpacked.exe` or `unpacked.com`. |
+| `Variant` | `string Variant { get; init; }` | The packer version or layout the stub was recognised as. |
+
 #### `EnigmaVirtualBoxExecutablePackerHandler`
 
 Real unpack handler for Enigma Virtual Box corpus outputs. EVB is primarily a file bundler, but the public Packing Box PE corpus variants include `.enigma1`/`.enigma2` sections whose payload is recovered by the shared managed aPLib PE pipeline. Full bundled file-tree extraction remains a separate higher-level target.
@@ -16171,6 +16639,64 @@ Inherits `MinorExecutablePackerHandlerBase`. Implements `IExecutablePackerHandle
 | `LiteralSignature` | `protected override ReadOnlySpan<byte> LiteralSignature { get; }` | Gets the literal signature. |
 | `Detect` | `override DetectionResult Detect(ReadOnlySpan<byte> image)` | Performs the detect operation. |
 | `IsPackerSection` | `protected override bool IsPackerSection(string name)` | Performs the is packer section operation. |
+
+#### `ExeLiteFormatDescriptor`
+
+ExeLITE-packed DOS executables: lists the restored program (8086 emulation of the stub).
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExeLiteFormatDescriptor` | `ExeLiteFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `ExeLiteUnpacker`
+
+ExeLITE (EXE compression of the ELITE tool).
+
+Inherits `DosTraceUnpacker`. Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExeLiteUnpacker` | `ExeLiteUnpacker()` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `Instance` | `static ExeLiteUnpacker Instance { get; }` |  |
+
+#### `ExePackFormatDescriptor`
+
+Pseudo-archive descriptor for DOS executables packed by Microsoft EXEPACK (EXEPACK.EXE or LINK /EXEPACK): lists the restored program as `unpacked.exe`. Restoring is done by `ExePackUnpacker`; on files from EXEPACK 4.06 the result equals UNP 4.11's apart from the minimum allocation, which keeps the packed program's total memory. References: `http://fileformats.archiveteam.org/wiki/EXEPACK` — format overview`https://github.com/jsummers/deark` — modules/exepack.c, the converted decoder
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExePackFormatDescriptor` | `ExePackFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `ExePackUnpacker`
+
+Restores DOS programs packed by Microsoft EXEPACK (the stand-alone EXEPACK.EXE 3.x/4.x and LINK /EXEPACK). Converted from Deark's `modules/exepack.c` (MIT; see THIRD-PARTY-NOTICE.Deark.txt). The stub's header sits at CS:0 (IP, CS, a placeholder, the stub size, SP, SS, the unpacked length in paragraphs, and from 18-byte headers on a skip length); the stub code ends with the "Packed file is corrupt" handler, after which comes the relocation table (sixteen count-prefixed groups, one per 0x1000-paragraph step). The image is decoded backwards from its end: 0xB0/0xB1 fill a run of one byte, 0xB2/0xB3 copy stored bytes, each with a 16-bit count, and the odd opcodes end the stream; 0xFF padding may precede the first opcode.
+
+Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExePackUnpacker` | `ExePackUnpacker()` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Instance` | `static ExePackUnpacker Instance { get; }` |  |
+| `Detect` | `string Detect(ReadOnlySpan<byte> file)` |  |
+| `Unpack` | `DosUnpacked Unpack(ReadOnlySpan<byte> file)` |  |
 
 #### `ExpressorExecutablePackerHandler`
 
@@ -16426,6 +16952,17 @@ Implements `IExecutablePackerHandler`.
 | `Parse` | `PackedExecutable Parse(ReadOnlySpan<byte> image, DetectionResult detection)` | Parses the value from the supplied data. |
 | `Unpack` | `UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` | Performs the unpack operation. |
 
+#### `IDosExeUnpacker`
+
+An unpacker for one DOS executable packer family.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DisplayName` | `string DisplayName { get; }` | Human-readable packer name. |
+| `Id` | `string Id { get; }` | Short id, also the `Id`. |
+| `Detect` | `string Detect(ReadOnlySpan<byte> file)` | The packer variant the stub was recognised as, or null when it is not this packer. |
+| `Unpack` | `DosUnpacked Unpack(ReadOnlySpan<byte> file)` | Restores the original program; throws `InvalidDataException` when it cannot. |
+
 #### `JdpackExecutablePackerHandler`
 
 JDPack 1.x (`.jdpack` section) — a Win32 PE packer that leaves the victim's section table in place and replaces individual section byte ranges with compressed blobs, unpacking each of them back over its own virtual address at start-up.
@@ -16468,27 +17005,34 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 #### `LzExeFormatDescriptor`
 
-Pseudo-archive descriptor for LZEXE-packed DOS executables. Fabrice Bellard's LZEXE (1989) was one of the first widely-distributed DOS exe compressors; the unpacker stub embeds an `"LZ91"` or `"LZ09"` signature near the start of the code section that uniquely identifies it. References: `https://en.wikipedia.org/wiki/LZEXE` — format and tool historyUNLZEXE (Mitugu Kurizono) source — the de-facto documentation of the LZ91/LZ09 stub layout
+Pseudo-archive descriptor for LZEXE-packed DOS executables (Fabrice Bellard, 1989): lists the restored program as `unpacked.exe`. Versions 0.90, 0.91 and 1.00a are restored by `LzExeUnpacker`; the image and relocations equal what UNP 4.11 restores. References: `https://en.wikipedia.org/wiki/LZEXE` — format and tool history`https://github.com/jsummers/deark` — modules/lzexe.c, the converted decoder
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `LzExeFormatDescriptor` | `LzExeFormatDescriptor()` |  |
-| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities. |
-| `Category` | `FormatCategory Category { get; }` | Gets the category. |
-| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
-| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension. |
-| `Description` | `string Description { get; }` | Gets the description. |
-| `DisplayName` | `string DisplayName { get; }` | Gets the display name. |
-| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions. |
-| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
-| `Id` | `string Id { get; }` | Gets the id. |
-| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures. |
-| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
-| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
-| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
-| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+| `FindMarker` | `protected override string FindMarker(ReadOnlySpan<byte> file)` | The "LZ91"/"LZ09" mark LZEXE leaves at offset 0x1C. |
+
+#### `LzExeUnpacker`
+
+Restores DOS programs packed by Fabrice Bellard's LZEXE 0.90, 0.91 and 1.00a. Three stub layouts are told apart and named as Deark names them: "0.90", "0.91" (written by 1.00a) and "0.91e" (written by 0.91). Converted from Deark's `modules/lzexe.c` and the shared EXE helpers it calls (MIT; see THIRD-PARTY-NOTICE.Deark.txt). The stub is recognised by the CRC-32 of the 64 bytes at its entry point. It keeps a private header at CS:0 (the original IP, CS, SP, SS, the compressed length in paragraphs and two sizes), the compressed relocation table right after its code, and the compressed image directly below the stub. The image is an LZ77 stream over an 8 KiB window with a 16-bit LSB-first flag word; relocations come back paragraph-normalised (segment = address / 16, offset = address mod 16) because LZEXE keeps only their linear address.
+
+Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LzExeUnpacker` | `LzExeUnpacker()` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Instance` | `static LzExeUnpacker Instance { get; }` |  |
+| `Detect` | `string Detect(ReadOnlySpan<byte> file)` |  |
+| `Unpack` | `DosUnpacked Unpack(ReadOnlySpan<byte> file)` |  |
 
 #### `M0dernP4ckerExecutablePackerHandler`
 
@@ -16622,6 +17166,34 @@ Implements `IExecutablePackerHandler`.
 | `Parse` | `PackedExecutable Parse(ReadOnlySpan<byte> image, DetectionResult detection)` | Parses the value from the supplied data. |
 | `Unpack` | `virtual UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` | Performs the unpack operation. |
 
+#### `MoleboxBox`
+
+The file box MoleBox 2.x appends to a packed executable (layout in `docs/MOLEBOX-ON-DISK.md`). The box key is the section key of the loader chain `MoleboxExecutablePackerHandler` replays; every file is read in 64 KiB blocks, each a zlib stream (Adler-32 checked) or stored, and IDEA-ECB encrypted over its whole 8-byte blocks. The directory is checked against the MD5 the trailer stores.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BoxName` | `string BoxName { get; }` | Name the loader gives the box (e.g. `Game.exe.BOX`). |
+| `Entries` | `IReadOnlyList<MoleboxBoxEntry> Entries { get; }` | The files, the boxed main executable (if any) first. |
+| `Extract` | `byte[] Extract(MoleboxBoxEntry entry)` | Decodes one file, checking every block's Adler-32 and length. |
+| `HasBoxTrailer` | `static bool HasBoxTrailer(Stream stream)` | Cheap structural test of the trailer and box header, without any key: the trailer's length field equals the file length and the directory lies inside the file. |
+| `StoredLength` | `long StoredLength(MoleboxBoxEntry entry)` | Bytes the file occupies in the box (its blocks, without the length table). |
+| `TryOpen` | `static MoleboxBox TryOpen(byte[] file)` | Reads the box of a MoleBox 2.x packed executable; null when it carries none this reader knows. |
+
+#### `MoleboxBoxEntry`
+
+One file of a MoleBox 2.x file box.
+
+Implements `IEquatable<MoleboxBoxEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MoleboxBoxEntry` | `MoleboxBoxEntry(string Name, long DataOffset, long Size, uint Flags, bool IsMainExecutable)` | One file of a MoleBox 2.x file box. |
+| `DataOffset` | `long DataOffset { get; init; }` | File offset of the first block (the block-length table sits right before it). |
+| `Flags` | `uint Flags { get; init; }` | Item flags: bit 0 zlib blocks, bit 1 IDEA-encrypted blocks. |
+| `IsMainExecutable` | `bool IsMainExecutable { get; init; }` | The copy of the boxed application's own executable the box header points at. |
+| `Name` | `string Name { get; init; }` | Path inside the box, `/`-separated. |
+| `Size` | `long Size { get; init; }` | Original size. |
+
 #### `MoleboxExecutablePackerHandler`
 
 Static unpacker for MoleBox 2.x (Teggo) — a bundler that packs an application, and optionally a tree of data files, into one executable.
@@ -16637,6 +17209,30 @@ Inherits `MinorExecutablePackerHandlerBase`. Implements `IExecutablePackerHandle
 | `LiteralSignature` | `protected override ReadOnlySpan<byte> LiteralSignature { get; }` | Gets the literal signature. |
 | `IsPackerSection` | `protected override bool IsPackerSection(string name)` | Performs the is packer section operation. |
 | `Unpack` | `override UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` | Performs the unpack operation. |
+
+#### `MoleboxFormatDescriptor`
+
+MoleBox 2.x: the files a MoleBox-packed executable carries in its appended file box, and the copy of the program itself when the box keeps one. Layout in `docs/MOLEBOX-ON-DISK.md`; the key comes from the loader chain the `MoleboxExecutablePackerHandler` replays.
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MoleboxFormatDescriptor` | `MoleboxFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
 #### `MoleboxIdea`
 
@@ -16744,6 +17340,31 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
 
+#### `PackedExecutableDescriptor`
+
+Pseudo-archive view of an executable packed by a packer that has an `IExecutablePackerHandler`: listing runs the handler and shows what it recovered (decompressed payload, sections, memory image, rebuilt executable) plus `metadata.ini` with the level reached and every diagnostic. Packed executables are never written.
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PackedExecutableDescriptor` | `protected PackedExecutableDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities: listing and extracting what the handler recovers. |
+| `Category` | `FormatCategory Category { get; }` | Gets the category. |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
+| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension. |
+| `Description` | `abstract string Description { get; }` | Gets the description. |
+| `DisplayName` | `abstract string DisplayName { get; }` | Gets the display name. |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions: none, since `.exe` belongs to plain executables. |
+| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
+| `Handler` | `protected abstract IExecutablePackerHandler Handler { get; }` | The handler whose results are listed. |
+| `Id` | `abstract string Id { get; }` | Gets the id. |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures: none, detection is the handler's. |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Writes what the handler recovers. |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists what the handler recovers. |
+
 #### `PackmanExecutablePackerHandler`
 
 Real unpack handler for Packman - a Win32 PE compressor that marks its payload section as `.PACKMAN`. The shared aPLib base handles the corpus variant whose section contains a clean aPLib stream.
@@ -16816,17 +17437,33 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 #### `PeCompactExecutablePackerHandler`
 
-Real unpack handler for PECompact 2 (Bitsum) — an aPLib-capable Win32 PE compressor whose stub carries a `"PEC2"` marker and typically renames sections to `.pec1`/`.pec2`. The shared base attempts an aPLib decode of the packed section (PECompact also supports other codecs via plug-ins, in which case the handler reports the payload as located but not aPLib-decodable).
+Unpack handler for PECompact 2 (Bitsum) executables packed with its LZMA codec — the layout every sample of the public `chesvectain/PackingData` PECompact corpus uses. The original image's sections come back at their original RVAs with the x86 call/jump filter reversed.
 
-Inherits `AplibSectionPackerHandler`. Implements `IExecutablePackerHandler`.
+Implements `IExecutablePackerHandler`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `PeCompactExecutablePackerHandler` | `PeCompactExecutablePackerHandler()` |  |
+| `Capabilities` | `ExecutableUnpackCapabilities Capabilities { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Detect` | `DetectionResult Detect(ReadOnlySpan<byte> image)` |  |
+| `Parse` | `PackedExecutable Parse(ReadOnlySpan<byte> image, DetectionResult detection)` |  |
+| `Unpack` | `UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` |  |
+
+#### `PeCompactFormatDescriptor`
+
+PECompact 2-packed Win32 executables; see `PeCompactExecutablePackerHandler`.
+
+Inherits `PackedExecutableDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PeCompactFormatDescriptor` | `PeCompactFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` | Gets the description. |
 | `DisplayName` | `override string DisplayName { get; }` | Gets the display name. |
+| `Handler` | `protected override IExecutablePackerHandler Handler { get; }` | The handler whose results are listed. |
 | `Id` | `override string Id { get; }` | Gets the id. |
-| `PackerLabel` | `protected override string PackerLabel { get; }` | Gets the packer label. |
-| `DetectPe` | `protected override ValueTuple<bool, double, string> DetectPe(ReadOnlySpan<byte> image)` | Performs the detect pe operation. |
 
 #### `PePackerExecutablePackerHandler`
 
@@ -16944,29 +17581,64 @@ Implements `IEquatable<PetiteImage>`.
 | `MemoryImage` | `byte[] MemoryImage { get; init; }` |  |
 | `StubSectionRva` | `uint StubSectionRva { get; init; }` |  |
 
+#### `PgmpakFormatDescriptor`
+
+PGMPAK-packed DOS executables (Todor Todorov): lists the restored program (8086 emulation of the stub).
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PgmpakFormatDescriptor` | `PgmpakFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `PgmpakUnpacker`
+
+PGMPAK 0.15 (Todor Todorov). The packed file asks DOS to load it high (zero minimum and maximum allocation); the stub unpacks the program at the bottom of its memory, gives it a child PSP and jumps to it. Measured on programs packed by PGMPAK 0.15 whose images end at different paragraph offsets: the decompressor writes one zero byte past the image; the program's minimum and maximum allocation are stored in front of its SS, SP, IP and CS near the end of the packed image; the file ends with `"\0PGMPAK 0.15"`, which is the packer's, not the program's.
+
+Inherits `DosTraceUnpacker`. Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PgmpakUnpacker` | `PgmpakUnpacker()` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `Instance` | `static PgmpakUnpacker Instance { get; }` |  |
+
 #### `PkLiteFormatDescriptor`
 
-Pseudo-archive descriptor for PKLITE-packed DOS executables. PKLITE was a commercial DOS exe-compressor by PKWARE (1990); the unpacker stub it prepends carries the distinctive `"PKLITE Copr."` copyright string and a version field at MZ-header offset `0x1C`. References: `https://en.wikipedia.org/wiki/PKLITE` — format and tool historyPKWARE PKLITE documentation (shipped with the product) — describes the compressed-EXE layout and version word at MZ offset 0x1C
+Pseudo-archive descriptor for PKLITE-packed DOS executables and COM files (PKWARE, 1990-1996): lists the restored program as `unpacked.exe` or `unpacked.com`. Restoring is done by `PkLiteUnpacker`; on files from PKLITE 1.15 and 2.01 the result equals both `pklite -x` and UNP 4.11 byte for byte. References: `https://en.wikipedia.org/wiki/PKLITE` — format and tool history`https://github.com/jsummers/deark` — modules/pklite.c, the converted decoder
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `PkLiteFormatDescriptor` | `PkLiteFormatDescriptor()` |  |
-| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities. |
-| `Category` | `FormatCategory Category { get; }` | Gets the category. |
-| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
-| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension. |
-| `Description` | `string Description { get; }` | Gets the description. |
-| `DisplayName` | `string DisplayName { get; }` | Gets the display name. |
-| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions. |
-| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
-| `Id` | `string Id { get; }` | Gets the id. |
-| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures. |
-| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
-| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
-| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
-| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+| `FindMarker` | `protected override string FindMarker(ReadOnlySpan<byte> file)` | The copyright text the stub carries near the start of the file. |
+
+#### `PkLiteUnpacker`
+
+Restores DOS programs packed by PKWARE's PKLITE (EXE and COM, versions 1.00 to 2.01 including "extra" and "large" compression, the 1.20 variants, and the 1990 betas). Converted from Deark's `modules/pklite.c` (MIT; see THIRD-PARTY-NOTICE.Deark.txt). PKLITE keeps its parameters in the machine code of its stub, so the stub is walked component by component (intro, optional descrambler, copier, decompressor) by matching known byte patterns. The image is an LZ77 stream over an 8 KiB window: flag bits LSB-first from 16-bit words, match lengths and offset high bits from fixed prefix codes, literals optionally XORed with the bit count left in the flag word ("extra" compression). The relocation table and an 8-byte footer (SS, SP, CS, IP) follow the image; files without extra compression also keep a copy of the original header, so their restored form is the original byte for byte.
+
+Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PkLiteUnpacker` | `PkLiteUnpacker()` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Instance` | `static PkLiteUnpacker Instance { get; }` |  |
+| `Detect` | `string Detect(ReadOnlySpan<byte> file)` |  |
+| `Unpack` | `DosUnpacked Unpack(ReadOnlySpan<byte> file)` |  |
 
 #### `ProtectorExecutablePackerHandlerBase`
 
@@ -17012,6 +17684,20 @@ Implements `IExecutablePackerHandler`.
 | `Detect` | `DetectionResult Detect(ReadOnlySpan<byte> image)` | Performs the detect operation. |
 | `Parse` | `PackedExecutable Parse(ReadOnlySpan<byte> image, DetectionResult detection)` | Parses the value from the supplied data. |
 | `Unpack` | `UnpackResult Unpack(PackedExecutable packed, UnpackOptions options)` | Performs the unpack operation. |
+
+#### `RlPackFormatDescriptor`
+
+RLPack-packed Win32 executables; see `RlPackExecutablePackerHandler`.
+
+Inherits `PackedExecutableDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `RlPackFormatDescriptor` | `RlPackFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` | Gets the description. |
+| `DisplayName` | `override string DisplayName { get; }` | Gets the display name. |
+| `Handler` | `protected override IExecutablePackerHandler Handler { get; }` | The handler whose results are listed. |
+| `Id` | `override string Id { get; }` | Gets the id. |
 
 #### `ShrinklerFormatDescriptor`
 
@@ -17163,6 +17849,35 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
 
+#### `TinyProgFormatDescriptor`
+
+TINYPROG-packed DOS executables (Tranzoa): lists the restored program (8086 emulation of the stub).
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TinyProgFormatDescriptor` | `TinyProgFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `TinyProgUnpacker`
+
+TINYPROG (Tranzoa). Recognised as Deark's src/fmtutil-exe.c recognises it: no relocations, a jump over the user data, a short jump, then the stub's fixed opening (MIT; see THIRD-PARTY-NOTICE.Deark.txt).
+
+Inherits `DosTraceUnpacker`. Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TinyProgUnpacker` | `TinyProgUnpacker()` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `Instance` | `static TinyProgUnpacker Instance { get; }` |  |
+| `Detect` | `override string Detect(ReadOnlySpan<byte> file)` | TINYPROG's jumps reach past the 64 entry bytes, so it reads the file itself. |
+
 #### `VmProtectFormatDescriptor`
 
 Pseudo-archive descriptor for VMProtect-protected Win32 executables. VMProtect (~2003+) is a commercial virtualizing protector that re-routes selected bytecode through a per-build virtual machine. The unpacker stub commonly renames sections to `".vmp0"`, `".vmp1"`, `".vmp2"` and almost always embeds the literal `"VMProtect"` in the build for licensing/runtime calls. References: `https://vmpsoft.com` — official VMProtect site (VMProtect Software)`https://en.wikipedia.org/wiki/VMProtect` — background`https://github.com/horsicq/Detect-It-Easy` — Detect It Easy — maintained packer-detection signature database
@@ -17233,6 +17948,49 @@ Inherits `MinorExecutablePackerHandlerBase`. Implements `IExecutablePackerHandle
 | `LiteralSignature` | `protected override ReadOnlySpan<byte> LiteralSignature { get; }` | Gets the literal signature. |
 | `Detect` | `override DetectionResult Detect(ReadOnlySpan<byte> image)` | Performs the detect operation. |
 | `IsPackerSection` | `protected override bool IsPackerSection(string name)` | Performs the is packer section operation. |
+
+#### `WinUpackFormatDescriptor`
+
+WinUpack (Upack)-packed Win32 executables; see `WinUpackExecutablePackerHandler`.
+
+Inherits `PackedExecutableDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WinUpackFormatDescriptor` | `WinUpackFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` | Gets the description. |
+| `DisplayName` | `override string DisplayName { get; }` | Gets the display name. |
+| `Handler` | `protected override IExecutablePackerHandler Handler { get; }` | The handler whose results are listed. |
+| `Id` | `override string Id { get; }` | Gets the id. |
+
+#### `WwpackFormatDescriptor`
+
+WWPACK-packed DOS executables: lists the restored program (8086 emulation of the stub).
+
+Inherits `DosPackedExeDescriptor`. Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WwpackFormatDescriptor` | `WwpackFormatDescriptor()` |  |
+| `Description` | `override string Description { get; }` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `MetadataSection` | `protected override string MetadataSection { get; }` |  |
+| `Unpacker` | `protected override IDosExeUnpacker Unpacker { get; }` |  |
+
+#### `WwpackUnpacker`
+
+WWPACK 3.05 (Rafal Wierzbicki, Piotr Warezak), files made with the P command. Recognised as Deark's src/fmtutil-exe.c recognises it (MIT; see THIRD-PARTY-NOTICE.Deark.txt): no relocations, a 32-byte header, an entry point after the image start and the stub's opening bytes. Its stub unpacks a relocation routine right behind the image and runs it; one data byte of the stub sits in front of that routine (measured on files whose image ends at different paragraph offsets), so it is not part of the image.
+
+Inherits `DosTraceUnpacker`. Implements `IDosExeUnpacker`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WwpackUnpacker` | `WwpackUnpacker()` |  |
+| `DisplayName` | `override string DisplayName { get; }` |  |
+| `Id` | `override string Id { get; }` |  |
+| `Instance` | `static WwpackUnpacker Instance { get; }` |  |
+| `RoutinePrefix` | `protected override int RoutinePrefix { get; }` |  |
 
 #### `XorPackerExecutablePackerHandler`
 
@@ -19171,7 +19929,7 @@ Implements `ICompressionOptimizable`, `IFormatDescriptor`, `IFormatOptionsSchema
 
 ### Namespace `FileFormat.Ha`
 
-[`HaEntry`](#haentry) · [`HaFormatDescriptor`](#haformatdescriptor) · [`HaModifier`](#hamodifier) · [`HaReader`](#hareader) · [`HaWriter`](#hawriter)
+[`HaEntry`](#haentry) · [`HaFormatDescriptor`](#haformatdescriptor) · [`HaModifier`](#hamodifier) · [`HaReader`](#hareader) · [`HaSpecialFile`](#haspecialfile) · [`HaSpecialKind`](#haspecialkind) · [`HaWriter`](#hawriter)
 
 #### `HaEntry`
 
@@ -19180,20 +19938,26 @@ One member record of an HA archive (docs/HA-ON-DISK.md §1.1).
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `HaEntry` | `HaEntry()` |  |
+| `MachineUnix` | `const byte MachineUnix` | First machine-information byte of a record written on Unix. |
 | `MethodAsc` | `const int MethodAsc` | LZ77 with arithmetic-coded tokens (ASC). |
 | `MethodCpy` | `const int MethodCpy` | Stored data (CPY). |
 | `MethodDirectory` | `const int MethodDirectory` | Directory record. |
 | `MethodHsc` | `const int MethodHsc` | Order-4 finite-context model (HSC). |
-| `MethodSpecial` | `const int MethodSpecial` | Unix special file (device, FIFO or symlink data). |
+| `MethodSpecial` | `const int MethodSpecial` | Unix special file: a device, FIFO, socket or symbolic link (docs/HA-ON-DISK.md §1.4). |
 | `CompressedSize` | `uint CompressedSize { get; init; }` | Gets the stored (compressed) length. |
 | `Crc32` | `uint Crc32 { get; init; }` | Gets the CRC-32 of the original data (0 for directories). |
 | `FileName` | `string FileName { get; init; }` | Gets the full name, directories separated by '/'. |
 | `IsDirectory` | `bool IsDirectory { get; }` | Gets whether this is a directory record. |
+| `IsSpecial` | `bool IsSpecial { get; }` | Gets whether this is a Unix special-file record (read it with `ReadSpecial`). |
 | `LastModified` | `DateTime LastModified { get; init; }` | Gets the modification time (stored as Unix seconds), in UTC. |
 | `MachineInfo` | `byte[] MachineInfo { get; init; }` | Gets the machine-specific information bytes (first byte: 1 MS-DOS, 2 Unix). |
 | `MethodName` | `string MethodName { get; }` | Gets the method's name as HA lists it. |
 | `Method` | `int Method { get; init; }` | Gets the record type (method): 0 CPY, 1 ASC, 2 HSC, 14 directory, 15 special. |
 | `OriginalSize` | `uint OriginalSize { get; init; }` | Gets the original length. |
+| `SpecialKind` | `HaSpecialKind? SpecialKind { get; }` | Gets what a special-file record holds, from the file-type bits of its Unix mode; null for any other record, `Unknown` when the record carries no Unix mode. |
+| `UnixGroupId` | `ushort? UnixGroupId { get; }` | Gets the Unix group id of a record written on Unix, or null. |
+| `UnixMode` | `ushort? UnixMode { get; }` | Gets the Unix mode (file type and permission bits) of a record written on Unix, or null. |
+| `UnixUserId` | `ushort? UnixUserId { get; }` | Gets the Unix owner id of a record written on Unix, or null. |
 
 #### `HaFormatDescriptor`
 
@@ -19220,7 +19984,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` |  |
 | `Defragment` | `void Defragment(Stream archive)` | Compacts away records `ha d` marked deleted, as `ha` does on its next write. |
 | `EnumerateLayout` | `IEnumerable<DefragBlockInfo> EnumerateLayout(Stream archive)` |  |
-| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Extracts files and directories; special files (devices, FIFOs, sockets, links) have no content and are listed only. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 | `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes named members; every other record is copied byte for byte. |
 
@@ -19235,7 +19999,7 @@ Edits an HA archive by rewriting it: every member that stays is copied byte for 
 
 #### `HaReader`
 
-Reads an HA archive (Harri Hirvola, 1993–1995): CPY, ASC and HSC members, directory records, deleted records skipped. Layout and methods: docs/HA-ON-DISK.md.
+Reads an HA archive (Harri Hirvola, 1993–1995): CPY, ASC and HSC members, directory records, Unix special files (devices, FIFOs, sockets, symbolic links; `ReadSpecial`), deleted records skipped. Layout and methods: docs/HA-ON-DISK.md.
 
 Implements `IDisposable`.
 
@@ -19247,6 +20011,36 @@ Implements `IDisposable`.
 | `IsTruncated` | `bool IsTruncated { get; }` | Gets whether a record could not be parsed; `Entries` holds those before it. |
 | `Dispose` | `void Dispose()` |  |
 | `Extract` | `byte[] Extract(HaEntry entry)` | Decodes a member and checks its CRC-32. |
+| `ReadSpecial` | `HaSpecialFile ReadSpecial(HaEntry entry)` | Reads and decodes a Unix special-file record (docs/HA-ON-DISK.md §1.4). |
+
+#### `HaSpecialFile`
+
+The decoded content of an HA special-file record (docs/HA-ON-DISK.md §1.4).
+
+Implements `IEquatable<HaSpecialFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HaSpecialFile` | `HaSpecialFile(HaSpecialKind Kind, byte[] Data, string LinkTarget = null, ulong? DeviceNumber = null, uint? DeviceMajor = null, uint? DeviceMinor = null)` | The decoded content of an HA special-file record (docs/HA-ON-DISK.md §1.4). |
+| `Data` | `byte[] Data { get; init; }` | The record's stored bytes, unchanged. |
+| `DeviceMajor` | `uint? DeviceMajor { get; init; }` | The major number of a device stored as an 8-byte number, split the way Linux (glibc) packs `dev_t`; null for any other width, whose packing depends on the writing system. |
+| `DeviceMinor` | `uint? DeviceMinor { get; init; }` | The minor number, under the same condition as `DeviceMajor`. |
+| `DeviceNumber` | `ulong? DeviceNumber { get; init; }` | The device number of a device, read little-endian from all of its 2, 4 or 8 stored bytes; otherwise null. |
+| `Kind` | `HaSpecialKind Kind { get; init; }` | What the record holds. |
+| `LinkTarget` | `string LinkTarget { get; init; }` | The link text of a symbolic link, without its NUL; otherwise null. |
+
+#### `HaSpecialKind`
+
+What an HA special-file record (type 15) holds, from the file-type bits of its Unix mode.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Unknown` | `0` | The record carries no Unix mode, or one with a file type HA does not store as special. |
+| `CharacterDevice` | `1` | A character device; the data is the device number. |
+| `BlockDevice` | `2` | A block device; the data is the device number. |
+| `SymbolicLink` | `3` | A symbolic link; the data is the link text and a terminating NUL. |
+| `Fifo` | `4` | A named pipe; no data. |
+| `Socket` | `5` | A Unix-domain socket; no data. |
 
 #### `HaWriter`
 
@@ -20080,7 +20874,7 @@ Creates IFF CDAF archives with FNAM+FDAT chunk pairs.
 
 ### Namespace `FileFormat.InnoSetup`
 
-[`InnoCompression`](#innocompression) · [`InnoEncryption`](#innoencryption) · [`InnoSetupEntry`](#innosetupentry) · [`InnoSetupFormatDescriptor`](#innosetupformatdescriptor) · [`InnoSetupReader`](#innosetupreader) · [`InnoVersion`](#innoversion)
+[`InnoCompression`](#innocompression) · [`InnoEncryption`](#innoencryption) · [`InnoSetupEntry`](#innosetupentry) · [`InnoSetupFormatDescriptor`](#innosetupformatdescriptor) · [`InnoSetupInstallerFile`](#innosetupinstallerfile) · [`InnoSetupInstallerOptions`](#innosetupinstalleroptions) · [`InnoSetupReader`](#innosetupreader) · [`InnoSetupStubs`](#innosetupstubs) · [`InnoSetupWriter`](#innosetupwriter) · [`InnoSetupWriterCompression`](#innosetupwritercompression) · [`InnoVersion`](#innoversion)
 
 #### `InnoCompression`
 
@@ -20118,14 +20912,14 @@ Implements `IEquatable<InnoSetupEntry>`.
 | `DataIndex` | `int DataIndex { get; init; }` | Index of the file location (data entry) holding the bytes. |
 | `FileName` | `string FileName { get; init; }` | The destination path with Inno constants spelled as directories, as innoextract writes it: `{app}\bin\x.dll` becomes `app/bin/x.dll`. |
 | `IsDirectory` | `bool IsDirectory { get; }` | Gets whether the entry is a directory; Inno [Files] entries never are. |
-| `LastModified` | `DateTime? LastModified { get; init; }` | The file time the compiler recorded (UTC), or null. |
+| `LastModified` | `DateTime? LastModified { get; init; }` | The file time the compiler recorded, or null: UTC, except in 16-bit (1.2.x) installers, which record a DOS date and time without a zone (`Unspecified`). |
 | `Size` | `long Size { get; init; }` | The uncompressed size in bytes. |
 
 #### `InnoSetupFormatDescriptor`
 
 Inno Setup installer: the files of its [Files] section. References: `https://jrsoftware.org/isinfo.php` — Inno Setup; `https://github.com/jrsoftware/issrc` holds its sources (Shared.Struct.pas defines the records)`https://github.com/dscharrer/innoextract` — innoextract (zlib licence), the extractor this reader was converted from and is checked against
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -20142,10 +20936,36 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes an Inno Setup installer that installs every input below its installation directory. The method is "lzma2" (the default) or "stored". The loader, setup program, messages and wizard bitmaps come from an installed Inno Setup 6.0 to 7.1.1, whose setup data layout the installer then uses: `FormatSpecific["innodir"]`, the INNOSETUPDIR environment variable, or "Inno Setup 7" or "Inno Setup 6" under Program Files (`Load`); `FormatSpecific["name"]` sets the application name. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` | Decodes one entry into memory; an unknown name yields no bytes. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 | `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` | Opens one entry as a bounded read-only stream. |
+
+#### `InnoSetupInstallerFile`
+
+One file or directory an installer writes below its installation directory.
+
+Implements `IEquatable<InnoSetupInstallerFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `InnoSetupInstallerFile` | `InnoSetupInstallerFile(string Path, byte[] Data, DateTime? LastWriteTimeUtc = null)` | One file or directory an installer writes below its installation directory. |
+| `Data` | `byte[] Data { get; init; }` | The file's bytes, or null for a directory. |
+| `LastWriteTimeUtc` | `DateTime? LastWriteTimeUtc { get; init; }` | Time stamp the installed file gets; null means now. |
+| `Path` | `string Path { get; init; }` | Relative path, '/' or '\' separated. |
+
+#### `InnoSetupInstallerOptions`
+
+Settings of an installer written by `InnoSetupWriter`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `InnoSetupInstallerOptions` | `InnoSetupInstallerOptions()` |  |
+| `AppName` | `string AppName { get; init; }` | Application name (the wizard's title and the default folder name). |
+| `AppVersion` | `string AppVersion { get; init; }` | Application version. |
+| `Compression` | `InnoSetupWriterCompression Compression { get; init; }` | How the files are stored. |
+| `DefaultDirName` | `string DefaultDirName { get; init; }` | The default installation directory, written as is (Inno constants allowed, a literal brace doubled); null means `{autopf}\` and the application name, as the compiler's default. |
 
 #### `InnoSetupReader`
 
@@ -20154,9 +20974,11 @@ Reads the files an Inno Setup installer carries.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `InnoSetupReader` | `InnoSetupReader(Stream stream)` | Opens an Inno Setup installer (setup.exe) or a bare setup-0 file. |
+| `InnoSetupReader` | `InnoSetupReader(Stream stream, string password)` | Opens an Inno Setup installer with the password its encrypted files (or, with Encryption=full, its headers) need. |
 | `AppName` | `string AppName { get; }` | Gets the application name from the setup header. |
 | `AppVersion` | `string AppVersion { get; }` | Gets the application version from the setup header. |
 | `Compression` | `InnoCompression Compression { get; }` | Gets the compressor the files were stored with. |
+| `EncryptionMethods` | `IReadOnlyList<InnoEncryption> EncryptionMethods { get; }` | Gets the ciphers the installer's files use (empty when none is encrypted). |
 | `Entries` | `IReadOnlyList<InnoSetupEntry> Entries { get; }` | Gets the files, named and filtered the way innoextract extracts them. |
 | `IsEncrypted` | `bool IsEncrypted { get; }` | Gets whether some files are encrypted. |
 | `VersionText` | `string VersionText { get; }` | Gets the version as text, e.g. "5.5.7 (unicode)". |
@@ -20164,6 +20986,39 @@ Reads the files an Inno Setup installer carries.
 | `ExtractMany` | `void ExtractMany(IEnumerable<InnoSetupEntry> entries, Action<InnoSetupEntry, byte[]> sink)` | Decodes the given entries; each chunk is decompressed once for all the files it holds. |
 | `Extract` | `byte[] Extract(InnoSetupEntry entry)` | Returns the bytes of one entry, verified against the stored checksum. |
 | `IsInnoSetup` | `static bool IsInnoSetup(Stream stream)` | Cheap detection: a setup loader offset table whose setup-0 starts with an Inno Setup version tag. |
+
+#### `InnoSetupStubs`
+
+The parts of an Inno Setup 6.x/7.x installation an installer is built from: the loader (SetupLdr.e32), the setup program (Setup.e32), the default messages (Default.isl) and the wizard bitmaps. They are native code and Inno Setup's own text, so they are read from the user's installation and never shipped here.
+
+Implements `IEquatable<InnoSetupStubs>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `InnoSetupStubs` | `InnoSetupStubs(byte[] SetupLdr, byte[] Setup, string DefaultMessages, byte[] WizardImage, byte[] WizardSmallImage)` | The parts of an Inno Setup 6.x/7.x installation an installer is built from: the loader (SetupLdr.e32), the setup program (Setup.e32), the default messages (Default.isl) and the wizard bitmaps. They are native code and Inno Setup's own text, so they are read from the user's installation and never shipped here. |
+| `DefaultMessages` | `string DefaultMessages { get; init; }` |  |
+| `SetupLdr` | `byte[] SetupLdr { get; init; }` |  |
+| `Setup` | `byte[] Setup { get; init; }` |  |
+| `WizardImage` | `byte[] WizardImage { get; init; }` |  |
+| `WizardSmallImage` | `byte[] WizardSmallImage { get; init; }` |  |
+| `Load` | `static InnoSetupStubs Load(string directory = null)` | Reads the stubs from `directory`, else the INNOSETUPDIR environment variable, else the usual install locations ("Inno Setup 7", then "Inno Setup 6" under Program Files). Null when none is found. |
+
+#### `InnoSetupWriter`
+
+Writes Inno Setup installers for the setup data layouts of Inno Setup 6.0 to 7.1.1, whichever the given stubs speak: the user's SetupLdr.e32 followed by the file data (setup-1), the setup headers (setup-0) and the setup program, with the loader's offset table resource pointing at them. The installer is not uninstallable, runs without elevation and installs exactly the given files and directories below its installation directory.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Write` | `static void Write(Stream output, InnoSetupStubs stubs, IReadOnlyList<InnoSetupInstallerFile> files, InnoSetupInstallerOptions options = null)` | Writes an installer for `files` built on `stubs`. |
+
+#### `InnoSetupWriterCompression`
+
+How `InnoSetupWriter` stores the files.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Stored` | `0` | Stored. |
+| `Lzma2` | `1` | LZMA2, one chunk per file. |
 
 #### `InnoVersion`
 
@@ -20175,18 +21030,23 @@ Implements `IEquatable<InnoVersion>`.
 | --- | --- | --- |
 | `InnoVersion` | `InnoVersion(uint Value, bool IsUnicode, bool IsIsx, bool IsKnown)` | The setup-data version an Inno Setup installer was written with, packed as `(a << 24) \| (b << 16) \| (c << 8) \| d`. |
 | `Build` | `int Build { get; }` | Gets the fourth version component (variant or build). |
+| `IntegerSize` | `int IntegerSize { get; }` | Gets the width in bytes of a Delphi `Integer` in this installer's records. |
+| `Is16Bit` | `bool Is16Bit { get; init; }` | Gets whether this is a 16-bit installer (Inno Setup 1.2.x for Windows 3.x): integers that are `Integer` in the Delphi records are then 16 bits wide, timestamps are DOS date/time, and flag sets of three bytes carry no padding byte. |
 | `IsAmbiguous` | `bool IsAmbiguous { get; }` | True for the tags that more than one layout used (the compiler was changed without the tag). |
 | `IsIsx` | `bool IsIsx { get; init; }` |  |
 | `IsKnown` | `bool IsKnown { get; init; }` |  |
+| `IsLegacyTag` | `bool IsLegacyTag { get; init; }` | Gets whether the version came from a 12-byte 1.2.x tag ("i1.2.10--16\x1a") rather than the 64-byte one. |
 | `IsUnicode` | `bool IsUnicode { get; init; }` |  |
 | `Major` | `int Major { get; }` | Gets the major version. |
 | `Minor` | `int Minor { get; }` | Gets the minor version. |
 | `Patch` | `int Patch { get; }` | Gets the patch version. |
+| `TagLength` | `int TagLength { get; }` | Gets the length of the version tag that opens setup-0: 12 bytes for 1.2.x, 64 otherwise. |
 | `Value` | `uint Value { get; init; }` |  |
 | `AtLeast` | `bool AtLeast(int a, int b, int c, int d = 0)` | True when this version is at least a.b.c.d. |
 | `Below` | `bool Below(int a, int b, int c, int d = 0)` | True when this version is below a.b.c.d. |
 | `Next` | `InnoVersion? Next()` | The next known version of the same flavour (ANSI/Unicode, ISX), or null. |
 | `Parse` | `static InnoVersion Parse(ReadOnlySpan<byte> tag64)` | Parses the 64-byte version tag at the start of setup-0. |
+| `StartsWithLegacyTag` | `static bool StartsWithLegacyTag(ReadOnlySpan<byte> tag)` | Whether the bytes open with a 12-byte Inno Setup 1.2.x tag: "i", the version, "--16" or "--32", then 0x1A. |
 | `ToString` | `override string ToString()` |  |
 | `V` | `static uint V(int a, int b, int c, int d = 0)` | Packs a version number. |
 
@@ -20445,7 +21305,7 @@ Writes a little-endian (VAX, magic `64 A3 01 00`) IRCAM/BICSF file: the 1024-byt
 
 #### `ItFormatDescriptor`
 
-Exposes an Impulse Tracker (IT) module as an archive of `FULL.it`, `metadata.ini`, a rendered `SONG.wav` (Kind `Track`; 44100 Hz stereo 16-bit), the packed `patterns/pattern_NN.bin` data, `instruments/NN_{name}.bin` instrument blocks, and each sample decoded to a playable mono WAV (`samples/NN_{name}.wav`) at its C5 speed. IT214/IT215-compressed samples are decompressed via `ItSampleDecompressor`. The song is rendered by `ItPlayer` (NNA/virtual channels, envelopes, resonant filter, effects A..Z); rendering failures degrade gracefully to the non-rendered entries.
+Exposes an Impulse Tracker (IT) module as an archive of `FULL.it`, `metadata.ini`, a rendered `SONG.wav` (Kind `Track`; 44100 Hz stereo 16-bit), the packed `patterns/pattern_NN.bin` data, `instruments/NN_{name}.bin` instrument blocks, and each sample decoded to a playable WAV, mono or stereo as stored (`samples/NN_{name}.wav`), at its C5 speed. IT214/IT215-compressed samples are decompressed via `ItSampleDecompressor`. The song is rendered by `ItPlayer` (NNA/virtual channels, envelopes, resonant filter, effects A..Z); rendering failures degrade gracefully to the non-rendered entries.
 
 Implements `IArchiveFormatOperations`, `IArchiveInMemoryExtract`, `IFormatDescriptor`.
 
@@ -20528,13 +21388,13 @@ Implements `IArchiveFormatOperations`, `IArchiveInMemoryExtract`, `IFormatDescri
 
 #### `ItsSampleDecoder`
 
-Decodes an Impulse Tracker 80-byte `IMPS` sample header (the same structure used both for standalone `.its` files and embedded inside `.it` / `.iti`) into a playable mono WAV. Shared by `ItsFormatDescriptor` and the ITI instrument descriptor (which scans for `IMPS` blocks).
+Decodes an Impulse Tracker 80-byte `IMPS` sample header (the same structure used both for standalone `.its` files and embedded inside `.it` / `.iti`) into a playable WAV, mono or stereo as stored. Shared by `ItsFormatDescriptor` and the ITI instrument descriptor (which scans for `IMPS` blocks).
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `FallbackSampleRate` | `const int FallbackSampleRate` | Defines the fallback sample rate constant value. |
 | `HeaderSize` | `const int HeaderSize` | Defines the header size constant value. |
-| `BuildWav` | `static byte[] BuildWav(byte[] blob, in ParsedSample s)` | Builds a playable mono WAV from a parsed IMPS sample. 8-bit samples are rebiased to WAV's unsigned 8-bit (signed-8 → +128, already-unsigned → pass through); 16-bit signed is passed through, 16-bit unsigned is rebiased to signed. IT214/IT215-compressed samples are decompressed via `ItSampleDecompressor` (the decoded values are always signed, so the `cvt` signed flag is ignored for compressed data). Returns null when there is no usable data or decompression fails. |
+| `BuildWav` | `static byte[] BuildWav(byte[] blob, in ParsedSample s)` | Builds a playable WAV (mono, or stereo for a stereo sample) from a parsed IMPS sample. 8-bit samples are rebiased to WAV's unsigned 8-bit (signed-8 → +128, already-unsigned → pass through); 16-bit signed is passed through, 16-bit unsigned is rebiased to signed. IT214/IT215-compressed samples are decompressed via `ItSampleDecompressor` (the decoded values are always signed, so the `cvt` signed flag is ignored for compressed data). Returns null when there is no usable data or decompression fails. |
 | `ReadAsciiTrim` | `static string ReadAsciiTrim(byte[] blob, int offset, int length)` | Reads the ascii trim from the supplied input. |
 | `SanitizeFileName` | `static string SanitizeFileName(string name)` | Performs the sanitize file name operation. |
 | `TryParse` | `static bool TryParse(byte[] blob, int headerOff, out ParsedSample result)` | Reads the IMPS header at `headerOff`. The sample pointer is treated as a file-absolute offset (the .it / .its convention); a zero / out-of-range pointer leaves `ByteLength` at 0. Returns false when there is no valid header. |
@@ -20547,9 +21407,10 @@ Implements `IEquatable<ParsedSample>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `ParsedSample` | `ParsedSample(string Name, string DosName, int SampleRate, int Bits, bool Signed, bool Compressed, int DataOffset, int ByteLength, int LengthSamples, bool It215)` | Parsed header fields plus the resolved on-disk PCM data range. |
+| `ParsedSample` | `ParsedSample(string Name, string DosName, int SampleRate, int Bits, bool Signed, bool Compressed, int DataOffset, int ByteLength, int LengthSamples, bool It215, int Channels = 1)` | Parsed header fields plus the resolved on-disk PCM data range. |
 | `Bits` | `int Bits { get; init; }` |  |
 | `ByteLength` | `int ByteLength { get; init; }` |  |
+| `Channels` | `int Channels { get; init; }` |  |
 | `Compressed` | `bool Compressed { get; init; }` |  |
 | `DataOffset` | `int DataOffset { get; init; }` |  |
 | `DosName` | `string DosName { get; init; }` |  |
@@ -20973,6 +21834,75 @@ Implements `IDisposable`.
 | `Dispose` | `void Dispose()` |  |
 | `Finish` | `void Finish()` | Flushes the RMAP index and all resource records to the underlying stream. |
 
+### Namespace `FileFormat.Lhf`
+
+[`LhfDecoder`](#lhfdecoder) · [`LhfEntry`](#lhfentry) · [`LhfFormatDescriptor`](#lhfformatdescriptor) · [`LhfReader`](#lhfreader)
+
+#### `LhfDecoder`
+
+The LhF 1.03 compressor's decoder: blocks of canonical-Huffman-coded literals and matches over a 32 KiB window, read as big-endian 16-bit words, most-significant bit first.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decode` | `static byte[] Decode(ReadOnlySpan<byte> source, int size)` | Unpacks `source` into exactly `size` bytes. |
+
+#### `LhfEntry`
+
+One entry of an LhF archive.
+
+Implements `IEquatable<LhfEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LhfEntry` | `LhfEntry(string Name, string Comment, byte Protection, long Size, long StoredSize, bool IsStored, bool IsDirectory, uint RawDate, int DataOffset)` | One entry of an LhF archive. |
+| `Comment` | `string Comment { get; init; }` | The AmigaDOS file note, or `null`. |
+| `DataOffset` | `int DataOffset { get; init; }` | Offset of the entry data in the archive. |
+| `IsDirectory` | `bool IsDirectory { get; init; }` | The entry is a directory. |
+| `IsStored` | `bool IsStored { get; init; }` | The data is kept uncompressed. |
+| `LastModified` | `DateTime? LastModified { get; }` | The modification time, or `null` when the packed date is not a valid date. |
+| `Name` | `string Name { get; init; }` | Path inside the archive, `/`-separated. |
+| `Protection` | `byte Protection { get; init; }` | The low eight AmigaDOS protection bits. |
+| `RawDate` | `uint RawDate { get; init; }` | The packed date word as stored. |
+| `Size` | `long Size { get; init; }` | Unpacked size. |
+| `StoredSize` | `long StoredSize { get; init; }` | Bytes the entry occupies in the archive. |
+
+#### `LhfFormatDescriptor`
+
+Amiga LhF 1.03 archive (Stefan Pampin, 1993; magic `LhF\0`): files stored or packed with LhF's own LZ/Huffman coder. Read-only. LhF names its archives ".f", which Freeze also uses, so detection is by magic. References: `docs/LHF-ON-DISK.md` — layout and coder, checked against LhF 1.03 output`https://github.com/MacPaw/XADMaster` — libxad's LhF client (`libxad/clients/LhF.c`)
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LhfFormatDescriptor` | `LhfFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `LhfReader`
+
+Reads an Amiga LhF 1.03 archive (magic `LhF\0`): a flat list of files, each stored or packed with LhF's own LZ/Huffman coder, with AmigaDOS protection bits, file notes and dates.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LhfReader` | `LhfReader(Stream stream)` | Reads the entry list. |
+| `Entries` | `IReadOnlyList<LhfEntry> Entries { get; }` | The entries in archive order. |
+| `UsedLength` | `long UsedLength { get; }` | The end offset for the entry walk, as the header records it (`0x7FFFFFFF` from LhF 1.03). |
+| `DecodeDate` | `static DateTime? DecodeDate(uint value)` | Decodes the packed date word, low bits first: seconds (6), minutes (6), hours (5), day of month minus one (5), month (4), years since 1976. This is the date LhF 1.03 itself lists; LhF stores dates after 28 February 2000 one day late (see docs/LHF-ON-DISK.md), which is kept as stored. |
+| `Extract` | `byte[] Extract(LhfEntry entry)` | Returns the unpacked bytes of `entry`. |
+| `IsLhf` | `static bool IsLhf(ReadOnlySpan<byte> data)` | Returns true when `data` starts with the LhF magic. |
+
 ### Namespace `FileFormat.Lit`
 
 [`LitFormatDescriptor`](#litformatdescriptor)
@@ -21002,6 +21932,244 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
 | `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` | Opens a single entry as a bounded read-only stream. Each entry's decoded byte buffer is produced by `BuildEntries` and wrapped in a `BoundedEntryStream` sized to its logical length. |
+
+### Namespace `FileFormat.LittleBit`
+
+[`LittleBitCalibration`](#littlebitcalibration) · [`LittleBitContainer`](#littlebitcontainer) · [`LittleBitContainerOptions`](#littlebitcontaineroptions) · [`LittleBitFormatDescriptor`](#littlebitformatdescriptor) · [`LittleBitGradientEstimator`](#littlebitgradientestimator) · [`LittleBitLayer`](#littlebitlayer) · [`LittleBitOptions`](#littlebitoptions) · [`LittleBitPath`](#littlebitpath) · [`LittleBitQuantizer`](#littlebitquantizer) · [`LittleBitSignPacking`](#littlebitsignpacking) · [`LittleBitTensorSummary`](#littlebittensorsummary) · [`LittleBitVariant`](#littlebitvariant) · [`SafeTensorInfo`](#safetensorinfo) · [`SafeTensors`](#safetensors) · [`SafeTensorsHeader`](#safetensorsheader)
+
+#### `LittleBitCalibration`
+
+Calibration activations for one layer: `Rows` input vectors of `d_in` values each, row-major.
+
+Implements `IEquatable<LittleBitCalibration>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitCalibration` | `LittleBitCalibration(float[] Inputs, int Rows)` | Calibration activations for one layer: `Rows` input vectors of `d_in` values each, row-major. |
+| `Inputs` | `float[] Inputs { get; init; }` | The activations, `Rows × d_in`. |
+| `Rows` | `int Rows { get; init; }` | Number of input vectors. |
+
+#### `LittleBitContainer`
+
+This repository's own container for LittleBit-compressed model checkpoints. It wraps a safetensors file: the original JSON header is kept verbatim, every tensor that qualifies is replaced by its LittleBit factors (bit-packed signs, FP16 scales), and everything else is carried byte for byte. Decoding rebuilds a safetensors file with the same header, the same tensor layout, untouched tensors identical and quantised tensors reconstructed in their original dtype. LOSSY for the quantised tensors, like JPEG or MP3. Layout: `docs/LITTLEBIT-ON-DISK.md`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Version` | `const byte Version` | The container version written and read. |
+| `Magic` | `static ReadOnlySpan<byte> Magic { get; }` | The first six bytes of a container: `LBIT`, SUB, LF. |
+| `Compress` | `static void Compress(Stream safetensors, Stream output, LittleBitContainerOptions options = null)` | Compresses a safetensors stream into a LittleBit container. |
+| `Decompress` | `static void Decompress(Stream input, Stream safetensors)` | Decodes a LittleBit container back to a safetensors stream. |
+| `Describe` | `static IReadOnlyList<LittleBitTensorSummary> Describe(Stream input)` | Lists what a container holds without reconstructing any weights; checks the CRC. |
+| `ShouldQuantize` | `static bool ShouldQuantize(SafeTensorInfo tensor, LittleBitContainerOptions options)` | Whether a tensor qualifies for quantisation under `options`. |
+
+#### `LittleBitContainerOptions`
+
+Which tensors of a checkpoint `LittleBitContainer` quantises, and how.
+
+Implements `IEquatable<LittleBitContainerOptions>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitContainerOptions` | `LittleBitContainerOptions()` |  |
+| `Calibration` | `Func<string, LittleBitCalibration> Calibration { get; init; }` | Gets optional layer-wise calibration activations, looked up by tensor name; `null` means weight-error fitting. |
+| `ExcludedNames` | `IReadOnlyList<string> ExcludedNames { get; init; }` | Gets name fragments (case-insensitive) of tensors kept verbatim. Default `embed` and `lm_head`: like the papers, the embedding and the output head stay at full precision. |
+| `MinDimension` | `int MinDimension { get; init; }` | Gets the smallest dimension a quantised matrix may have. Default 16. |
+| `MinElements` | `long MinElements { get; init; }` | Gets the smallest element count a tensor needs to be quantised. Default 65536 (a 256 × 256 matrix). |
+| `Quantizer` | `LittleBitOptions Quantizer { get; init; }` | Gets the per-matrix quantiser settings. |
+
+#### `LittleBitFormatDescriptor`
+
+LittleBit / LittleBit-2 compression of neural-network checkpoints (safetensors). LOSSY, like JPEG or MP3: every qualifying 2-D floating-point weight matrix is replaced by binary low-rank factors with FP16 scales at a fraction of a bit per weight, and decompression yields a safetensors file with approximated weights, not the original bytes. The container is this repository's own (`LittleBitContainer`).
+
+Implements `IFormatDescriptor`, `IFormatOptionsSchema`, `IStreamFormatOperations`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitFormatDescriptor` | `LittleBitFormatDescriptor()` |  |
+| `BitsPerWeightOption` | `const string BitsPerWeightOption` | Option key: target effective bits per weight. |
+| `MinElementsOption` | `const string MinElementsOption` | Option key: smallest element count of a quantised tensor. |
+| `RankOption` | `const string RankOption` | Option key: explicit latent rank per path (0 = derive from the bit budget). |
+| `ResidualOption` | `const string ResidualOption` | Option key: residual compensation on or off. |
+| `SeedOption` | `const string SeedOption` | Option key: random seed. |
+| `StepsOption` | `const string StepsOption` | Option key: optimisation steps after the Dual-SVID initialisation. |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` | Gets the capabilities. |
+| `Category` | `FormatCategory Category { get; }` | Gets the category. |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` | Gets the compound extensions. |
+| `DefaultExtension` | `string DefaultExtension { get; }` | Gets the default extension. |
+| `Description` | `string Description { get; }` | Gets the description. |
+| `DisplayName` | `string DisplayName { get; }` | Gets the display name. |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` | Gets the extensions. |
+| `Family` | `AlgorithmFamily Family { get; }` | Gets the family. |
+| `Id` | `string Id { get; }` | Gets the id. |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures: `LBIT`, SUB, LF at offset 0. |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods: LittleBit-2 (default) and LittleBit initialisation. |
+| `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` | Gets the creation options. None is an optimisation axis: each one trades accuracy for size. |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `Compress` | `void Compress(Stream input, Stream output)` | Compresses a safetensors file with the default settings (LittleBit-2, 0.55 bits per weight, residual compensation). |
+| `Compress` | `void Compress(Stream input, Stream output, FormatCreateOptions options)` | Compresses a safetensors file; the method picks the variant, the format-specific options the rest. |
+| `Decompress` | `void Decompress(Stream input, Stream output)` | Decodes a LittleBit container to a safetensors file with reconstructed (approximated) weights. |
+| `ParseOptions` | `static LittleBitContainerOptions ParseOptions(FormatCreateOptions options)` | Translates `FormatCreateOptions` into container settings. |
+
+#### `LittleBitGradientEstimator`
+
+How the gradient passes through `sign(x)` during the optimisation stage.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `StraightThrough` | `0` | Straight-through estimator: the gradient of `sign(x)` is taken as 1. |
+| `SmoothSign` | `1` | SmoothSign (LittleBit §4.1, appendix B.2): the backward pass uses the derivative of `tanh(k·x)`, here with `x` measured in units of the factor's RMS. |
+
+#### `LittleBitLayer`
+
+A weight matrix compressed by LittleBit: one primary path and, with residual compensation, a second path of the same rank. The effective weight is the sum of the paths. The representation is lossy: `Reconstruct` yields an approximation of the original.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitLayer` | `LittleBitLayer(int rows, int cols, LittleBitVariant variant, IReadOnlyList<LittleBitPath> paths)` | Creates a layer from its paths, which must all share the layer's dimensions and one rank. |
+| `BitsPerWeight` | `double BitsPerWeight { get; }` | Gets the effective bits per weight by the papers' accounting (see `EffectiveBitsPerWeight`). |
+| `Cols` | `int Cols { get; }` | Gets the input dimension `d_in`. |
+| `HasResidual` | `bool HasResidual { get; }` | Gets whether the layer carries a residual-compensation path. |
+| `Paths` | `IReadOnlyList<LittleBitPath> Paths { get; }` | Gets the primary path and, with residual compensation, the residual path. |
+| `Rank` | `int Rank { get; }` | Gets the latent rank of each path. |
+| `Rows` | `int Rows { get; }` | Gets the output dimension `d_out`. |
+| `Variant` | `LittleBitVariant Variant { get; }` | Gets the initialisation that produced the layer. |
+| `EffectiveBitsPerWeight` | `static double EffectiveBitsPerWeight(int rows, int cols, int rank, int paths)` | Effective bits per weight as both papers count it (LittleBit appendix D, LittleBit-2 appendix H.3): per path one bit for every sign of `Ub` and `Vb` and 16 bits for every FP16 scale, `paths · (r·(d_out + d_in) + 16·(d_out + d_in) + 16·r)`, divided by `d_out · d_in`. |
+| `RankForBitsPerWeight` | `static int RankForBitsPerWeight(int rows, int cols, double bitsPerWeight, int paths)` | The largest rank whose `EffectiveBitsPerWeight` does not exceed `bitsPerWeight` (the inversion in LittleBit-2 eq. 26), at least 1 and at most `min(rows, cols)`. A budget too small for rank 1 still yields rank 1. |
+| `Reconstruct` | `float[] Reconstruct()` | Reconstructs the approximated weight matrix (`rows × cols`, row-major). |
+
+#### `LittleBitOptions`
+
+Settings for `LittleBitQuantizer`.
+
+Implements `IEquatable<LittleBitOptions>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitOptions` | `LittleBitOptions()` |  |
+| `BitsPerWeight` | `double BitsPerWeight { get; init; }` | Gets the target effective bits per weight; the rank is the largest that stays within it (`RankForBitsPerWeight`). Ignored when `Rank` is set. Default 0.55, the middle of the 0.3–0.55 range LittleBit names as the best trade-off. |
+| `GradientEstimator` | `LittleBitGradientEstimator GradientEstimator { get; init; }` | Gets the sign gradient estimator. Default `StraightThrough`. |
+| `ItqIterations` | `int ItqIterations { get; init; }` | Gets the Joint-ITQ alternations for LittleBit-2. Default 50, which the LittleBit-2 paper reports as converged. |
+| `LearningRate` | `double LearningRate { get; init; }` | Gets the Adam step size, relative to the RMS of each parameter tensor at initialisation. Default 0.02. |
+| `OptimizationSteps` | `int OptimizationSteps { get; init; }` | Gets the number of optimisation steps after initialisation: Adam with a cosine-decayed step on the latent factors and the three scales of every path, the sign passed through `GradientEstimator`. 0 keeps the Dual-SVID initialisation. Default 32. |
+| `Rank` | `int? Rank { get; init; }` | Gets an explicit latent rank per path, overriding `BitsPerWeight`. |
+| `ResidualCompensation` | `bool ResidualCompensation { get; init; }` | Gets whether a second, residual path is added (residual compensation). Default on, as in both papers. |
+| `Seed` | `ulong Seed { get; init; }` | Gets the seed of every random choice (SVD sketch, initial rotation), so a run is reproducible. |
+| `SmoothSignSharpness` | `double SmoothSignSharpness { get; init; }` | Gets the SmoothSign sharpness `k` (per factor RMS). Default 100, the papers' value. |
+| `SvdOversampling` | `int SvdOversampling { get; init; }` | Gets the randomized-SVD oversampling (extra sampled columns). Default 10. |
+| `SvdPowerIterations` | `int SvdPowerIterations { get; init; }` | Gets the randomized-SVD power (subspace) iterations. Default 4. |
+| `Variant` | `LittleBitVariant Variant { get; init; }` | Gets the initialisation: LittleBit (Dual-SVID) or LittleBit-2 (Joint-ITQ, then Dual-SVID). Default LittleBit-2. |
+
+#### `LittleBitPath`
+
+One factorised path `diag(h) · Ub · diag(l) · Vbᵀ · diag(g)` of a LittleBit layer: binary factors `Ub ∈ {±1}^(rows×rank)` and `Vb ∈ {±1}^(cols×rank)`, packed one bit per sign, and FP16 row (`h`), column (`g`) and latent (`l`) scales.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitPath` | `LittleBitPath(int rows, int cols, int rank, Half[] rowScale, Half[] columnScale, Half[] latentScale, byte[] rowSigns, byte[] columnSigns)` | Creates a path and checks that every array has the size its dimensions require. |
+| `Cols` | `int Cols { get; }` | Gets the input dimension `d_in`. |
+| `ColumnScale` | `Half[] ColumnScale { get; }` | Gets the column scale `g`. |
+| `ColumnSigns` | `byte[] ColumnSigns { get; }` | Gets the packed signs of `Vb` (`cols × rank`, row-major). |
+| `LatentScale` | `Half[] LatentScale { get; }` | Gets the latent scale `l`. |
+| `Rank` | `int Rank { get; }` | Gets the latent rank `r`. |
+| `RowScale` | `Half[] RowScale { get; }` | Gets the row scale `h`. |
+| `RowSigns` | `byte[] RowSigns { get; }` | Gets the packed signs of `Ub` (`rows × rank`, row-major). |
+| `Rows` | `int Rows { get; }` | Gets the output dimension `d_out`. |
+
+#### `LittleBitQuantizer`
+
+LittleBit and LittleBit-2 weight compression for one matrix `W` (`d_out × d_in`): `Ŵ = Σ_paths diag(h)·sign(U)·diag(l)·sign(V)ᵀ·diag(g)`. LOSSY by design — like JPEG or MP3 the result approximates the original, at a fraction of a bit per weight.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Quantize` | `static LittleBitLayer Quantize(ReadOnlySpan<float> weights, int rows, int cols, LittleBitOptions options = null)` | Compresses a row-major `rows × cols` weight matrix, minimising the weight error. |
+| `Quantize` | `static LittleBitLayer Quantize(ReadOnlySpan<float> weights, int rows, int cols, LittleBitOptions options, ReadOnlySpan<float> calibration, int calibrationRows)` | Compresses a row-major `rows × cols` weight matrix. With calibration activations (`calibrationRows` rows of `cols` inputs each, row-major) the optimisation matches the layer's outputs on them instead of its weights. |
+| `RelativeError` | `static double RelativeError(ReadOnlySpan<float> original, ReadOnlySpan<float> approximation)` | Relative Frobenius error `‖W − Ŵ‖_F / ‖W‖_F` (0 for an exact match, or when both are zero). |
+| `RelativeOutputError` | `static double RelativeOutputError(ReadOnlySpan<float> original, ReadOnlySpan<float> approximation, int rows, int cols, ReadOnlySpan<float> inputs, int inputRows)` | Relative output error `‖X·Wᵀ − X·Ŵᵀ‖_F / ‖X·Wᵀ‖_F` of a `rows × cols` layer on `inputRows` input rows `inputs`. |
+
+#### `LittleBitSignPacking`
+
+Packs sign matrices one bit per element, row-major, most significant bit first; a set bit is `+1`, a clear bit `−1`. The last byte is padded with clear bits.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Pack` | `static byte[] Pack(ReadOnlySpan<sbyte> signs)` | Packs signs; any value `≥ 0` counts as `+1` (so `sign(0) = +1`). |
+| `PackedLength` | `static int PackedLength(long count)` | Bytes needed for `count` signs. |
+| `Unpack` | `static sbyte[] Unpack(ReadOnlySpan<byte> packed, long count)` | Unpacks `count` signs as `+1` / `−1`. |
+
+#### `LittleBitTensorSummary`
+
+What a LittleBit container holds for one tensor.
+
+Implements `IEquatable<LittleBitTensorSummary>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LittleBitTensorSummary` | `LittleBitTensorSummary(string Name, string DType, IReadOnlyList<long> Shape, bool Quantized, LittleBitVariant? Variant, int Rank, int Paths, double BitsPerWeight)` | What a LittleBit container holds for one tensor. |
+| `BitsPerWeight` | `double BitsPerWeight { get; init; }` | Effective bits per weight by the papers' accounting, when quantised; the original element width otherwise. |
+| `DType` | `string DType { get; init; }` | Original dtype, restored on decoding. |
+| `Name` | `string Name { get; init; }` | Tensor name. |
+| `Paths` | `int Paths { get; init; }` | 1, or 2 with residual compensation, when quantised. |
+| `Quantized` | `bool Quantized { get; init; }` | Whether the tensor is stored as LittleBit factors (lossy) rather than verbatim. |
+| `Rank` | `int Rank { get; init; }` | Latent rank per path, when quantised. |
+| `Shape` | `IReadOnlyList<long> Shape { get; init; }` | Original shape. |
+| `Variant` | `LittleBitVariant? Variant { get; init; }` | The initialisation that produced the factors, when quantised. |
+
+#### `LittleBitVariant`
+
+Which LittleBit initialisation produced a layer. Both decode the same way.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `LittleBit` | `1` | LittleBit (Lee, Kim, You and Kim, NeurIPS 2025, arXiv:2506.13771): Dual-SVID initialisation straight from the truncated SVD factors. |
+| `LittleBit2` | `2` | LittleBit-2 (Lee and Kim, ICML 2026, arXiv:2603.00042): the SVD factors are first rotated by a shared orthogonal matrix found with joint iterative quantisation (Joint-ITQ), which aligns them with the binary hypercube before Dual-SVID extracts the scales. |
+
+#### `SafeTensorInfo`
+
+One tensor entry of a safetensors header.
+
+Implements `IEquatable<SafeTensorInfo>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SafeTensorInfo` | `SafeTensorInfo(string Name, string DType, IReadOnlyList<long> Shape, long Begin, long End)` | One tensor entry of a safetensors header. |
+| `Begin` | `long Begin { get; init; }` | Start of the tensor's bytes, relative to the data buffer. |
+| `DType` | `string DType { get; init; }` | The dtype string as written (`F32`, `F16`, `BF16`, `I64`, …). |
+| `ElementCount` | `long ElementCount { get; }` | Gets the number of elements (1 for a scalar, the product of the dimensions otherwise). |
+| `End` | `long End { get; init; }` | End (exclusive) of the tensor's bytes, relative to the data buffer. |
+| `IsFloatingPoint` | `bool IsFloatingPoint { get; }` | Gets whether the dtype is a floating-point type LittleBit can quantise (`F32`, `F16`, `BF16`, `F64`). |
+| `Length` | `long Length { get; }` | Gets the byte length of the tensor. |
+| `Name` | `string Name { get; init; }` | The tensor's name (the header key). |
+| `Shape` | `IReadOnlyList<long> Shape { get; init; }` | The dimensions, outermost first. |
+
+#### `SafeTensors`
+
+Reads and writes safetensors files (Hugging Face's tensor serialisation: header length, JSON header, raw little-endian row-major tensor bytes) and converts floating-point tensor data. Layout from the format description at https://github.com/huggingface/safetensors.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaxHeaderLength` | `const long MaxHeaderLength` | The largest JSON header accepted, 100 MB as the reference implementation limits it. |
+| `ElementSize` | `static int ElementSize(string dtype)` | Bytes per element of a dtype, or 0 when it has no whole-byte element (or is unknown). |
+| `FloatElementSize` | `static int FloatElementSize(string dtype)` | Bytes per element of a floating-point dtype LittleBit handles, or 0 for anything else. |
+| `FromSingle` | `static byte[] FromSingle(ReadOnlySpan<float> values, string dtype)` | Encodes single-precision values as little-endian `F32`, `F16`, `BF16` or `F64`; narrowing rounds to nearest, ties to even. |
+| `ParseHeader` | `static SafeTensorsHeader ParseHeader(byte[] headerJson)` | Parses a JSON header and validates every tensor's offsets against its dtype and shape. |
+| `ReadHeader` | `static SafeTensorsHeader ReadHeader(Stream input)` | Reads the header from the current position of `input`, leaving it at the start of the data buffer. |
+| `ToBFloat16` | `static ushort ToBFloat16(float value)` | Rounds a single to bfloat16 (its upper 16 bits), nearest-even; NaN stays a quiet NaN. |
+| `ToSingle` | `static float[] ToSingle(ReadOnlySpan<byte> data, string dtype)` | Decodes little-endian `F32`, `F16`, `BF16` or `F64` data to single precision. |
+| `Write` | `static void Write(Stream output, IEnumerable<ValueTuple<string, string, long[], byte[]>> tensors, IReadOnlyDictionary<string, string> metadata = null)` | Writes a safetensors file. The header lists the tensors in the order given and lays their data out in that order; it is padded with spaces to a multiple of 8 bytes, as the reference writer does, so the data buffer starts aligned. |
+
+#### `SafeTensorsHeader`
+
+The parsed header of a safetensors file: an 8-byte little-endian header length, a UTF-8 JSON object mapping each tensor name to its `dtype`, `shape` and `data_offsets` (relative to the data buffer that follows), and an optional `__metadata__` string map.
+
+Implements `IEquatable<SafeTensorsHeader>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SafeTensorsHeader` | `SafeTensorsHeader(byte[] HeaderJson, IReadOnlyList<SafeTensorInfo> Tensors, IReadOnlyDictionary<string, string> Metadata, long DataLength)` | The parsed header of a safetensors file: an 8-byte little-endian header length, a UTF-8 JSON object mapping each tensor name to its `dtype`, `shape` and `data_offsets` (relative to the data buffer that follows), and an optional `__metadata__` string map. |
+| `DataLength` | `long DataLength { get; init; }` | The data buffer length implied by the furthest tensor end. |
+| `HeaderJson` | `byte[] HeaderJson { get; init; }` | The JSON header bytes exactly as stored, padding included. |
+| `Metadata` | `IReadOnlyDictionary<string, string> Metadata { get; init; }` | The `__metadata__` map, empty when absent. |
+| `Tensors` | `IReadOnlyList<SafeTensorInfo> Tensors { get; init; }` | The tensors, ordered by their position in the data buffer. |
 
 ### Namespace `FileFormat.LiveMaker`
 
@@ -21636,7 +22804,7 @@ Provides static methods for reading and writing Lzip (.lz) format members.
 
 ### Namespace `FileFormat.LzipFec`
 
-[`LzipFecBlock`](#lzipfecblock) · [`LzipFecFile`](#lzipfecfile) · [`LzipFecFormatDescriptor`](#lzipfecformatdescriptor)
+[`LzipFecBlock`](#lzipfecblock) · [`LzipFecFile`](#lzipfecfile) · [`LzipFecFormatDescriptor`](#lzipfecformatdescriptor) · [`LzipFecWriter`](#lzipfecwriter)
 
 #### `LzipFecBlock`
 
@@ -21670,13 +22838,14 @@ Implements `IEquatable<LzipFecFile>`.
 
 #### `LzipFecFormatDescriptor`
 
-lziprecover forward-error-correction file (`.fec`), read-only: the parity lziprecover repairs a file from. It holds no files, so the view is `metadata.ini`, the CRC arrays of the chksum packets and one entry per FEC block (`fec_NNNNN.bin`); every packet's header and payload CRC is checked. References: lziprecover manual, "Fec file format" (`https://www.nongnu.org/lzip/manual/lziprecover_manual.html`)
+lziprecover forward-error-correction file (`.fec`): the parity lziprecover repairs a file from. Creating one (`LzipFecWriter`) protects a single file. It holds no files, so the view is `metadata.ini`, the CRC arrays of the chksum packets and one entry per FEC block (`fec_NNNNN.bin`); every packet's header and payload CRC is checked. References: lziprecover manual, "Fec file format" (`https://www.nongnu.org/lzip/manual/lziprecover_manual.html`)
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveWriteConstraints`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `LzipFecFormatDescriptor` | `LzipFecFormatDescriptor()` |  |
+| `AcceptedInputsDescription` | `string AcceptedInputsDescription { get; }` |  |
 | `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
 | `Category` | `FormatCategory Category { get; }` |  |
 | `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
@@ -21687,12 +22856,26 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Family` | `AlgorithmFamily Family { get; }` |  |
 | `Id` | `string Id { get; }` |  |
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `MaxTotalArchiveSize` | `long? MaxTotalArchiveSize { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `CanAccept` | `bool CanAccept(ArchiveInputInfo input, out string reason)` | Any one file; a directory has nothing to protect. The writer takes exactly one file in all. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Creates the fec file of the one input file. Method `gf8` or `gf16` picks the field (default: GF(2^8) when it suffices); options `FecBlocks` (default 9) and `BlockSize` (bytes, a multiple of 512). |
 | `DecodeFbs` | `static long DecodeFbs(ushort coded)` | Decodes the 16-bit floating-point block size. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 | `Read` | `static LzipFecFile Read(ReadOnlySpan<byte> file)` | Parses and checks a fec file. |
+
+#### `LzipFecWriter`
+
+Writes lziprecover fec files as the lziprecover manual specifies them ("Fec files", "Fec file format"): the protected file in N data blocks of the FEC block size (the last one zero-padded for the arithmetic), FEC block i = Σ_j A[i][j]·D_j with the Hilbert-type matrix A[i][j] = 1/(i ⊕ j ⊕ r0), r0 = half the field size, over GF(2^8) (polynomial 0x11D, byte by byte) or GF(2^16) (polynomial 0x1100B, little-endian 16-bit words). The file is a chksum packet with the CRC32s of the data blocks (the last one over its real bytes only), the fec packets in order, and a second chksum packet with CRC32-Cs.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultFecBlocks` | `const int DefaultFecBlocks` | FEC blocks written when none are asked for (lziprecover's default). |
+| `Create` | `static byte[] Create(ReadOnlySpan<byte> data, int fecBlocks = 9, long blockSize = 0, bool? gf16 = null)` | Creates a fec file for `data`. |
+| `Encode` | `static ushort Encode(long size)` | The fbs field for a representable block size: the largest mantissa, the smallest exponent. |
+| `Representable` | `static long Representable(long size)` | The block size rounded up to one the 16-bit fbs field stores exactly (11-bit mantissa × 2^(exponent+9)). |
 
 ### Namespace `FileFormat.Lzop`
 
@@ -24835,7 +26018,7 @@ The NIfTI header revision the file declares.
 
 ### Namespace `FileFormat.NowCompress`
 
-[`NowCompressArchive`](#nowcompressarchive) · [`NowCompressEntry`](#nowcompressentry) · [`NowCompressFormatDescriptor`](#nowcompressformatdescriptor)
+[`NowCompressArchive`](#nowcompressarchive) · [`NowCompressEntry`](#nowcompressentry) · [`NowCompressFormatDescriptor`](#nowcompressformatdescriptor) · [`NowCompressInput`](#nowcompressinput) · [`NowCompressWriter`](#nowcompresswriter)
 
 #### `NowCompressArchive`
 
@@ -24843,6 +26026,7 @@ Now Compress (Now Software, Macintosh, early 1990s): a directory of 110-byte rec
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `HasNowCompressHeader` | `static bool HasNowCompressHeader(ReadOnlySpan<byte> b)` | Whether the bytes start like a Now Compress archive and the archive header's own sum (bytes 20-23, the sum of bytes 0-19) holds too. Content detection uses this stricter test: bytes 2-7 of the header differ between archives, so no fixed signature covers them all. |
 | `IsNowCompress` | `static bool IsNowCompress(ReadOnlySpan<byte> b)` | Whether the bytes start like a Now Compress archive (magic, file count, first name, header checksum). |
 | `Read` | `static List<NowCompressEntry> Read(Stream stream)` | Parses the directory and decodes every fork. |
 
@@ -24863,9 +26047,9 @@ One file or folder of a Now Compress archive.
 
 #### `NowCompressFormatDescriptor`
 
-Now Compress archive (Now Software, Macintosh). Read-only.
+Now Compress archive (Now Software, Macintosh): read in every block method, written with stored and LZSS blocks (docs/NOW-COMPRESS-ON-DISK.md).
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -24883,9 +26067,34 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Creates an archive. An input named "x.rsrc" becomes the resource fork of "x" when "x" is also an input (or has no data fork of its own); everything else is a data fork. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `NowCompressInput`
+
+One file or folder to put into a Now Compress archive.
+
+Implements `IEquatable<NowCompressInput>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NowCompressInput` | `NowCompressInput(string Path, bool IsDirectory = false, byte[] Data = null, byte[] Resource = null, DateTime? LastModified = null)` | One file or folder to put into a Now Compress archive. |
+| `Data` | `byte[] Data { get; init; }` | The data fork (ignored for a folder). |
+| `IsDirectory` | `bool IsDirectory { get; init; }` | Whether this is a folder. |
+| `LastModified` | `DateTime? LastModified { get; init; }` | The modification time; stored as the creation and modification time. |
+| `Path` | `string Path { get; init; }` | The path inside the archive, '/'-separated; missing parent folders are created. |
+| `Resource` | `byte[] Resource { get; init; }` | The resource fork (ignored for a folder). |
+
+#### `NowCompressWriter`
+
+Writes Now Compress archives (docs/NOW-COMPRESS-ON-DISK.md): the directory of 110-byte records, then one stream per file holding its resource fork and its data fork in 32 KiB blocks, each block stored or packed with the original LZSS, whichever is shorter.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `IsRepresentableName` | `static bool IsRepresentableName(string name)` | Whether a path component can be stored: 1 to 31 Mac OS Roman bytes, none of them a control character or ':'. |
+| `Write` | `static void Write(Stream output, IEnumerable<NowCompressInput> items, bool compress = true)` | Writes an archive holding `items`, in the given order within each folder. |
 
 ### Namespace `FileFormat.Nrbf`
 
@@ -25059,7 +26268,7 @@ Implements `IArchiveFormatOperations`, `IArchiveInMemoryExtract`, `IFormatDescri
 
 ### Namespace `FileFormat.Nsis`
 
-[`NsisCompression`](#nsiscompression) · [`NsisEntry`](#nsisentry) · [`NsisFormatDescriptor`](#nsisformatdescriptor) · [`NsisReader`](#nsisreader)
+[`NsisCompression`](#nsiscompression) · [`NsisEntry`](#nsisentry) · [`NsisFormatDescriptor`](#nsisformatdescriptor) · [`NsisInstallerFile`](#nsisinstallerfile) · [`NsisInstallerOptions`](#nsisinstalleroptions) · [`NsisInstallerWriter`](#nsisinstallerwriter) · [`NsisReader`](#nsisreader)
 
 #### `NsisCompression`
 
@@ -25094,7 +26303,7 @@ Implements `IEquatable<NsisEntry>`.
 
 NSIS (Nullsoft Scriptable Install System) installer: the files its install script extracts. References: `https://github.com/kichik/nsis` — NSIS sources; `Source/exehead/fileform.h` defines the layout (zlib/libpng licence)`https://nsis.sourceforge.io/Docs/` — NSIS documentation`https://www.7-zip.org` — 7-Zip's NSIS handler, the reference reader this one is checked against
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -25111,10 +26320,46 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes an installer that extracts every input below the installation directory. The method is "zlib", "bzip2" or "lzma" (the default), with ":solid" for one solid stream. The exehead stub comes from `FormatSpecific["stub"]` (a stub file), `FormatSpecific["nsisdir"]` or an installed NSIS 3 (`LoadStub`); `FormatSpecific["name"]` sets the product name. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` | Decodes one entry into memory; an unknown name yields no bytes. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 | `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` | Opens one entry as a bounded read-only stream. |
+
+#### `NsisInstallerFile`
+
+A file an NSIS installer writes.
+
+Implements `IEquatable<NsisInstallerFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NsisInstallerFile` | `NsisInstallerFile(string Path, byte[] Data, DateTime? LastWriteTimeUtc = null)` | A file an NSIS installer writes. |
+| `Data` | `byte[] Data { get; init; }` | Its contents. |
+| `LastWriteTimeUtc` | `DateTime? LastWriteTimeUtc { get; init; }` | The modification time the installer gives it; the time of writing when null. |
+| `Path` | `string Path { get; init; }` | Its path below the installation directory, "/"- or "\"-separated. |
+
+#### `NsisInstallerOptions`
+
+How `NsisInstallerWriter` builds an installer.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NsisInstallerOptions` | `NsisInstallerOptions()` |  |
+| `Compression` | `NsisCompression Compression { get; init; }` | The compressor: zlib, bzip2 or LZMA. The stub must be the one NSIS ships for it. |
+| `InstallDirectory` | `string InstallDirectory { get; init; }` | The default installation directory (InstallDir): an absolute path, or one starting with `$PROGRAMFILES` or `$TEMP`. `/D=` on the command line overrides it. Defaults to `$PROGRAMFILES\` and the name. |
+| `Name` | `string Name { get; init; }` | The product name the installer shows ($(^Name)). |
+| `Solid` | `bool Solid { get; init; }` | One compressed stream for the header and every file, instead of one per file. |
+
+#### `NsisInstallerWriter`
+
+Writes NSIS 3 installers: an exehead stub from NSIS's `Stubs` folder, prepared as makensis prepares it, then the firstheader, the script header and the files, and the CRC-32. The script is what makensis compiles from `Section`, `SetOutPath $INSTDIR\...` and `File` lines with the default pages, so the installer runs interactively or with `/S /D=dir`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LoadStub` | `static byte[] LoadStub(NsisCompression compression, bool solid, string nsisDirectory = null)` | Reads the matching stub from an NSIS installation: `nsisDirectory`, else the NSISDIR environment variable, else the usual install locations. Null when none is found. |
+| `StubFileName` | `static string StubFileName(NsisCompression compression, bool solid)` | The name of the stub NSIS ships for a compressor ("lzma_solid-x86-unicode", ...). |
+| `Write` | `static void Write(Stream output, ReadOnlySpan<byte> stub, IReadOnlyList<NsisInstallerFile> files, NsisInstallerOptions options = null)` | Writes an installer for `files` using `stub`. |
 
 #### `NsisReader`
 
@@ -26107,6 +27352,97 @@ The parsed contents of a single Pack200 (JSR-200) segment: the archive header fi
 | `Status` | `Pack200DecodeStatus Status { get; init; }` | Whether the segment was fully decoded or only partially. |
 | `Utf8Count` | `int Utf8Count { get; init; }` | Number of constant-pool UTF-8 entries. |
 
+### Namespace `FileFormat.PackDev`
+
+[`PackDevFormatDescriptor`](#packdevformatdescriptor) · [`PackDevReader`](#packdevreader)
+
+#### `PackDevFormatDescriptor`
+
+Amiga PackDev device image (".pkd", ".dsq"; magic "PKD\x13" or the older "PKD\x11"): a floppy or other block device stored track by track, free blocks left out. Read-only: the single entry is the rebuilt image, `disk.adf` for a DD or HD floppy and `disk.img` otherwise. Reference: `https://github.com/MacPaw/XADMaster` — libxad's PackDev client (`libxad/clients/PackDev.c`).
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PackDevFormatDescriptor` | `PackDevFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `PackDevReader`
+
+Reads an Amiga PackDev device image ("PKD\x13", or the older "PKD\x11") and rebuilds the device's blocks.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PackDevReader` | `PackDevReader(Stream stream)` | Reads and checks the header. |
+| `LabelSize` | `const int LabelSize` | Bytes of one sector label after each stored block. |
+| `BlockCount` | `int BlockCount { get; }` | Number of blocks on the device. |
+| `BlockSize` | `int BlockSize { get; }` | Bytes per block. |
+| `HasFreeBlockMap` | `bool HasFreeBlockMap { get; }` | True when a free-block map is present and free blocks were left out. |
+| `ImageSize` | `long ImageSize { get; }` | Size of the rebuilt image in bytes. |
+| `IsOldFormat` | `bool IsOldFormat { get; }` | True for the older "PKD\x11" header. |
+| `PackerId` | `string PackerId { get; }` | The XPK packer id as its four characters (e.g. "NUKE"), empty when the blocks are stored. |
+| `PackerName` | `string PackerName { get; }` | The XPK packer name of a "PKD\x13" image, empty otherwise. |
+| `ReservedBlocks` | `int ReservedBlocks { get; }` | Leading blocks the free-block map does not cover. |
+| `TrackBlocks` | `int TrackBlocks { get; }` | Blocks per track. |
+| `XpkPacker` | `uint XpkPacker { get; }` | XPK packer id (0 when the blocks are stored). |
+| `ExtractImage` | `byte[] ExtractImage()` | Rebuilds the device image; free blocks are zero. |
+| `IsPackDev` | `static bool IsPackDev(ReadOnlySpan<byte> data)` | Returns true when `data` starts with a PackDev magic. |
+
+### Namespace `FileFormat.PackDisk`
+
+[`PackDiskFormatDescriptor`](#packdiskformatdescriptor) · [`PackDiskReader`](#packdiskreader)
+
+#### `PackDiskFormatDescriptor`
+
+Amiga PackDisk archive (magic "DISKPACK"): an 880 KiB floppy packed cylinder by cylinder with XPK. Read-only: `disk.adf` is the floppy image. PackDisk gives its archives no extension, so detection is by magic. Reference: `https://github.com/MacPaw/XADMaster` — libxad's PackDisk client (`libxad/clients/PackDisk.c`).
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PackDiskFormatDescriptor` | `PackDiskFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `PackDiskReader`
+
+Reads an Amiga PackDisk archive (magic "DISKPACK", version 1) and rebuilds its floppy image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PackDiskReader` | `PackDiskReader(Stream stream)` | Reads the header and the cylinder table. |
+| `CylinderSize` | `const int CylinderSize` | Bytes in one cylinder: 2 tracks × 11 sectors × 512 bytes. |
+| `Cylinders` | `const int Cylinders` | Cylinders on a DD floppy. |
+| `Packers` | `IReadOnlyList<string> Packers { get; }` | Names of the XPK sub-libraries the cylinders use ("RAW" for stored cylinders). |
+| `VolumeName` | `string VolumeName { get; }` | The volume name recorded in the header. |
+| `ExtractDisk` | `byte[] ExtractDisk()` | Rebuilds the 880 KiB floppy. |
+| `IsPackDisk` | `static bool IsPackDisk(ReadOnlySpan<byte> data)` | Returns true when `data` starts with the PackDisk magic and version 1. |
+
 ### Namespace `FileFormat.PackIt`
 
 [`PackItEntry`](#packitentry) · [`PackItFormatDescriptor`](#packitformatdescriptor) · [`PackItModifier`](#packitmodifier) · [`PackItReader`](#packitreader) · [`PackItWriter`](#packitwriter)
@@ -26362,6 +27698,60 @@ Implements `IDisposable`.
 | `AddEntry` | `void AddEntry(string fileName, byte[] data)` | Adds one stored file payload. |
 | `Dispose` | `void Dispose()` |  |
 | `Finish` | `void Finish()` | Writes the trailing directory and patches the PACK header. |
+
+### Namespace `FileFormat.Paq8l`
+
+[`Paq8lArchive`](#paq8larchive) · [`Paq8lEntry`](#paq8lentry) · [`Paq8lFormatDescriptor`](#paq8lformatdescriptor)
+
+#### `Paq8lArchive`
+
+paq8l archives (docs/PAQ8L-FORMAT.md): a text header naming the files and their sizes, then one context-mixing coded stream holding all of them.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultLevel` | `const int DefaultLevel` | Level paq8l uses by default. |
+| `Signature` | `static ReadOnlySpan<byte> Signature { get; }` | The header's first bytes: "paq8l -". |
+| `List` | `static List<Paq8lEntry> List(Stream stream)` | Lists the files without decoding anything. |
+| `ReadHeader` | `static ValueTuple<int, List<Paq8lEntry>, long> ReadHeader(Stream stream)` | Reads the header: the level and the files. Returns the offset of the coded data. |
+| `Read` | `static List<ValueTuple<Paq8lEntry, byte[]>> Read(Stream stream)` | Decodes every file, in header order. |
+| `Write` | `static void Write(Stream output, IReadOnlyList<ValueTuple<string, byte[]>> files, int level = 5)` | Writes `files` at `level` (0–9). |
+
+#### `Paq8lEntry`
+
+One file listed in a paq8l header.
+
+Implements `IEquatable<Paq8lEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Paq8lEntry` | `Paq8lEntry(string Name, long Size)` | One file listed in a paq8l header. |
+| `Name` | `string Name { get; init; }` | Name with '/' separators, as stored. |
+| `Size` | `long Size { get; init; }` | Size in bytes. |
+
+#### `Paq8lFormatDescriptor`
+
+paq8l archive (Matt Mahoney et al., 2007): a context-mixing compressor whose output is defined by its model, written from docs/PAQ8L-FORMAT.md. Archives read and written here are byte-identical to what paq8l itself writes and reads.
+
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Paq8lFormatDescriptor` | `Paq8lFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes the inputs as one archive at `Level` (0–9, default 5). Directories are not stored: paq8l records only files, with their relative paths. |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
 ### Namespace `FileFormat.Par2`
 
@@ -27260,12 +28650,17 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 #### `PeaArchive`
 
-PEA (PeaZip's own format, version 1 revision 6): a 10-byte archive header, one stream with a 10-byte header naming the compression (stored or zlib at level 3/6/9 in independent 1 MiB blocks) and three integrity checks — per object, for the stream and for the volume — then objects (name, time, attributes, size, data) and an end-of-archive trigger. This covers single-volume archives with any of the hash or checksum controls; encrypted streams (EAX, HMAC, Twofish, Serpent and their cascades) are refused.
+PEA (PeaZip's own format, version 1 revision 6): a 10-byte archive header, one stream with a 10-byte header naming the compression (stored or zlib at level 3/6/9 in independent 1 MiB blocks) and three integrity checks — per object, for the stream and for the volume — then objects (name, time, attributes, size, data) and an end-of-archive trigger. A volume set is that byte stream cut into `name.000001.pea`, `name.000002.pea`, …, each volume ending with the volume check over its own bytes. This covers single archives and volume sets with any of the hash or checksum controls, and streams encrypted with one cipher (AES, Twofish or Serpent in EAX mode, 128- or 256-bit, or AES-128 with HMAC) or with the triple cascades of the three 256-bit EAX ciphers, which encrypt everything after salt-and-verifier subheaders and end the stream with a tag in place of the stream check.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `Read` | `static List<PeaEntry> Read(Stream stream)` | Reads and verifies a single-volume PEA archive. |
-| `Write` | `static void Write(Stream output, IEnumerable<Input> inputs, int compression = 2, Check objectCheck = 2, Check streamCheck = 19, Check volumeCheck = 2)` | Writes a single-volume PEA 1.6 archive the way PeaZip does on Unix: names are stored as absolute paths under `/`, times as Unix seconds, zlib blocks of 1 MiB (a block that does not shrink is stored), with the given object, stream and volume checks. |
+| `Modify` | `static void Modify(Stream archive, IEnumerable<Input> add, IEnumerable<string> remove, string password = null)` | Edits a PEA archive in place: drops the `remove` paths (a folder with everything beneath it), then adds `add`, replacing files of the same path. Everything else stays as it was: the archive's compression, object, stream and volume checks, encryption kind and strength (under a fresh salt), system bytes, and every kept object's stored name, time and attributes. New objects go under the archive's common folder, their times in its encoding. A volume set (a file stream named `name.000001.pea`, …) is rewritten as a set again: cut at the size of its first volume when it has more than one, the volumes it then needs written beside the first and the ones it no longer needs deleted. |
+| `ReadVolumes` | `static List<PeaEntry> ReadVolumes(IEnumerable<byte[]> volumes, string password = null)` | Reads and verifies a PEA archive from its volumes in order. Each volume ends with its own volume check over that volume's bytes; the archive is the volumes' contents, checks removed, joined. |
+| `Read` | `static List<PeaEntry> Read(Stream stream, string password = null)` | Reads and verifies a PEA archive. A file stream named like a volume (`name.000001.pea`) is read together with the volumes beside it, starting from volume 1. |
+| `VolumePath` | `static string VolumePath(string baseName, int number)` | The file name of volume `number` (1-based) of the set named `baseName`: `base.000001.pea`, `base.000002.pea`, … (at least six digits). |
+| `VolumePaths` | `static List<string> VolumePaths(string path)` | Every volume of the set `path` belongs to, in order from volume 1 while the next file exists; just `path` when it is not named like a volume. |
+| `VolumeSetBase` | `static string VolumeSetBase(string path)` | The set name of a volume path (`dir/base.000003.pea` gives `dir/base`), or null when `path` is not named like a volume. |
+| `Write` | `static void Write(Stream output, IEnumerable<Input> inputs, int compression = 2, Check objectCheck = 2, Check streamCheck = 19, Check volumeCheck = 2, long volumeSize = 0, Func<int, Stream> openVolume = null, string password = null, int cascadeStrength = 0)` | Writes a PEA 1.6 archive the way PeaZip does on Unix: names are stored as absolute paths under `/`, times as Unix seconds, zlib blocks of 1 MiB (a block that does not shrink is stored), with the given object, stream and volume checks. |
 
 #### `PeaArchive.Check`
 
@@ -27287,6 +28682,22 @@ A check algorithm by its PEA id.
 | `Sha3_512` | `23` | SHA3-512. |
 | `Blake2s` | `24` | BLAKE2s-256. |
 | `Blake2b` | `25` | BLAKE2b-512. |
+| `AesHmac` | `48` | Stream only: AES-128 CTR with HMAC-SHA-1, keys by PBKDF2-HMAC-SHA-1 (pea's HMAC). |
+| `AesEax` | `49` | Stream only: AES-128 EAX, keys by PBKDF2-HMAC-SHA-1 (pea's EAX). |
+| `TwofishEax` | `50` | Stream only: Twofish-128 EAX, keys by PBKDF2-HMAC-SHA-1 (pea's TF). |
+| `SerpentEax` | `51` | Stream only: Serpent-128 EAX, keys by PBKDF2-HMAC-SHA-1 (pea's SP). |
+| `Aes256Eax` | `65` | Stream only: AES-256 EAX, keys by PBKDF2-HMAC-Whirlpool (pea's EAX256, PeaZip's default). |
+| `Twofish256Eax` | `66` | Stream only: Twofish-256 EAX, keys by PBKDF2-HMAC-Whirlpool (pea's TF256). |
+| `Serpent256Eax` | `67` | Stream only: Serpent-256 EAX, keys by PBKDF2-HMAC-Whirlpool (pea's SP256). |
+| `TriAts` | `68` | Stream only: AES, then Twofish, then Serpent (256-bit EAX each), keys by PBKDF2 (pea's TRIATS). |
+| `TriTsa` | `69` | Stream only: Twofish, Serpent, AES; keys by PBKDF2 (pea's TRITSA). |
+| `TriSat` | `70` | Stream only: Serpent, AES, Twofish; keys by PBKDF2 (pea's TRISAT). |
+| `SriAts` | `71` | Stream only: AES, Twofish, Serpent; keys by scrypt (pea's SRIATS). |
+| `SriTsa` | `72` | Stream only: Twofish, Serpent, AES; keys by scrypt (pea's SRITSA). |
+| `SriSat` | `73` | Stream only: Serpent, AES, Twofish; keys by scrypt (pea's SRISAT). |
+| `HriAts` | `74` | Stream only: AES, Twofish, Serpent; keys by scrypt and PBKDF2 (pea's HRIATS). |
+| `HriTsa` | `75` | Stream only: Twofish, Serpent, AES; keys by scrypt and PBKDF2 (pea's HRITSA). |
+| `HriSat` | `76` | Stream only: Serpent, AES, Twofish; keys by scrypt and PBKDF2 (pea's HRISAT). |
 
 #### `PeaArchive.Input`
 
@@ -27311,6 +28722,7 @@ One object of a PEA archive.
 | `Attributes` | `uint Attributes { get; init; }` | Gets the file attributes as stored. |
 | `Data` | `byte[] Data { get; init; }` | Gets the decoded content (empty for directories). |
 | `IsDirectory` | `bool IsDirectory { get; init; }` | Gets whether the object is a directory. |
+| `IsEncrypted` | `bool IsEncrypted { get; init; }` | Gets whether the archive's stream is encrypted. |
 | `LastModified` | `DateTime? LastModified { get; init; }` | Gets the modification time, when the archive's time encoding is known. |
 | `Path` | `string Path { get; init; }` | Gets the path relative to the archive's common root, '/'-separated. |
 | `Size` | `long Size { get; init; }` | Gets the uncompressed size. |
@@ -27320,7 +28732,7 @@ One object of a PEA archive.
 
 PEA archive (.pea), PeaZip's native format.
 
-Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IFormatOptionsSchema`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -27336,11 +28748,16 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `Id` | `string Id { get; }` |  |
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces objects, keeping the archive's settings; an encrypted archive needs `Add`. |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs, ArchiveMutationOptions options)` |  |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` |  |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes objects (a folder with everything beneath it), keeping the archive's settings. |
+| `Remove` | `void Remove(Stream archive, string[] entryNames, ArchiveMutationOptions options)` |  |
 
 ### Namespace `FileFormat.Phar`
 
@@ -28544,7 +29961,7 @@ Checks and repairs RAR archives from their recovery records, the counterpart of 
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `RepairInPlace` | `static RarRecoveryReport RepairInPlace(Stream archive)` | Repairs a readable, writable, seekable archive stream in place. |
+| `RepairInPlace` | `static RarRecoveryReport RepairInPlace(Stream archive)` | Repairs a readable, writable, seekable archive stream in place. Bytes changed in place are rebuilt where they are; when bytes were inserted or lost, the protected units are found again at their new offsets and the archive is rebuilt to its original layout, as `rar r` does. |
 | `Repair` | `static RarRecoveryReport Repair(Stream source, Stream destination)` | Copies `source` to `destination` and repairs the copy from its recovery record. `destination` must be readable, writable and seekable. |
 | `Repair` | `static RarRecoveryReport Repair(string sourcePath, string destinationPath)` | Repairs `sourcePath` into `destinationPath` from its recovery record. |
 | `Verify` | `static RarRecoveryReport Verify(Stream archive)` | Checks a seekable archive stream against its recovery record. |
@@ -29987,6 +31404,11 @@ Specifies the compression codec used when writing a 7z archive.
 | `BZip2` | `3` | BZip2 compression. |
 | `PPMd` | `4` | PPMd compression (Model H, variant used by 7-Zip). |
 | `Copy` | `5` | Copy (store without compression). |
+| `Zstd` | `6` | Zstandard, as the 7-Zip-zstd coder 04 F7 11 01 writes it. |
+| `Brotli` | `7` | Brotli, as the 7-Zip-zstd coder 04 F7 11 02 writes it (3 MiB chunks behind skippable-frame headers). |
+| `Lz4` | `8` | LZ4, as the 7-Zip-zstd coder 04 F7 11 04 writes it (4 MiB chunks behind skippable-frame headers). |
+| `Lz5` | `9` | LZ5 1.5, as the 7-Zip-zstd coder 04 F7 11 05 writes it (4 MiB chunks behind skippable-frame headers). |
+| `Lizard` | `10` | Lizard, as the 7-Zip-zstd coder 04 F7 11 06 writes it (4 MiB chunks behind skippable-frame headers). |
 
 #### `SevenZipEntry`
 
@@ -30117,7 +31539,7 @@ Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `SevenZipWriter` | `SevenZipWriter(Stream stream, SevenZipCodec codec, bool leaveOpen = false, int dictionarySize = 8388608, int ppmdOrder = 6, int ppmdMemorySize = 16777216, SevenZipFilter filter = 0, int deltaDistance = 1, string password = null, bool encryptHeaders = false, bool compressHeaders = false)` | Initializes a new `SevenZipWriter` with an explicit codec. |
+| `SevenZipWriter` | `SevenZipWriter(Stream stream, SevenZipCodec codec, bool leaveOpen = false, int dictionarySize = 8388608, int ppmdOrder = 6, int ppmdMemorySize = 16777216, SevenZipFilter filter = 0, int deltaDistance = 1, string password = null, bool encryptHeaders = false, bool compressHeaders = false, int level = 3)` | Initializes a new `SevenZipWriter` with an explicit codec. |
 | `SevenZipWriter` | `SevenZipWriter(Stream stream, bool leaveOpen = false, int dictionarySize = 8388608)` | Initializes a new `SevenZipWriter`. |
 | `AddDirectory` | `void AddDirectory(SevenZipEntry entry)` | Adds a directory entry carrying its own times and attributes. |
 | `AddDirectory` | `void AddDirectory(string name)` | Adds a directory entry. |
@@ -30277,6 +31699,7 @@ Implements `IFormatDescriptor`, `IStreamFormatOperations`.
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
 | `Compress` | `void Compress(Stream input, Stream output)` |  |
+| `Compress` | `void Compress(Stream input, Stream output, FormatCreateOptions options)` | Packs with the method `options` names: `fast` (the default) or `turbo`. |
 | `Decompress` | `void Decompress(Stream input, Stream output)` |  |
 
 ### Namespace `FileFormat.Sfar`
@@ -30402,7 +31825,7 @@ Random-access in-place modifier for shell-archive (.shar) files. Shar is a plain
 
 #### `SharReader`
 
-Reads a shell archive (shar) file. Supports the common 'cat > file << delimiter' and 'sed ... > file << delimiter' patterns. Also decodes uuencoded binary entries.
+Reads a shell archive (shar): a `/bin/sh` script whose here-documents carry the files.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -30411,7 +31834,7 @@ Reads a shell archive (shar) file. Supports the common 'cat > file << delimiter'
 
 #### `SharWriter`
 
-Creates a shell archive (shar) file. Text files use heredoc (cat), binary files use uuencode.
+Creates a shell archive (shar) file that `/bin/sh` extracts. Text files use a here-document through `sed`, everything else uuencode.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -31454,7 +32877,7 @@ Provides static methods for reading and writing the CP/M Squeeze (.sqz / .??q) f
 
 ### Namespace `FileFormat.Sqx`
 
-[`SqxEntry`](#sqxentry) · [`SqxFormatDescriptor`](#sqxformatdescriptor) · [`SqxReader`](#sqxreader) · [`SqxWriter`](#sqxwriter)
+[`SqxEntry`](#sqxentry) · [`SqxFormatDescriptor`](#sqxformatdescriptor) · [`SqxReader`](#sqxreader) · [`SqxRecovery`](#sqxrecovery) · [`SqxRecoveryRecord`](#sqxrecoveryrecord) · [`SqxRecoveryReport`](#sqxrecoveryreport) · [`SqxWriter`](#sqxwriter)
 
 #### `SqxEntry`
 
@@ -31482,7 +32905,7 @@ A file or directory recorded in an SQX archive.
 
 #### `SqxFormatDescriptor`
 
-SQX archives (Squeez, formats 1.1 and 2.0). Reads stored and LZ77 + Huffman files (methods 1-4, solid chains, multimedia blocks, delta and x86 filters); writes them; refuses audio, text and ultra methods, encryption and split files. See `SqxReader`.
+SQX archives (Squeez, formats 1.1 and 2.0). Reads stored and LZ77 + Huffman files (methods 1-4, solid chains, multimedia blocks, delta and x86 filters), audio, text and ultra files and, with the password, encrypted files and headers; writes methods 0-4; refuses split files. See `SqxReader`.
 
 Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `IWipeEmpty`.
 
@@ -31510,26 +32933,77 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 
 #### `SqxReader`
 
-Reads SQX archives (formats 1.1 and 2.0) as Squeez-c (MIT) reads them: main, file and directory blocks with their header checksums, stored and LZ77 + Huffman (methods 1-4) files, solid chains and self-extracting archives whose stub precedes the main block. Audio (5), text (6) and ultra (7) files, encryption and split files are refused.
+Reads SQX archives (formats 1.1 and 2.0) as Squeez-c (MIT) reads them: main, file and directory blocks with their header checksums, stored and LZ77 + Huffman (methods 1-4) files, solid chains and self-extracting archives whose stub precedes the main block, audio (method 5: WAV samples behind predictors), text (method 6: PPMd var. I) and ultra (method 7: LZ77 with a range coder) files, AES-encrypted files and Blowfish-encrypted headers given the password, and multi-volume sets opened at their first volume. A file split into a volume not given is refused.
 
 Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `SqxReader` | `SqxReader(Stream stream, bool leaveOpen = false)` | Opens an SQX archive. |
+| `SqxReader` | `SqxReader(Stream stream, string password, bool leaveOpen = false)` | Opens an SQX archive with the password its encrypted files (AES-128 in ECB mode, keyed with the MD5 of the password) and, when the archive encrypts them, its headers (Blowfish, keyed the same way) need. |
 | `Entries` | `IReadOnlyList<SqxEntry> Entries { get; }` | Gets the entries in the archive, in archive order. |
+| `HasRecoveryRecord` | `bool HasRecoveryRecord { get; }` | Whether the archive carries an internal recovery record (see `SqxRecovery`). |
+| `HeadersEncrypted` | `bool HeadersEncrypted { get; }` | Whether the archive's headers are encrypted (they open only with the password). |
 | `IsSolid` | `bool IsSolid { get; }` | Whether the main block marks the archive solid. |
+| `VolumeCount` | `int VolumeCount { get; }` | Volumes read: 1 for a single-volume archive. |
 | `Dispose` | `void Dispose()` |  |
 | `ExtractAll` | `byte[][] ExtractAll()` | Extracts every file in archive order (directories yield empty arrays). |
 | `ExtractEntry` | `byte[] ExtractEntry(SqxEntry entry)` | Extracts one file, decoding the files before it when it continues a solid chain. |
 
-#### `SqxWriter`
+#### `SqxRecovery`
 
-Writes SQX archives the way Squeez-c (MIT) does: a main block, one file block per file with its LZ77 + Huffman stream (methods 1-4, each file on its own, not solid) or the stored bytes when compression does not pay, and the end block.
+SQX recovery records: creates the external one (`name.sqx.sqr`) or the internal one for an archive and repairs an archive from its internal record or an external one. A parity group (the blocks with the same index modulo the parity count) can lose one block.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `SqxWriter` | `SqxWriter(byte method = 2, int dictionarySize = 262144, byte format = 20)` | Creates a writer. |
+| `CreateExternal` | `static byte[] CreateExternal(ReadOnlySpan<byte> archive, int level = 2)` | The external recovery record of `archive` with `level` percent of recovery data: ceil(blocks × level / 100) parity blocks, as Squeez writes them. |
+| `CreateInternal` | `static byte[] CreateInternal(ReadOnlySpan<byte> archive, int level = 2)` | The internal recovery record for `archive`, the archive's bytes up to where the record goes: in place of the end block, protecting everything in front of it, its data-CRC field 0xFFFFFFFF. Squeez writes this for `-rr`. |
+| `Repair` | `static SqxRecoveryReport Repair(byte[] archive, byte[] externalRecord = null)` | Repairs `archive` in place from `externalRecord` or, when that is null, from the archive's own recovery record. |
+
+#### `SqxRecoveryRecord`
+
+An SQX recovery record (block type 0x58, `SQ4RD`): the protected data in 512-byte blocks (the last zero-padded), one 16-bit CRC per block, and R parity blocks, parity k being the XOR of every block whose index is k modulo R. A 49-byte header precedes them: CRC-16, type, flags, size, `SQ4RD`, level (percent), block count, parity count, format, protected size, the raw CRC-32 of the CRCs and parity, and (external records only) the raw CRC-32 of the protected data.
+
+Implements `IEquatable<SqxRecoveryRecord>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SqxRecoveryRecord` | `SqxRecoveryRecord(uint Level, long FileBlocks, long ParityBlocks, byte Version, long DataSize, uint RecoveryCrc, uint DataCrc, ushort[] BlockCrcs, byte[] Parity)` | An SQX recovery record (block type 0x58, `SQ4RD`): the protected data in 512-byte blocks (the last zero-padded), one 16-bit CRC per block, and R parity blocks, parity k being the XOR of every block whose index is k modulo R. A 49-byte header precedes them: CRC-16, type, flags, size, `SQ4RD`, level (percent), block count, parity count, format, protected size, the raw CRC-32 of the CRCs and parity, and (external records only) the raw CRC-32 of the protected data. |
+| `BlockSize` | `const int BlockSize` | Bytes of one protected block and one parity block. |
+| `HeaderSize` | `const int HeaderSize` | Bytes of the record's header. |
+| `BlockCrcs` | `ushort[] BlockCrcs { get; init; }` |  |
+| `DataCrc` | `uint DataCrc { get; init; }` |  |
+| `DataSize` | `long DataSize { get; init; }` |  |
+| `FileBlocks` | `long FileBlocks { get; init; }` |  |
+| `Length` | `long Length { get; }` | The record's whole length: header, CRCs and parity. |
+| `Level` | `uint Level { get; init; }` |  |
+| `ParityBlocks` | `long ParityBlocks { get; init; }` |  |
+| `Parity` | `byte[] Parity { get; init; }` |  |
+| `RecoveryCrc` | `uint RecoveryCrc { get; init; }` |  |
+| `Version` | `byte Version { get; init; }` |  |
+| `ToArray` | `byte[] ToArray()` | Serializes the record (an external one carries the data's CRC in `DataCrc`, an internal one 0xFFFFFFFF). |
+| `TryRead` | `static bool TryRead(ReadOnlySpan<byte> data, out SqxRecoveryRecord record)` | Reads a record at the start of `data`; false when there is none, or it does not check out. |
+
+#### `SqxRecoveryReport`
+
+What `Repair` found and did.
+
+Implements `IEquatable<SqxRecoveryReport>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SqxRecoveryReport` | `SqxRecoveryReport(int Damaged, bool Repaired, string Message)` | What `Repair` found and did. |
+| `Damaged` | `int Damaged { get; init; }` | Protected blocks whose CRC failed. |
+| `Message` | `string Message { get; init; }` | A summary for the user. |
+| `Repaired` | `bool Repaired { get; init; }` | Whether every damaged block was rebuilt (or none was damaged). |
+
+#### `SqxWriter`
+
+Writes SQX archives the way Squeez-c (MIT) does: a main block, one file block per file with its LZ77 + Huffman stream (methods 1-4, each file on its own, not solid) or the stored bytes when compression does not pay, and the end block, or in its place an internal recovery record.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SqxWriter` | `SqxWriter(byte method = 2, int dictionarySize = 262144, byte format = 20, int recoveryLevel = 0)` | Creates a writer. |
 | `AddFile` | `void AddFile(string name, byte[] data, DateTime? modified = null)` | Adds a file; `name` may contain `/` separators. |
 | `ToArray` | `byte[] ToArray()` | Builds the archive. |
 | `WriteTo` | `void WriteTo(Stream output)` | Writes the archive. |
@@ -31688,7 +33162,7 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveInMemoryExt
 
 ### Namespace `FileFormat.StuffIt`
 
-[`StuffIt5Writer`](#stuffit5writer) · [`StuffItCompression`](#stuffitcompression) · [`StuffItEntry`](#stuffitentry) · [`StuffItFormatDescriptor`](#stuffitformatdescriptor) · [`StuffItReader`](#stuffitreader) · [`StuffItWriter`](#stuffitwriter)
+[`StuffIt5Writer`](#stuffit5writer) · [`StuffItCompression`](#stuffitcompression) · [`StuffItEntry`](#stuffitentry) · [`StuffItFormatDescriptor`](#stuffitformatdescriptor) · [`StuffItReader`](#stuffitreader) · [`StuffItSegments`](#stuffitsegments) · [`StuffItWriter`](#stuffitwriter)
 
 #### `StuffIt5Writer`
 
@@ -31761,6 +33235,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
 | `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` | The container the writer emits. |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces files (verified rebuild); a segmented set is not edited. |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Performs the create operation. |
 | `Defragment` | `void Defragment(Stream archive)` | Rebuild-based defrag: extracts then re-creates the StuffIt archive in listing order. |
 | `Defragment` | `void Defragment(Stream archive, DefragOptions options)` | Rebuild-based defrag: extracts then re-creates the StuffIt archive per the requested mode. |
@@ -31769,6 +33244,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
 | `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` | Opens a single StuffIt entry as a bounded read-only `Stream`. The reader's per-entry extractor returns the data-fork bytes; they are wrapped in a `BoundedEntryStream` sized to the entry's data-fork size. |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes entries (verified rebuild); a segmented set is not edited. |
 
 #### `StuffItReader`
 
@@ -31786,6 +33262,20 @@ Implements `IDisposable`.
 | `ExtractResourceFork` | `byte[] ExtractResourceFork(StuffItEntry entry)` | Extracts and verifies the resource fork of `entry`. |
 | `Extract` | `byte[] Extract(StuffItEntry entry)` | Extracts and verifies the data fork of `entry`. |
 | `MethodName` | `static string MethodName(int method)` | Human-readable name of a StuffIt method number. |
+
+#### `StuffItSegments`
+
+Segmented ("split") StuffIt files: one file — typically a classic or StuffIt 5 archive, with its resource fork — cut into parts, each opening with a 100-byte header.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HeaderSize` | `const int HeaderSize` | Size of the header that opens every part. |
+| `FileName` | `static string FileName(ReadOnlySpan<byte> head)` | The name of the file a segmented set holds (header bytes 4-67). |
+| `IsSegment` | `static bool IsSegment(ReadOnlySpan<byte> head)` | Whether `head` (at least 100 bytes) opens a part of a segmented file. |
+| `Join` | `static byte[] Join(Stream opened)` | The file a segmented set holds, joined from all its parts: the data fork alone when it has no resource fork, otherwise a MacBinary file carrying both (which `StuffItReader` opens). |
+| `PartPath` | `static string PartPath(string setBase, int number)` | Where part `number` (2 and up) of the set `setBase` is written: `setBase.N`. |
+| `SetBase` | `static string SetBase(string path)` | The set's name a part path belongs to: the path with a trailing ".1" (or any part number) removed. |
+| `Write` | `static void Write(ReadOnlySpan<byte> file, string name, long partSize, Stream first, Func<int, Stream> openPart, DateTime? modified = null)` | Cuts `file` (an archive, or a MacBinary file with a resource fork) into parts of `partSize` bytes, header included: part 1 to `first`, the others to `openPart`. |
 
 #### `StuffItWriter`
 
@@ -31805,7 +33295,33 @@ Implements `IDisposable`.
 
 ### Namespace `FileFormat.StuffItX`
 
-[`StuffItXEntry`](#stuffitxentry) · [`StuffItXFormatDescriptor`](#stuffitxformatdescriptor) · [`StuffItXReader`](#stuffitxreader)
+[`StuffItXCipher`](#stuffitxcipher) · [`StuffItXCompression`](#stuffitxcompression) · [`StuffItXEntry`](#stuffitxentry) · [`StuffItXFormatDescriptor`](#stuffitxformatdescriptor) · [`StuffItXPreprocess`](#stuffitxpreprocess) · [`StuffItXReader`](#stuffitxreader) · [`StuffItXWriter`](#stuffitxwriter) · [`StuffItXWriter.Input`](#stuffitxwriterinput)
+
+#### `StuffItXCipher`
+
+The cipher `StuffItXWriter` puts over a password-protected stream.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Aes256` | `0` | Cipher 0 with a 32-byte key. |
+| `Blowfish` | `1` | Cipher 1 with a 16-byte key. |
+| `Des` | `2` | Cipher 2 (single DES, 8-byte key). |
+| `Rc4` | `3` | Cipher 3 with a 64-byte key. |
+
+#### `StuffItXCompression`
+
+How `StuffItXWriter` codes the archive's data stream.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Store` | `0` | Stored (no coding). |
+| `Deflate` | `1` | Method 3, StuffIt X's Deflate (a six-bit distance-code count in dynamic blocks). |
+| `Darkhorse` | `2` | Method 2, Darkhorse: LZ77 with adaptive binary range coding. |
+| `Brimstone` | `3` | Method 0, Brimstone: PPMd variant G (order 8, 16 MiB model). |
+| `Cyanide` | `4` | Method 1, Cyanide: Burrows-Wheeler blocks with range-coded "move one from front" ranks. |
+| `Blend` | `5` | Method 4, Blend: 64 KiB segments, each Darkhorse, Cyanide or Brimstone, whichever is smallest. |
+| `Obscured` | `6` | Method 5: the data RC4-obscured under a one-byte key (no compression). |
+| `Iron` | `7` | Method 6, Iron: Burrows-Wheeler blocks whose recency-list runs are coded with adaptive binary weights. |
 
 #### `StuffItXEntry`
 
@@ -31820,6 +33336,7 @@ One file, directory or resource fork of a StuffIt X (.sitx) archive.
 | `DataOffset` | `long DataOffset { get; init; }` | Offset of the stream's first data block in the archive. |
 | `FullPath` | `string FullPath { get; init; }` | Full path within the archive, '/'-separated; resource forks end in `.rsrc`. |
 | `IsDirectory` | `bool IsDirectory { get; init; }` | Whether this entry is a directory. |
+| `IsEncrypted` | `bool IsEncrypted { get; init; }` | Whether this entry's stream is encrypted, so extracting it needs the password. |
 | `IsResourceFork` | `bool IsResourceFork { get; init; }` | Whether this entry is the resource fork of a file. |
 | `LastModified` | `DateTime? LastModified { get; init; }` | Last modification time, when the catalog records one. |
 | `Method` | `string Method { get; init; }` | Name of the stream's compression method. |
@@ -31828,9 +33345,9 @@ One file, directory or resource fork of a StuffIt X (.sitx) archive.
 
 #### `StuffItXFormatDescriptor`
 
-StuffIt X (.sitx) archive (Aladdin Systems / Smith Micro), read-only. References: `https://github.com/MacPaw/XADMaster` — XADMaster (The Unarchiver), the reader this one is converted from`https://en.wikipedia.org/wiki/StuffIt` — Wikipedia — covers StuffIt X
+StuffIt X (.sitx) archive (Aladdin Systems / Smith Micro): read, and written stored, Deflate-, Brimstone-, Darkhorse-, Cyanide-, Blend-, Obscured- or Iron-coded, optionally behind the English or x86 preprocessor. References: `https://github.com/MacPaw/XADMaster` — XADMaster (The Unarchiver), the reader this one is converted from`https://en.wikipedia.org/wiki/StuffIt` — Wikipedia — covers StuffIt X
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -31847,8 +33364,19 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `StuffItXPreprocess`
+
+The filter `StuffItXWriter` runs in front of the coder.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `None` | `0` | No filter. |
+| `English` | `1` | Preprocess 0: dictionary words replaced by word numbers, with a sentence-start case model. |
+| `X86` | `2` | Preprocess 2: x86 relative call and jump operands made absolute. |
 
 #### `StuffItXReader`
 
@@ -31858,11 +33386,33 @@ Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `StuffItXReader` | `StuffItXReader(Stream stream, bool leaveOpen = false)` | Opens a StuffIt X archive and reads its directory. |
+| `StuffItXReader` | `StuffItXReader(Stream stream, bool leaveOpen = false, string password = null)` | Opens a StuffIt X archive and reads its directory. |
+| `Comment` | `string Comment { get; }` | The archive's own comment, from the catalog of the archive object, if it has one. |
 | `Entries` | `IReadOnlyList<StuffItXEntry> Entries { get; }` | The archive's files, directories and resource forks. |
 | `Dispose` | `void Dispose()` |  |
 | `Extract` | `byte[] Extract(StuffItXEntry entry)` | Decodes one entry. |
 | `IsStuffItX` | `static bool IsStuffItX(ReadOnlySpan<byte> data)` | Whether `data` starts with a StuffIt X signature. |
+
+#### `StuffItXWriter`
+
+Writes StuffIt X (.sitx) archives: one solid data stream holding every file's data fork, stored or coded (Deflate, Brimstone, Darkhorse, Cyanide, Blend, Obscured or Iron, optionally behind the English or x86 preprocessor) and CRC-32 checked, and a stored catalog of names and dates.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Write` | `static void Write(Stream output, IEnumerable<Input> inputs, StuffItXCompression compression = 1, StuffItXPreprocess preprocess = 0, string password = null, StuffItXCipher cipher = 0)` | Writes a StuffIt X archive of `inputs`. |
+
+#### `StuffItXWriter.Input`
+
+An object to write: a file with data, or a directory (null data).
+
+Implements `IEquatable<Input>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Input` | `Input(string Path, byte[] Data, DateTime? LastModified = null)` | An object to write: a file with data, or a directory (null data). |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `LastModified` | `DateTime? LastModified { get; init; }` |  |
+| `Path` | `string Path { get; init; }` |  |
 
 ### Namespace `FileFormat.Sup`
 
@@ -33193,13 +34743,16 @@ One file or directory of a UHARC archive.
 
 #### `UharcFormatDescriptor`
 
-UHARC 0.6 archive (Uwe Herklotz, 1997–2005). Lists and extracts every 0.6/0.6a/0.6b archive: the store, RLE (`-mr`), LZ78 (`-mw`), LZP (`-mz`), PPM (`-mx`) and ALZ (`-m1`..`-m3`, including the multimedia predictors) modes, password-protected archives and self-extractors; UHARC 0.4 archives in the store, RLE, LZW, LZP and ALZ modes, with passwords and the multimedia predictors; and UHARC 0.2 archives. Archives of 0.3, and 0.4 PPM streams, are refused. Creates 0.6 archives, stored or LZP-packed, that `uharc.exe` extracts; it cannot modify them. References: `docs/UHARC-ON-DISK.md` — the layout and codecs as implemented, with the measurements behind them`http://fileformats.archiveteam.org/wiki/UHARC` — format overview and sample archivesUHARC 0.6b documentation (`UHARC.DOC`, 01 Oct 2005) — modes, switches and dictionary sizes
+UHARC 0.6 archive (Uwe Herklotz, 1997–2005). Lists and extracts every 0.6/0.6a/0.6b archive: the store, RLE (`-mr`), LZ78 (`-mw`), LZP (`-mz`), PPM (`-mx`) and ALZ (`-m1`..`-m3`, including the multimedia predictors) modes, password-protected archives and self-extractors; UHARC 0.4 archives in the store, RLE, LZW, LZP, PPM and ALZ modes, with passwords and the multimedia predictors; UHARC 0.3 archives in the store, RLE, LZW, LZP, PPM and ALZ modes; and UHARC 0.2 archives. Creates 0.6, 0.4 and 0.3 archives in every method and 0.2 archives (store, RLE, LZW, main coder), optionally password-protected or behind a self-extractor stub, with fax pages, BMP/WAV/VOC files and executables run through UHARC's filters, that `uharc.exe` extracts. Adds, replaces and removes files of an archive of any of these versions by rebuilding it with its own version, method, password and stub. References: `docs/UHARC-ON-DISK.md` — the layout and codecs as implemented, with the measurements behind them`http://fileformats.archiveteam.org/wiki/UHARC` — format overview and sample archivesUHARC 0.6b documentation (`UHARC.DOC`, 01 Oct 2005) — modes, switches and dictionary sizes
 
-Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveInMemoryExtract`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveInMemoryExtract`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `UharcFormatDescriptor` | `UharcFormatDescriptor()` |  |
+| `SfxStubOption` | `const string SfxStubOption` | Format-specific option naming a self-extractor stub file (UHARC's `UHARCSFX.EXE`). |
+| `VersionOption` | `const string VersionOption` | Format-specific option choosing the archive version: 6 (the default), 4, 3 or 2. |
+| `CanPurgeToEmpty` | `bool CanPurgeToEmpty { get; }` | False: the original tools refuse an archive that holds no file, so an edit always keeps at least one and refuses to remove the last. |
 | `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
 | `Category` | `FormatCategory Category { get; }` |  |
 | `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
@@ -33212,14 +34765,18 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveInMemoryExt
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
-| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a UHARC 0.6 archive: method `lzp` (the default) or `store`. |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` |  |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs, ArchiveMutationOptions options)` | Adds files, replacing those of the same name, by rebuilding the archive as its own version, method, password and self-extractor stub; kept files keep their time stamps and attributes. A password archive needs `Password`. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a UHARC 0.6 archive: method `lzp` (the default), `ppm`, `alz`, `lz78`, `rle` or `store`; a password enciphers the stream and the tables as `-pw` does; the `SfxStubOption` option puts the named Win32 stub in front, as `-sfx` does; `DictSize` caps the LZP and ALZ window, as `-md` does; the `VersionOption` option 4 or 3 writes a UHARC 0.4 or 0.3 archive (store, RLE, LZW as `lz78`, LZP, PPM, ALZ), and 2 a UHARC 0.2 archive (store, LZW as `lz78`, the main coder as `alz`, RLE; DOS 8.3 names). PPM stores text files first and codes them as a text stream with UHARC's word transform. |
 | `ExtractEntry` | `void ExtractEntry(Stream input, string entryName, Stream output, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` |  |
+| `Remove` | `void Remove(Stream archive, string[] entryNames, ArchiveMutationOptions options)` | Removes files and directories (with everything beneath them) by rebuilding the archive, as `Add` does. |
 
 #### `UharcReader`
 
-Reads UHARC 0.6 archives (magic `UHA\x06`) as written by UHARC 0.6/0.6a/0.6b, UHARC 0.4 archives (`UHA\x04`) and UHARC 0.2 archives (`UHA\x02`). Layout and codecs are described in docs/UHARC-ON-DISK.md.
+Reads UHARC 0.6 archives (magic `UHA\x06`) as written by UHARC 0.6/0.6a/0.6b, UHARC 0.4 and 0.3 archives (`UHA\x04`, `UHA\x03`) and UHARC 0.2 archives (`UHA\x02`). Layout and codecs are described in docs/UHARC-ON-DISK.md.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -36208,6 +37765,51 @@ Parses a Wwise SoundBank (.bnk) file as a sequence of RIFF-style 4CC+uint32-size
 | `ExtractChunk` | `byte[] ExtractChunk(string tag)` | Reads a top-level chunk's raw body bytes by its 4CC tag. |
 | `ExtractWem` | `byte[] ExtractWem(WemEntry e)` | Performs the extract wem operation. |
 
+### Namespace `FileFormat.XMash`
+
+[`XMashFormatDescriptor`](#xmashformatdescriptor) · [`XMashReader`](#xmashreader)
+
+#### `XMashFormatDescriptor`
+
+Amiga X-Mash disk archive (".xms", magic "MSH"): an 880 KiB floppy packed track by track with XPK. Read-only: `disk.adf` is the floppy image; `banner.txt` and `file_id.diz` are the attached texts when present. ".xms" is shared with unrelated formats, so detection is by magic. References: X-Mash 1.2 (Hydra/LSD, Aminet `util/pack/lsdxms12.lha`) — `File_Format.DOC``https://github.com/MacPaw/XADMaster` — libxad's xMash client (`libxad/clients/xMash.c`)
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `XMashFormatDescriptor` | `XMashFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `XMashReader`
+
+Reads an Amiga X-Mash disk archive (".xms", magic "MSH") and rebuilds its floppy image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `XMashReader` | `XMashReader(Stream stream)` | Reads the block list. |
+| `TrackSize` | `const int TrackSize` | Bytes in one track: 11 sectors × 512 bytes. |
+| `Tracks` | `const int Tracks` | Tracks on a DD floppy: 80 cylinders × 2 heads. |
+| `Banners` | `IReadOnlyList<byte[]> Banners { get; }` | Banner texts, in file order (decoded on first use). |
+| `Descriptions` | `IReadOnlyList<byte[]> Descriptions { get; }` | File descriptions (FILE_ID.DIZ), in file order. |
+| `EndTrack` | `int EndTrack { get; }` | One past the last track any block covers. |
+| `FirstTrack` | `int FirstTrack { get; }` | First track any block covers. |
+| `Packers` | `IReadOnlyList<string> Packers { get; }` | Names of the XPK sub-libraries the track data uses. |
+| `ExtractDisk` | `byte[] ExtractDisk()` | Rebuilds the 880 KiB floppy; tracks not stored are zero. |
+| `IsXMash` | `static bool IsXMash(ReadOnlySpan<byte> data)` | Returns true when `data` starts like an X-Mash archive. |
+
 ### Namespace `FileFormat.Xa`
 
 [`XaFormatDescriptor`](#xaformatdescriptor)
@@ -37006,6 +38608,61 @@ Implements `IDisposable`.
 | `Dispose` | `void Dispose()` |  |
 | `Finish` | `void Finish()` | Serializes the header, entry table, and all payloads to the output stream. |
 
+### Namespace `FileFormat.Zap`
+
+[`ZapFormatDescriptor`](#zapformatdescriptor) · [`ZapReader`](#zapreader) · [`ZapWriter`](#zapwriter)
+
+#### `ZapFormatDescriptor`
+
+Amiga ZAP 1.41 disk archive (".zap", GREMLIN of MAYHEM, 1990): an 880 KiB floppy crunched in ten blocks of eight cylinders. `disk.adf` is the floppy image, `banner.txt` the attached text when present. Creation writes archives ZAP 1.41 unpacks; editing an archive is not offered. References: `docs/ZAP-ON-DISK.md` — layout measured on ZAP 1.41 outputlibxad's ZAP client (Stuart Caie, `libxad/amiga/source/clients/ZAP.c`)
+
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ZapFormatDescriptor` | `ZapFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes one 901,120-byte floppy image; an input named `banner.txt` becomes the attached text. |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `ZapReader`
+
+Reads an Amiga ZAP 1.41 disk archive and rebuilds its floppy image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ZapReader` | `ZapReader(Stream stream)` | Reads the header, banner length and block table. |
+| `BlockSize` | `const int BlockSize` | Bytes in one block of eight cylinders. |
+| `Blocks` | `const int Blocks` | Blocks in an archive. |
+| `CylinderSize` | `const int CylinderSize` | Bytes in one cylinder: 2 tracks × 11 sectors × 512 bytes. |
+| `Cylinders` | `const int Cylinders` | Cylinders on a DD floppy. |
+| `Banner` | `byte[] Banner { get; }` | The attached banner text, or `null` when the archive has none. |
+| `Identification` | `string Identification { get; }` | The identification text at the start of the file. |
+| `StoredBlocks` | `int StoredBlocks { get; }` | Number of blocks stored raw (the cruncher could not shrink them). |
+| `ExtractDisk` | `byte[] ExtractDisk()` | Rebuilds the 880 KiB floppy. |
+| `IsZap` | `static bool IsZap(ReadOnlySpan<byte> data)` | Returns true when `data` carries the ZAP 1.41 identification. |
+
+#### `ZapWriter`
+
+Writes Amiga ZAP 1.41 disk archives that ZAP 1.41 itself unpacks: every block of eight cylinders run-length encoded and then LZ77-crunched in ZAP's backward bit stream, plus an optional banner.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Identification` | `static ReadOnlySpan<byte> Identification { get; }` | The identification text ZAP 1.41 writes, NUL included. |
+| `Write` | `static byte[] Write(ReadOnlySpan<byte> image, ReadOnlySpan<byte> banner = null)` | Writes `image` (an 880 KiB floppy) with an optional banner text. |
+
 ### Namespace `FileFormat.Zarr`
 
 [`ZarrConstants`](#zarrconstants) · [`ZarrFormatDescriptor`](#zarrformatdescriptor) · [`ZarrReader`](#zarrreader)
@@ -37333,6 +38990,52 @@ Implements `IDisposable`.
 | `CreateSplit` | `static byte[][] CreateSplit(long maxVolumeSize, IEnumerable<ValueTuple<string, byte[]>> entries, ZooCompressionMethod method = 1, ZooCompatibilityProfile compatibilityProfile = 1)` | Creates a Zoo archive split into multiple volumes. |
 | `Dispose` | `void Dispose()` |  |
 | `Finish` | `void Finish()` | Finalises linked directory offsets and flushes the archive. |
+
+### Namespace `FileFormat.Zoom`
+
+[`ZoomFormatDescriptor`](#zoomformatdescriptor) · [`ZoomReader`](#zoomreader)
+
+#### `ZoomFormatDescriptor`
+
+Amiga Zoom disk archiver (".zom", magic "ZOM5" or the older "ZOOM"): an 880 KiB floppy packed cylinder by cylinder with LZHUF and run-length coding. Read-only: `disk.adf` is the floppy image, `text.txt` the attached text when there is one. References: `https://github.com/MacPaw/XADMaster` — libxad's Zoom client (`libxad/clients/Zoom.c`)`https://github.com/horsicq/XArchive` — `Algos/xzoomdecoder.cpp`
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ZoomFormatDescriptor` | `ZoomFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+
+#### `ZoomReader`
+
+Reads an Amiga Zoom disk archive ("ZOM5", or the older "ZOOM") and rebuilds its floppy image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ZoomReader` | `ZoomReader(Stream stream)` | Parses and checks the header and the attached text. |
+| `CylinderSize` | `const int CylinderSize` | Bytes in one cylinder: 2 tracks × 11 sectors × 512 bytes. |
+| `Cylinders` | `const int Cylinders` | Number of cylinders on a DD floppy. |
+| `FirstCylinder` | `int FirstCylinder { get; }` | Gets the first cylinder stored. |
+| `HasSectorLabels` | `bool HasSectorLabels { get; }` | Gets whether each stored sector carries its 16-byte label. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Gets whether the archive is password-encrypted. |
+| `IsOldFormat` | `bool IsOldFormat { get; }` | Gets whether this is the older "ZOOM" variant. |
+| `LastCylinder` | `int LastCylinder { get; }` | Gets the last cylinder stored. |
+| `Text` | `byte[] Text { get; }` | Gets the attached text, or `null`. |
+| `ExtractDisk` | `byte[] ExtractDisk()` | Rebuilds the 901,120-byte floppy image. |
+| `IsZoom` | `static bool IsZoom(ReadOnlySpan<byte> header)` | Returns whether `header` starts a Zoom archive. |
 
 ### Namespace `FileFormat.Zpaq`
 

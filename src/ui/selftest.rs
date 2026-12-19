@@ -1008,8 +1008,9 @@ fn run_step(r: &mut Runner, step: &str) -> Result<(), String> {
         "chooser-accept" => super::chooser::current().ok_or("no chooser")?.0.accept_now(),
         "chooser-cancel" => super::chooser::current().ok_or("no chooser")?.0.cancel(),
         "chooser-activate" => {
-            let (c, cw) = super::chooser::current().ok_or("no chooser")?;
-            c.activated(&cw.current_pane().selected_items());
+            let (_, cw) = super::chooser::current().ok_or("no chooser")?;
+            let p = cw.current_pane();
+            p.activate(p.selected_items());
         }
         "setenv" => {
             // setenv <NAME>=<value>

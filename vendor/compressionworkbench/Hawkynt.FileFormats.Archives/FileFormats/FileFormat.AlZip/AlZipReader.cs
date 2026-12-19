@@ -9,9 +9,9 @@ using FileFormat.Bzip2;
 namespace FileFormat.AlZip;
 
 /// <summary>
-/// Reads single-volume ALZip archives: "ALZ\x01" + 4 bytes, local file headers ("BLZ\x01"), then the
-/// central-directory and end records ("CLZ\x01", "CLZ\x02"). Members are stored, deflated or
-/// ALZ-bzip2'd, optionally ZipCrypto-encrypted. Names are CP949.
+/// Reads ALZip archives (split sets through <see cref="Open"/> or <see cref="AlZipVolumes.Join"/>): "ALZ\x01" + 4 bytes, local file headers ("BLZ\x01"), then the
+/// central-directory and end records ("CLZ\x01", "CLZ\x02"). Members are stored, deflated, obfuscated-deflated
+/// (method 3) or ALZ-bzip2'd, optionally ZipCrypto-encrypted. Names are CP949.
 /// </summary>
 public sealed class AlZipReader : IDisposable {
   internal static ReadOnlySpan<byte> Magic => "ALZ\x01"u8;
@@ -42,6 +42,18 @@ public sealed class AlZipReader : IDisposable {
     this._stream = stream ?? throw new ArgumentNullException(nameof(stream));
     this._leaveOpen = leaveOpen;
     this.ReadArchive();
+  }
+
+  /// <summary>
+  /// Opens an archive; a file stream that is a volume of a split set (<c>name.alz</c>, <c>name.aNN</c>)
+  /// is read together with the volumes beside it.
+  /// </summary>
+  public static AlZipReader Open(Stream stream, bool leaveOpen = false) {
+    ArgumentNullException.ThrowIfNull(stream);
+    var joined = AlZipVolumes.JoinSiblings(stream);
+    if (joined == null) return new AlZipReader(stream, leaveOpen);
+    if (!leaveOpen) stream.Dispose();
+    return new AlZipReader(new MemoryStream(joined, writable: false));
   }
 
   public void Dispose() {
@@ -175,7 +187,7 @@ public sealed class AlZipReader : IDisposable {
         0 => packed,
         1 => AlzBzip2.Decompress(packed, entry.OriginalSize),
         2 => DeflateDecompressor.Decompress(packed),
-        3 => throw new NotSupportedException($"ALZip member '{entry.FileName}' uses obfuscated deflate (method 3), which is not supported."),
+        3 => AlZipObfuscatedDeflate.Decompress(packed, entry.OriginalSize),
         _ => throw new NotSupportedException($"ALZip member '{entry.FileName}' uses unknown method {entry.Method}."),
       };
     } catch (Exception e) when (e is not (NotSupportedException or InvalidDataException)) {

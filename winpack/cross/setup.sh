@@ -25,7 +25,7 @@ if [ ! -d "$FB_WINCROSS/xwin/crt" ]; then
 fi
 
 # 3. the pinned UCRT64 GTK stack, the very files winpack/bootstrap.ps1 fetched (bootstrap-lock.txt),
-#    from the MSYS2 repository itself, since winpack/mirror.txt names a company-internal mirror
+#    from the MSYS2 repository itself
 grep -v '^#' "$repo/winpack/bootstrap-lock.txt" | grep '\.pkg\.tar' | while read -r pkg; do
   [ -s "$FB_WINCROSS/dl/$pkg" ] || curl -sSfL -o "$FB_WINCROSS/dl/$pkg" "https://repo.msys2.org/mingw/ucrt64/$pkg"
   tar --zstd -xf "$FB_WINCROSS/dl/$pkg" -C "$FB_WINCROSS/sysroot" --exclude=.PKGINFO --exclude=.BUILDINFO --exclude=.MTREE

@@ -60,6 +60,7 @@ pub fn open(app: &Rc<AppCtx>, request: Request, done: Done) -> Rc<Chooser> {
     if name.is_none() {
         // What is picked, said in words.
         let hint = gtk::Label::new(Some(match &request.mode {
+            Mode::Open { directory: true, multiple: true } => "Select one or more folders, or open a folder to pick it.",
             Mode::Open { directory: true, .. } => "Open the folder to pick, or select it.",
             Mode::Open { multiple: true, .. } => "Select one or more files (Ctrl+click for more).",
             Mode::SaveFiles { names } if names.len() == 1 => "Open the folder to save the file in.",
@@ -74,7 +75,10 @@ pub fn open(app: &Rc<AppCtx>, request: Request, done: Done) -> Rc<Chooser> {
         let c = gtk::ComboBoxText::new();
         c.set_widget_name("chooser-filter");
         for (i, f) in request.filters.iter().enumerate() {
-            c.append(Some(&i.to_string()), &f.name);
+            c.append(Some(&i.to_string()), &f.display_name());
+        }
+        if !matches!(request.mode, Mode::Open { directory: true, .. }) && !request.filters.iter().any(Filter::matches_all) {
+            c.append(Some("all"), "All files");
         }
         c.set_active(request.current_filter.map(|i| i as u32));
         bar.pack_start(&c, false, false, 0);
@@ -176,10 +180,11 @@ impl Chooser {
     fn apply_filter(&self) {
         let Some(w) = self.window() else { return };
         let f = match self.request.mode {
-            Mode::Open { directory: true, .. } => Some(Filter { name: "Folders".into(), globs: vec![], types: vec![] }),
+            Mode::Open { directory: true, .. } => Some(Filter::folders_only()),
             _ => self.current_filter(),
         };
         for p in w.panes() {
+            p.set_chooser_mode(true);
             p.set_type_filter(f.clone());
         }
         self.update();
@@ -205,10 +210,16 @@ impl Chooser {
                 let files: Vec<PathBuf> = sel.iter().filter(|i| !i.is_dir_like()).filter_map(|i| i.path().cloned()).collect();
                 if !multiple && files.len() > 1 { Vec::new() } else { files }
             }
-            Mode::Open { directory: true, .. } => match sel.as_slice() {
-                [one] if one.is_dir_like() => one.path().cloned().into_iter().collect(),
-                _ => self.folder().into_iter().collect(),
-            },
+            Mode::Open { directory: true, multiple } => {
+                let dirs: Vec<PathBuf> = sel.iter().filter(|i| i.is_dir_like()).filter_map(|i| i.path().cloned()).collect();
+                if dirs.is_empty() {
+                    self.folder().into_iter().collect()
+                } else if !multiple && dirs.len() > 1 {
+                    Vec::new()
+                } else {
+                    dirs
+                }
+            }
             Mode::Save { .. } => {
                 let name = self.name.as_ref().map(|e| e.text().trim().to_string()).unwrap_or_default();
                 match self.folder() {

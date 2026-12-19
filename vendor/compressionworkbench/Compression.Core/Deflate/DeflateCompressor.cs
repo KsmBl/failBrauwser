@@ -31,6 +31,37 @@ public sealed class DeflateCompressor {
   private const int MaxBlockSize = 65535; // max for uncompressed blocks
   private const int DefaultBlockSize = 32768;
 
+  private readonly int _distanceCountBits = 5;
+
+  /// <summary>
+  /// Width of the HDIST field of dynamic blocks: 5 bits in RFC 1951 (the default), 6 in the
+  /// modified Deflate of StuffIt X.
+  /// </summary>
+  public int DistanceCountBits {
+    get => this._distanceCountBits;
+    init {
+      ArgumentOutOfRangeException.ThrowIfLessThan(value, 5);
+      ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 6);
+      this._distanceCountBits = value;
+      if (this._encoder != null) this._encoder.DistanceCountBits = value;
+    }
+  }
+
+  private readonly int[]? _codeLengthOrder;
+
+  /// <summary>
+  /// Order in which dynamic blocks list their code-length code lengths: RFC 1951's
+  /// <see cref="DeflateConstants.CodeLengthOrder"/> unless replaced by a permutation, as
+  /// ALZip's obfuscated deflate (method 3) does.
+  /// </summary>
+  public ReadOnlySpan<int> CodeLengthOrder {
+    get => this._codeLengthOrder is { } order ? order : DeflateConstants.CodeLengthOrder;
+    init {
+      this._codeLengthOrder = DeflateConstants.CopyCodeLengthOrder(value);
+      if (this._encoder != null) this._encoder.CodeLengthOrderOverride = this._codeLengthOrder;
+    }
+  }
+
   /// <summary>
   /// Initializes a new <see cref="DeflateCompressor"/> for streaming compression.
   /// </summary>
@@ -283,7 +314,8 @@ public sealed class DeflateCompressor {
 
     // Determine HCLEN (trim trailing zeros in permuted order)
     var hclen = DeflateConstants.CodeLengthAlphabetSize;
-    while (hclen > 4 && clLengths[DeflateConstants.CodeLengthOrder[hclen - 1]] == 0)
+    var order = this.CodeLengthOrder;
+    while (hclen > 4 && clLengths[order[hclen - 1]] == 0)
       --hclen;
 
     var clTable = new DeflateHuffmanTable(clLengths);
@@ -293,12 +325,12 @@ public sealed class DeflateCompressor {
     this._bitWriter.WriteBits(DeflateConstants.BlockTypeDynamicHuffman, 2); // BTYPE=10
 
     this._bitWriter.WriteBits((uint)(hlit - 257), 5); // HLIT
-    this._bitWriter.WriteBits((uint)(hdist - 1), 5); // HDIST
+    this._bitWriter.WriteBits((uint)(hdist - 1), this._distanceCountBits); // HDIST
     this._bitWriter.WriteBits((uint)(hclen - 4), 4); // HCLEN
 
     // Write code-length code lengths in permuted order
     for (var i = 0; i < hclen; ++i)
-      this._bitWriter.WriteBits((uint)clLengths[DeflateConstants.CodeLengthOrder[i]], 3);
+      this._bitWriter.WriteBits((uint)clLengths[order[i]], 3);
 
     // Write RLE-encoded code lengths
     foreach (var (symbol, extraBits, extraValue) in rleSymbols) {

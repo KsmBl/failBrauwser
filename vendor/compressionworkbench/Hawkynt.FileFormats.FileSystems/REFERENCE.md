@@ -9,7 +9,7 @@
 
 ### Namespace `Compression.Registry`
 
-[`AlgorithmFamily`](#algorithmfamily) · [`ApeTagReader`](#apetagreader) · [`ApeTagReader.ApeTag`](#apetagreaderapetag) · [`ArchiveEntryInfo`](#archiveentryinfo) · [`ArchiveEntryMetadata`](#archiveentrymetadata) · [`ArchiveFormatOperationsExtensions`](#archiveformatoperationsextensions) · [`ArchiveInputInfo`](#archiveinputinfo) · [`ArchiveMutationOptions`](#archivemutationoptions) · [`ArchivePasswordException`](#archivepasswordexception) · [`ArchiveRename`](#archiverename) · [`ArchiveRenames`](#archiverenames) · [`ArchiveSemanticManifest`](#archivesemanticmanifest) · [`ArchiveSemanticManifest.Entry`](#archivesemanticmanifestentry) · [`ArchiveShrinker`](#archiveshrinker) · [`AudioEncodedStream`](#audioencodedstream) · [`AudioPacket`](#audiopacket) · [`AudioPcmBuffer`](#audiopcmbuffer) · [`AudioPcmEncoding`](#audiopcmencoding) · [`AudioPcmFormat`](#audiopcmformat) · [`AudioPseudoArchive`](#audiopseudoarchive) · [`AudioPseudoArchive.Entry`](#audiopseudoarchiveentry) · [`AudioStreamFormat`](#audiostreamformat) · [`BlockDeviceGeometry`](#blockdevicegeometry) · [`BlockDeviceStream`](#blockdevicestream) · [`BuildingBlockRegistry`](#buildingblockregistry) · [`CompoundTarDescriptor`](#compoundtardescriptor) · [`ContentPreservation`](#contentpreservation) · [`DefragBlockClass`](#defragblockclass) · [`DefragBlockInfo`](#defragblockinfo) · [`DefragBlockKind`](#defragblockkind) · [`DefragContentGuard`](#defragcontentguard) · [`DefragFeature`](#defragfeature) · [`DefragMode`](#defragmode) · [`DefragOptions`](#defragoptions) · [`DefragProgressEvent`](#defragprogressevent) · [`DefragRebuilder`](#defragrebuilder) · [`DefragSupport`](#defragsupport) · [`EncryptedVolumeCredentials`](#encryptedvolumecredentials) · [`EntropyDetector`](#entropydetector) · [`FatDirStamp`](#fatdirstamp) · [`FilesystemAllocationMapCompleter`](#filesystemallocationmapcompleter) · [`FilesystemBlockMoverAttribute`](#filesystemblockmoverattribute) · [`FilesystemCompressionParameter`](#filesystemcompressionparameter) · [`FilesystemCompressionProfile`](#filesystemcompressionprofile) · [`FilesystemDirectoryEntry`](#filesystemdirectoryentry) · [`FilesystemDriverBindingKind`](#filesystemdriverbindingkind) · [`FilesystemDriverCapabilities`](#filesystemdrivercapabilities) · [`FilesystemDriverCoverage`](#filesystemdrivercoverage) · [`FilesystemDriverDerivation`](#filesystemdriverderivation) · [`FilesystemDriverProfile`](#filesystemdriverprofile) · [`FilesystemDriverReadinessLayer`](#filesystemdriverreadinesslayer) · [`FilesystemDriverReadinessReport`](#filesystemdriverreadinessreport) · [`FilesystemDriverTarget`](#filesystemdrivertarget) · [`FilesystemMetadataPatch`](#filesystemmetadatapatch) · [`FilesystemMutationModel`](#filesystemmutationmodel) · [`FilesystemNodeId`](#filesystemnodeid) · [`FilesystemNodeInfo`](#filesystemnodeinfo) · [`FilesystemNodeKind`](#filesystemnodekind) · [`FilesystemOpenOptions`](#filesystemopenoptions) · [`FilesystemOptimization`](#filesystemoptimization) · [`FilesystemOptimizationAdapters`](#filesystemoptimizationadapters) · [`FilesystemOptimizationAdapters.HardLinkDeduplicator`](#filesystemoptimizationadaptershardlinkdeduplicator) · [`FilesystemOptimizationAdapters.SymbolicLinkDeduplicator`](#filesystemoptimizationadapterssymboliclinkdeduplicator) · [`FilesystemOptimizationExtensions`](#filesystemoptimizationextensions) · [`FilesystemOptimizationFeatures`](#filesystemoptimizationfeatures) · [`FilesystemOptimizationOptions`](#filesystemoptimizationoptions) · [`FilesystemSchemaPresets`](#filesystemschemapresets) · [`FilesystemSnapshotDirectoryEntry`](#filesystemsnapshotdirectoryentry) · [`FilesystemSnapshotNode`](#filesystemsnapshotnode) · [`FilesystemSourceRole`](#filesystemsourcerole) · [`FilesystemStreamSet`](#filesystemstreamset) · [`FilesystemStreamSource`](#filesystemstreamsource) · [`FormatCapabilities`](#formatcapabilities) · [`FormatCategory`](#formatcategory) · [`FormatCreateOptions`](#formatcreateoptions) · [`FormatDetectionSignature`](#formatdetectionsignature) · [`FormatHeaderMatch`](#formatheadermatch) · [`FormatHealth`](#formathealth) · [`FormatHelpers`](#formathelpers) · [`FormatMethodInfo`](#formatmethodinfo) · [`FormatOptionDescriptor`](#formatoptiondescriptor) · [`FormatOptionKeys`](#formatoptionkeys) · [`FormatOptionKind`](#formatoptionkind) · [`FormatRegistry`](#formatregistry) · [`HardLinkDeduplicationSemantics`](#hardlinkdeduplicationsemantics) · [`IArchiveCanonicalizable`](#iarchivecanonicalizable) · [`IArchiveCreatable`](#iarchivecreatable) · [`IArchiveDefragmentable`](#iarchivedefragmentable) · [`IArchiveFormatOperations`](#iarchiveformatoperations) · [`IArchiveInMemoryExtract`](#iarchiveinmemoryextract) · [`IArchiveLayoutMap`](#iarchivelayoutmap) · [`IArchiveModifiable`](#iarchivemodifiable) · [`IArchivePurgeable`](#iarchivepurgeable) · [`IArchiveRenamable`](#iarchiverenamable) · [`IArchiveRepackable`](#iarchiverepackable) · [`IArchiveSemanticMetadataProvider`](#iarchivesemanticmetadataprovider) · [`IArchiveShrinkable`](#iarchiveshrinkable) · [`IArchiveWriteConstraints`](#iarchivewriteconstraints) · [`IAsyncArchiveOperations`](#iasyncarchiveoperations) · [`IAudioContainerFormat`](#iaudiocontainerformat) · [`IAudioDemuxSource`](#iaudiodemuxsource) · [`IAudioMuxTarget`](#iaudiomuxtarget) · [`IAudioPcmSource`](#iaudiopcmsource) · [`IAudioPcmTarget`](#iaudiopcmtarget) · [`IBlockDeviceFilesystemDriverProvider`](#iblockdevicefilesystemdriverprovider) · [`IBlockDeviceProvider`](#iblockdeviceprovider) · [`IBuildingBlock`](#ibuildingblock) · [`ICompressionOptimizable`](#icompressionoptimizable) · [`IContainerRemuxable`](#icontainerremuxable) · [`IEncryptedBlockDeviceProvider`](#iencryptedblockdeviceprovider) · [`IFileInternalChunkMover`](#ifileinternalchunkmover) · [`IFileInternalLayoutMap`](#ifileinternallayoutmap) · [`IFilesystemBlockMover`](#ifilesystemblockmover) · [`IFilesystemDirectoryOrderer`](#ifilesystemdirectoryorderer) · [`IFilesystemDriverAdapter`](#ifilesystemdriveradapter) · [`IFilesystemDriverProvider`](#ifilesystemdriverprovider) · [`IFilesystemDriverReadinessProvider`](#ifilesystemdriverreadinessprovider) · [`IFilesystemExtendedAttributeReader`](#ifilesystemextendedattributereader) · [`IFilesystemExtentMap`](#ifilesystemextentmap) · [`IFilesystemFileHandle`](#ifilesystemfilehandle) · [`IFilesystemMetadataMover`](#ifilesystemmetadatamover) · [`IFilesystemPlaceable`](#ifilesystemplaceable) · [`IFilesystemScrambleable`](#ifilesystemscrambleable) · [`IFilesystemSession`](#ifilesystemsession) · [`IFilesystemTransaction`](#ifilesystemtransaction) · [`IFormatDescriptor`](#iformatdescriptor) · [`IFormatDetectionSource`](#iformatdetectionsource) · [`IFormatOptionsSchema`](#iformatoptionsschema) · [`IFormatValidator`](#iformatvalidator) · [`ILayoutOptimizable`](#ilayoutoptimizable) · [`IMultiStreamFilesystemDriverProvider`](#imultistreamfilesystemdriverprovider) · [`IMultiStreamFilesystemDriverReadinessProvider`](#imultistreamfilesystemdriverreadinessprovider) · [`IPartitionEditable`](#ipartitioneditable) · [`IRandomAccessBlockDevice`](#irandomaccessblockdevice) · [`IRandomAccessBlockDeviceProvider`](#irandomaccessblockdeviceprovider) · [`IRawTrackDevice`](#irawtrackdevice) · [`IRawTrackDeviceProvider`](#irawtrackdeviceprovider) · [`ISectorCipher`](#isectorcipher) · [`IStreamFormatOperations`](#istreamformatoperations) · [`ISymbolicLinkDeduplicationLayout`](#isymboliclinkdeduplicationlayout) · [`ISyntheticEntryNames`](#isyntheticentrynames) · [`IWipeEmpty`](#iwipeempty) · [`InPlacePatchJournal`](#inplacepatchjournal) · [`InnerFsDetector`](#innerfsdetector) · [`IssueSeverity`](#issueseverity) · [`LayoutAnalysis`](#layoutanalysis) · [`LayoutPatch`](#layoutpatch) · [`LayoutProfile`](#layoutprofile) · [`LayoutRebuildOptions`](#layoutrebuildoptions) · [`LayoutReclaim`](#layoutreclaim) · [`MagicSignature`](#magicsignature) · [`MaintenanceCapabilities`](#maintenancecapabilities) · [`MaintenanceCapability`](#maintenancecapability) · [`MaintenanceProfile`](#maintenanceprofile) · [`MaintenanceResult`](#maintenanceresult) · [`MaintenanceVerbs`](#maintenanceverbs) · [`MediaProfile`](#mediaprofile) · [`MediaProfileLookup`](#mediaprofilelookup) · [`MetadataPlacementProfile`](#metadataplacementprofile) · [`MetadataPlacementRule`](#metadataplacementrule) · [`MetadataZone`](#metadatazone) · [`MethodNameParser`](#methodnameparser) · [`ModifyRebuilder`](#modifyrebuilder) · [`MutableRebuildFilesystemSession`](#mutablerebuildfilesystemsession) · [`MutableRebuildFilesystemSession.RebuildImage`](#mutablerebuildfilesystemsessionrebuildimage) · [`MutableRebuildFilesystemSession.ValidateImage`](#mutablerebuildfilesystemsessionvalidateimage) · [`PartitionBlockDevice`](#partitionblockdevice) · [`PlacementOptions`](#placementoptions) · [`PlacementZone`](#placementzone) · [`RawDiskShrinkRebuilder`](#rawdiskshrinkrebuilder) · [`RawTrackInfo`](#rawtrackinfo) · [`ReadOnlyFilesystemSnapshotSession`](#readonlyfilesystemsnapshotsession) · [`RebuildFilesystemEntry`](#rebuildfilesystementry) · [`RebuildVerb`](#rebuildverb) · [`ScrambleOptions`](#scrambleoptions) · [`SectorCipherBlockDevice`](#sectorcipherblockdevice) · [`SfxTrailer`](#sfxtrailer) · [`SfxTrailer.Location`](#sfxtrailerlocation) · [`SpoolingReadOnlyFileHandle`](#spoolingreadonlyfilehandle) · [`StreamBlockDevice`](#streamblockdevice) · [`SubStream`](#substream) · [`SymlinkResolver`](#symlinkresolver) · [`UnusedSpaceWiper`](#unusedspacewiper) · [`ValidationIssue`](#validationissue) · [`ValidationLevel`](#validationlevel) · [`ValidationResult`](#validationresult) · [`WholeImageRebuildCommitter`](#wholeimagerebuildcommitter)
+[`AlgorithmFamily`](#algorithmfamily) · [`ApeTagReader`](#apetagreader) · [`ApeTagReader.ApeTag`](#apetagreaderapetag) · [`ArchiveEntryInfo`](#archiveentryinfo) · [`ArchiveEntryMetadata`](#archiveentrymetadata) · [`ArchiveFormatOperationsExtensions`](#archiveformatoperationsextensions) · [`ArchiveInputInfo`](#archiveinputinfo) · [`ArchiveMutationOptions`](#archivemutationoptions) · [`ArchivePasswordException`](#archivepasswordexception) · [`ArchiveRename`](#archiverename) · [`ArchiveRenames`](#archiverenames) · [`ArchiveSemanticManifest`](#archivesemanticmanifest) · [`ArchiveSemanticManifest.Entry`](#archivesemanticmanifestentry) · [`ArchiveShrinker`](#archiveshrinker) · [`AudioEncodedStream`](#audioencodedstream) · [`AudioPacket`](#audiopacket) · [`AudioPcmBuffer`](#audiopcmbuffer) · [`AudioPcmEncoding`](#audiopcmencoding) · [`AudioPcmFormat`](#audiopcmformat) · [`AudioPseudoArchive`](#audiopseudoarchive) · [`AudioPseudoArchive.Entry`](#audiopseudoarchiveentry) · [`AudioStreamFormat`](#audiostreamformat) · [`BlockDeviceGeometry`](#blockdevicegeometry) · [`BlockDeviceStream`](#blockdevicestream) · [`BuildingBlockRegistry`](#buildingblockregistry) · [`CompoundTarDescriptor`](#compoundtardescriptor) · [`ContentPreservation`](#contentpreservation) · [`DefragBlockClass`](#defragblockclass) · [`DefragBlockInfo`](#defragblockinfo) · [`DefragBlockKind`](#defragblockkind) · [`DefragContentGuard`](#defragcontentguard) · [`DefragFeature`](#defragfeature) · [`DefragMode`](#defragmode) · [`DefragOptions`](#defragoptions) · [`DefragProgressEvent`](#defragprogressevent) · [`DefragRebuilder`](#defragrebuilder) · [`DefragSupport`](#defragsupport) · [`EncryptedVolumeCredentials`](#encryptedvolumecredentials) · [`EntropyDetector`](#entropydetector) · [`FatDirStamp`](#fatdirstamp) · [`FilesystemAllocationMapCompleter`](#filesystemallocationmapcompleter) · [`FilesystemBlockMoverAttribute`](#filesystemblockmoverattribute) · [`FilesystemCompressionParameter`](#filesystemcompressionparameter) · [`FilesystemCompressionProfile`](#filesystemcompressionprofile) · [`FilesystemDirectoryEntry`](#filesystemdirectoryentry) · [`FilesystemDriverBindingKind`](#filesystemdriverbindingkind) · [`FilesystemDriverCapabilities`](#filesystemdrivercapabilities) · [`FilesystemDriverCoverage`](#filesystemdrivercoverage) · [`FilesystemDriverDerivation`](#filesystemdriverderivation) · [`FilesystemDriverProfile`](#filesystemdriverprofile) · [`FilesystemDriverReadinessLayer`](#filesystemdriverreadinesslayer) · [`FilesystemDriverReadinessReport`](#filesystemdriverreadinessreport) · [`FilesystemDriverTarget`](#filesystemdrivertarget) · [`FilesystemMetadataPatch`](#filesystemmetadatapatch) · [`FilesystemMutationModel`](#filesystemmutationmodel) · [`FilesystemNodeId`](#filesystemnodeid) · [`FilesystemNodeInfo`](#filesystemnodeinfo) · [`FilesystemNodeKind`](#filesystemnodekind) · [`FilesystemOpenOptions`](#filesystemopenoptions) · [`FilesystemOptimization`](#filesystemoptimization) · [`FilesystemOptimizationAdapters`](#filesystemoptimizationadapters) · [`FilesystemOptimizationAdapters.HardLinkDeduplicator`](#filesystemoptimizationadaptershardlinkdeduplicator) · [`FilesystemOptimizationAdapters.SymbolicLinkDeduplicator`](#filesystemoptimizationadapterssymboliclinkdeduplicator) · [`FilesystemOptimizationExtensions`](#filesystemoptimizationextensions) · [`FilesystemOptimizationFeatures`](#filesystemoptimizationfeatures) · [`FilesystemOptimizationOptions`](#filesystemoptimizationoptions) · [`FilesystemSchemaPresets`](#filesystemschemapresets) · [`FilesystemSnapshotDirectoryEntry`](#filesystemsnapshotdirectoryentry) · [`FilesystemSnapshotNode`](#filesystemsnapshotnode) · [`FilesystemSourceRole`](#filesystemsourcerole) · [`FilesystemStreamSet`](#filesystemstreamset) · [`FilesystemStreamSource`](#filesystemstreamsource) · [`FormatCapabilities`](#formatcapabilities) · [`FormatCategory`](#formatcategory) · [`FormatCreateOptions`](#formatcreateoptions) · [`FormatDetectionSignature`](#formatdetectionsignature) · [`FormatHeaderMatch`](#formatheadermatch) · [`FormatHealth`](#formathealth) · [`FormatHelpers`](#formathelpers) · [`FormatMethodInfo`](#formatmethodinfo) · [`FormatOptionDescriptor`](#formatoptiondescriptor) · [`FormatOptionKeys`](#formatoptionkeys) · [`FormatOptionKind`](#formatoptionkind) · [`FormatRegistry`](#formatregistry) · [`HardLinkDeduplicationSemantics`](#hardlinkdeduplicationsemantics) · [`IArchiveCanonicalizable`](#iarchivecanonicalizable) · [`IArchiveCreatable`](#iarchivecreatable) · [`IArchiveDefragmentable`](#iarchivedefragmentable) · [`IArchiveFormatOperations`](#iarchiveformatoperations) · [`IArchiveInMemoryExtract`](#iarchiveinmemoryextract) · [`IArchiveInPlaceMountWriter`](#iarchiveinplacemountwriter) · [`IArchiveLayoutMap`](#iarchivelayoutmap) · [`IArchiveModifiable`](#iarchivemodifiable) · [`IArchivePurgeable`](#iarchivepurgeable) · [`IArchiveRenamable`](#iarchiverenamable) · [`IArchiveRepackable`](#iarchiverepackable) · [`IArchiveSemanticMetadataProvider`](#iarchivesemanticmetadataprovider) · [`IArchiveShrinkable`](#iarchiveshrinkable) · [`IArchiveWriteConstraints`](#iarchivewriteconstraints) · [`IAsyncArchiveOperations`](#iasyncarchiveoperations) · [`IAudioContainerFormat`](#iaudiocontainerformat) · [`IAudioDemuxSource`](#iaudiodemuxsource) · [`IAudioMuxTarget`](#iaudiomuxtarget) · [`IAudioPcmSource`](#iaudiopcmsource) · [`IAudioPcmTarget`](#iaudiopcmtarget) · [`IBlockDeviceFilesystemDriverProvider`](#iblockdevicefilesystemdriverprovider) · [`IBlockDeviceProvider`](#iblockdeviceprovider) · [`IBuildingBlock`](#ibuildingblock) · [`ICompressionOptimizable`](#icompressionoptimizable) · [`IContainerRemuxable`](#icontainerremuxable) · [`IEncryptedBlockDeviceProvider`](#iencryptedblockdeviceprovider) · [`IFileInternalChunkMover`](#ifileinternalchunkmover) · [`IFileInternalLayoutMap`](#ifileinternallayoutmap) · [`IFilesystemBlockMover`](#ifilesystemblockmover) · [`IFilesystemDirectoryOrderer`](#ifilesystemdirectoryorderer) · [`IFilesystemDriverAdapter`](#ifilesystemdriveradapter) · [`IFilesystemDriverProvider`](#ifilesystemdriverprovider) · [`IFilesystemDriverReadinessProvider`](#ifilesystemdriverreadinessprovider) · [`IFilesystemExtendedAttributeReader`](#ifilesystemextendedattributereader) · [`IFilesystemExtentMap`](#ifilesystemextentmap) · [`IFilesystemFileHandle`](#ifilesystemfilehandle) · [`IFilesystemMetadataMover`](#ifilesystemmetadatamover) · [`IFilesystemPlaceable`](#ifilesystemplaceable) · [`IFilesystemScrambleable`](#ifilesystemscrambleable) · [`IFilesystemSession`](#ifilesystemsession) · [`IFilesystemTransaction`](#ifilesystemtransaction) · [`IFormatDescriptor`](#iformatdescriptor) · [`IFormatDetectionSource`](#iformatdetectionsource) · [`IFormatOptionsSchema`](#iformatoptionsschema) · [`IFormatValidator`](#iformatvalidator) · [`ILayoutOptimizable`](#ilayoutoptimizable) · [`IMultiStreamFilesystemDriverProvider`](#imultistreamfilesystemdriverprovider) · [`IMultiStreamFilesystemDriverReadinessProvider`](#imultistreamfilesystemdriverreadinessprovider) · [`IPartitionEditable`](#ipartitioneditable) · [`IRandomAccessBlockDevice`](#irandomaccessblockdevice) · [`IRandomAccessBlockDeviceProvider`](#irandomaccessblockdeviceprovider) · [`IRawTrackDevice`](#irawtrackdevice) · [`IRawTrackDeviceProvider`](#irawtrackdeviceprovider) · [`ISectorCipher`](#isectorcipher) · [`IStreamFormatOperations`](#istreamformatoperations) · [`ISymbolicLinkDeduplicationLayout`](#isymboliclinkdeduplicationlayout) · [`ISyntheticEntryNames`](#isyntheticentrynames) · [`IWipeEmpty`](#iwipeempty) · [`InPlacePatchJournal`](#inplacepatchjournal) · [`InnerFsDetector`](#innerfsdetector) · [`IssueSeverity`](#issueseverity) · [`LayoutAnalysis`](#layoutanalysis) · [`LayoutPatch`](#layoutpatch) · [`LayoutProfile`](#layoutprofile) · [`LayoutRebuildOptions`](#layoutrebuildoptions) · [`LayoutReclaim`](#layoutreclaim) · [`MagicSignature`](#magicsignature) · [`MaintenanceCapabilities`](#maintenancecapabilities) · [`MaintenanceCapability`](#maintenancecapability) · [`MaintenanceProfile`](#maintenanceprofile) · [`MaintenanceResult`](#maintenanceresult) · [`MaintenanceVerbs`](#maintenanceverbs) · [`MediaProfile`](#mediaprofile) · [`MediaProfileLookup`](#mediaprofilelookup) · [`MetadataPlacementProfile`](#metadataplacementprofile) · [`MetadataPlacementRule`](#metadataplacementrule) · [`MetadataZone`](#metadatazone) · [`MethodNameParser`](#methodnameparser) · [`ModifyRebuilder`](#modifyrebuilder) · [`MutableRebuildFilesystemSession`](#mutablerebuildfilesystemsession) · [`MutableRebuildFilesystemSession.RebuildImage`](#mutablerebuildfilesystemsessionrebuildimage) · [`MutableRebuildFilesystemSession.ValidateImage`](#mutablerebuildfilesystemsessionvalidateimage) · [`PartitionBlockDevice`](#partitionblockdevice) · [`PlacementOptions`](#placementoptions) · [`PlacementZone`](#placementzone) · [`RawDiskShrinkRebuilder`](#rawdiskshrinkrebuilder) · [`RawTrackInfo`](#rawtrackinfo) · [`ReadOnlyFilesystemSnapshotSession`](#readonlyfilesystemsnapshotsession) · [`RebuildFilesystemEntry`](#rebuildfilesystementry) · [`RebuildVerb`](#rebuildverb) · [`ScrambleOptions`](#scrambleoptions) · [`SectorCipherBlockDevice`](#sectorcipherblockdevice) · [`SfxTrailer`](#sfxtrailer) · [`SfxTrailer.Location`](#sfxtrailerlocation) · [`SpoolingReadOnlyFileHandle`](#spoolingreadonlyfilehandle) · [`StreamBlockDevice`](#streamblockdevice) · [`SubStream`](#substream) · [`SymlinkResolver`](#symlinkresolver) · [`UnusedSpaceWiper`](#unusedspacewiper) · [`ValidationIssue`](#validationissue) · [`ValidationLevel`](#validationlevel) · [`ValidationResult`](#validationresult) · [`WholeImageRebuildCommitter`](#wholeimagerebuildcommitter)
 
 #### `AlgorithmFamily`
 
@@ -290,7 +290,9 @@ Shared plumbing for audio containers surfaced as pseudo-archives. The model sepa
 | --- | --- | --- |
 | `ExtractEntry` | `static void ExtractEntry(IReadOnlyList<Entry> entries, string entryName, Stream output)` | Streams a single named entry to `output`, materialising only the requested entry. |
 | `Extract` | `static void Extract(IReadOnlyList<Entry> entries, string outputDir, string[] files)` | Writes the entries to `outputDir`, honouring an optional name filter. Only the entries actually written are materialised. |
+| `IsParseFailure` | `static bool IsParseFailure(Exception error)` | Whether `error` is a parse failure of malformed input (as opposed to an environmental failure such as running out of memory or I/O). |
 | `List` | `static List<ArchiveEntryInfo> List(IReadOnlyList<Entry> entries)` | Projects built entries into `ArchiveEntryInfo` rows for listing. Lazy entries report their `DeclaredSize` without being materialised, so listing stays fast regardless of how expensive a render would be. |
+| `Unparsed` | `static IReadOnlyList<Entry> Unparsed(string fullName, string section, byte[] blob, Exception error)` | The entries of a file whose structure could not be parsed: the whole file as `fullName` plus a `metadata.ini` recording `parse_status = partial` and the reason, so listing and extraction still succeed instead of throwing. |
 
 #### `AudioPseudoArchive.Entry`
 
@@ -695,8 +697,8 @@ Common entry point for filesystem frontends. Native filesystem providers are alw
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Assess` | `static FilesystemDriverReadinessReport Assess(IFormatDescriptor descriptor, Stream image, FilesystemDriverTarget target, string password = null)` |  |
-| `Open` | `static IFilesystemSession Open(IFormatDescriptor descriptor, Stream image, FilesystemOpenOptions options, string password = null)` |  |
-| `Probe` | `static FilesystemDriverProfile Probe(IFormatDescriptor descriptor, Stream image, string password = null)` |  |
+| `Open` | `static IFilesystemSession Open(IFormatDescriptor descriptor, Stream image, FilesystemOpenOptions options, string password = null, bool preserveFileIdentity = false)` |  |
+| `Probe` | `static FilesystemDriverProfile Probe(IFormatDescriptor descriptor, Stream image, string password = null, bool preserveFileIdentity = false)` |  |
 
 #### `FilesystemDriverProfile`
 
@@ -1125,6 +1127,8 @@ Shared utility methods for format descriptors (path sanitization, filtering, etc
 | `FlatFiles` | `static IEnumerable<ValueTuple<string, byte[]>> FlatFiles(IReadOnlyList<ArchiveInputInfo> inputs)` | Flattens all entries to root level (filename only) with their data. For formats without path support. |
 | `MatchesFilter` | `static bool MatchesFilter(string name, string[] filters)` | Returns true if `name` matches any of the `filters` by exact name, trailing path segment, or filename-only comparison. |
 | `MethodWithEffort` | `static string MethodWithEffort(FormatCreateOptions options, string method = null)` | The method name to hand a writer that reads its own effort tier out of the name, with the "+" run the caller asked for restored. |
+| `OutputFilePath` | `static string OutputFilePath(Stream output)` | The path an archive is being written to, when `output` is a file: the target behind an atomic-write temp name (`name.tmp.xxxxxxxx`) is what further volumes are named after. Null for any other stream. |
+| `ParseVolumeSize` | `static long ParseVolumeSize(string text)` | A volume size as the `VolumeSize` option carries it: bytes, or a number with a k/m/g/t suffix (powers of 1024); empty means 0, one file. |
 | `WriteFile` | `static void WriteFile(string baseDir, string entryName, byte[] data)` | Sanitizes an entry name and writes its data to disk under `baseDir`. Prevents path traversal attacks. |
 
 #### `FormatMethodInfo`
@@ -1274,6 +1278,14 @@ Opt-in capability: the descriptor can extract a single named entry straight to a
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `ExtractEntry` | `void ExtractEntry(Stream input, string entryName, Stream output, string password)` | Writes the bytes of `entryName` (as named by `List`) into `output`. |
+
+#### `IArchiveInPlaceMountWriter`
+
+Explicit opt-in for native archive editors whose Add/Remove mutation path can operate directly on a seekable source stream under an external persistent undo journal. This is distinct from CanModify: a format that uses a full create-only rebuild must not claim direct in-place editing.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CanEditInPlace` | `bool CanEditInPlace(Stream source)` | Returns true only for source profiles that the descriptor can edit directly. The mounting layer must additionally verify a writable named FileStream, create and persist an undo journal and validate the result. |
 
 #### `IArchiveLayoutMap`
 
@@ -2069,7 +2081,7 @@ Implements `IDisposable`, `IFilesystemSession`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `MutableRebuildFilesystemSession` | `MutableRebuildFilesystemSession(FilesystemDriverProfile profile, Stream image, IEnumerable<RebuildFilesystemEntry> entries, RebuildImage rebuild, ValidateImage validate = null, bool leaveOpen = true)` |  |
+| `MutableRebuildFilesystemSession` | `MutableRebuildFilesystemSession(FilesystemDriverProfile profile, Stream image, IEnumerable<RebuildFilesystemEntry> entries, RebuildImage rebuild, ValidateImage validate = null, bool leaveOpen = true, long maxTotalContentBytes = 9223372036854775807)` |  |
 | `Profile` | `FilesystemDriverProfile Profile { get; }` |  |
 | `RootNodeId` | `FilesystemNodeId RootNodeId { get; }` |  |
 | `BeginTransaction` | `IFilesystemTransaction BeginTransaction()` |  |
@@ -3665,20 +3677,78 @@ Optical track kind stored in a DiscJuggler CDI descriptor.
 
 ### Namespace `FileFormat.CloneCd`
 
-[`CloneCdWriter`](#clonecdwriter) · [`CloneCdWriter.ImageSet`](#clonecdwriterimageset)
+[`CloneCdLayout`](#clonecdlayout) · [`CloneCdTrack`](#clonecdtrack) · [`CloneCdTrackKind`](#clonecdtrackkind) · [`CloneCdTrackSource`](#clonecdtracksource) · [`CloneCdWriter`](#clonecdwriter) · [`CloneCdWriter.ImageSet`](#clonecdwriterimageset)
 
-#### `CloneCdWriter`
+#### `CloneCdLayout`
 
-Writes a CloneCD image set of a single-session disc with one Mode 1 data track: the `.ccd` control file, the raw `.img` (2352-byte sectors with sync, BCD address, EDC and ECC from ECMA-130) and the `.sub` subchannel (96 bytes per sector: P, Q, then R–W, each 12 bytes). Layout in `docs/CLONECD-ON-DISK.md`.
+The track map of a CloneCD image set, read from the TOC entries of the `.ccd` (and its `[TRACK n]` sections when present). The `.img` holds each session from its first track's point to its lead-out, the sessions one after the other: lead-outs, lead-ins and the first pre-gap of every session are not stored.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `ImgSectors` | `long ImgSectors { get; }` | Gets the number of sectors the `.img` must hold. |
+| `Tracks` | `IReadOnlyList<CloneCdTrack> Tracks { get; }` | Gets the tracks in disc order. |
+| `ExtractedLength` | `long ExtractedLength(CloneCdTrack track, Stream img)` | The length `ReadTrack` returns, found from the sector headers alone (the trailing sectors of another mode are left out the same way); 0 when the track holds no sector of its mode. |
+| `PcmFromWave` | `static byte[] PcmFromWave(ReadOnlySpan<byte> wav)` | Returns the PCM of a WAV file in CD-DA format (44.1 kHz, 16-bit, stereo, uncompressed); anything else is refused. |
+| `ReadTrack` | `byte[] ReadTrack(CloneCdTrack track, Stream img)` | Reads a track's user data from the `.img`: PCM as a WAV file for audio, 2,048 bytes per sector for Mode 1, and 2,336 bytes (subheader and data) per sector for Mode 2. Trailing sectors that are not of the track's mode (a following track's pre-gap the control file does not mark) are left out; any other sector of the wrong mode is refused rather than returned as data. |
+| `TryParse` | `static CloneCdLayout TryParse(string ccd, Stream img = null)` | Reads the track map from the control file text; `img` (optional) tells data tracks of a control file without `[TRACK n]` sections apart by their sector mode. Returns `null` when the TOC is incomplete or inconsistent, or the data tracks are scrambled. |
+| `Wave` | `static byte[] Wave(ReadOnlySpan<byte> pcm)` | Wraps CD-DA (44.1 kHz, 16-bit, stereo, little-endian) in a RIFF WAVE header. |
+
+#### `CloneCdTrack`
+
+A track of a CloneCD image and where its sectors sit in the `.img`.
+
+Implements `IEquatable<CloneCdTrack>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CloneCdTrack` | `CloneCdTrack(int Number, int Session, CloneCdTrackKind Kind, int? Index0, int Index1, int End, long ImgSector, int DataEnd)` | A track of a CloneCD image and where its sectors sit in the `.img`. |
+| `DataEnd` | `int DataEnd { get; init; }` | First sector after the user data: the next track's index 0 when the control file names it, else `End`. |
+| `End` | `int End { get; init; }` | First sector after the track's stored region: the next track's point or the session's lead-out. |
+| `EntryName` | `string EntryName { get; }` | The archive name of the track: `track-NN.iso`/`.wav`/`.mode2`, under `session-NN/` after the first session. |
+| `ImgSector` | `long ImgSector { get; init; }` | Index of the `Index1` sector in the `.img`. |
+| `Index0` | `int? Index0 { get; init; }` | First pre-gap sector stored in the `.img`, or `null` when none is known. |
+| `Index1` | `int Index1 { get; init; }` | First sector with user data (the TOC point). |
+| `Kind` | `CloneCdTrackKind Kind { get; init; }` | Audio, Mode 1 or Mode 2. |
+| `Number` | `int Number { get; init; }` | Track number (1–99). |
+| `Session` | `int Session { get; init; }` | Session the track belongs to. |
+
+#### `CloneCdTrackKind`
+
+What a track holds; the value is the CCD `MODE=` number.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Audio` | `0` | CD-DA: 2,352 bytes of 16-bit stereo PCM per sector. |
+| `Mode1` | `1` | Mode 1 data: 2,048 user bytes per sector, EDC and ECC. |
+| `Mode2` | `2` | Mode 2 (CD-ROM XA): an 8-byte subheader and 2,328 bytes per sector, Form 1 or Form 2 per sector. |
+
+#### `CloneCdTrackSource`
+
+One track to write. `Data` is PCM for `Audio` (padded with silence to whole sectors), whole 2,048-byte sectors for `Mode1`, and whole 2,336-byte sectors (subheader and data, the `MODE2/2336` convention) for `Mode2`; the subheader's Form 2 bit picks Form 2, otherwise the sector is Form 1.
+
+Implements `IEquatable<CloneCdTrackSource>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CloneCdTrackSource` | `CloneCdTrackSource(CloneCdTrackKind Kind, byte[] Data)` | One track to write. `Data` is PCM for `Audio` (padded with silence to whole sectors), whole 2,048-byte sectors for `Mode1`, and whole 2,336-byte sectors (subheader and data, the `MODE2/2336` convention) for `Mode2`; the subheader's Form 2 bit picks Form 2, otherwise the sector is Form 1. |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Kind` | `CloneCdTrackKind Kind { get; init; }` |  |
+
+#### `CloneCdWriter`
+
+Writes CloneCD image sets: the `.ccd` control file, the raw `.img` (2,352-byte sectors with sync, BCD address, EDC and ECC from ECMA-130) and the `.sub` subchannel (96 bytes per sector: P, Q, then R–W). Discs may hold several sessions, each with audio, Mode 1 and Mode 2 tracks. Layout in `docs/CLONECD-ON-DISK.md`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Mode2SectorSize` | `const int Mode2SectorSize` |  |
 | `RawSectorSize` | `const int RawSectorSize` |  |
 | `SubchannelSize` | `const int SubchannelSize` |  |
 | `UserDataSize` | `const int UserDataSize` |  |
+| `Build` | `static ImageSet Build(IReadOnlyList<IReadOnlyList<CloneCdTrackSource>> sessions)` | Builds the image set of a disc with the given sessions, each a list of tracks in disc order. |
 | `Crc16` | `static ushort Crc16(ReadOnlySpan<byte> data)` | CRC-16/CCITT (polynomial 0x1021, initial value 0), as the Q channel uses it before inversion. |
-| `FromIso` | `static ImageSet FromIso(ReadOnlySpan<byte> iso)` | Builds the image set of a data disc whose Mode 1 user data is `iso`. |
-| `Subchannel` | `static byte[] Subchannel(int sectors)` | The P and Q channels of track 1, a data track starting at LBA 0 and running for `sectors` sectors; R–W stay zero. |
+| `FromIso` | `static ImageSet FromIso(ReadOnlySpan<byte> iso)` | Builds the image set of a single-session data disc whose Mode 1 user data is `iso`. |
+| `Subchannel` | `static byte[] Subchannel(int sectors)` | The P and Q channels of a single-session disc with one data track of `sectors` sectors; R–W stay zero. |
+| `WriteSector` | `static void WriteSector(Span<byte> raw, CloneCdTrackKind kind, int lba, ReadOnlySpan<byte> payload)` | Fills one raw sector at `lba`: audio as PCM (silence when `payload` is empty), data with sync, address, mode, the payload (zero user data in a pre- or post-gap) and EDC/ECC. |
 
 #### `CloneCdWriter.ImageSet`
 
@@ -3752,11 +3822,21 @@ Writes PSP CSO v1/v2 and ZSO compressed-ISO containers.
 
 ### Namespace `FileFormat.Daa`
 
-[`DaaFormatDescriptor`](#daaformatdescriptor) · [`DaaImage`](#daaimage)
+[`DaaChunkKind`](#daachunkkind) · [`DaaFormatDescriptor`](#daaformatdescriptor) · [`DaaImage`](#daaimage) · [`GbiFormatDescriptor`](#gbiformatdescriptor)
+
+#### `DaaChunkKind`
+
+How a DAA chunk is coded.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Deflate` | `0` | Raw deflate followed by the CRC-32 of the deflate bytes. |
+| `Lzma` | `1` | Raw LZMA with the header's properties, optionally behind an x86 branch filter (version 0x110). |
+| `Stored` | `2` | The chunk's bytes as they are (version 0x110, when coding would not shrink them). |
 
 #### `DaaFormatDescriptor`
 
-PowerISO DAA ("Direct Access Archive") compressed CD/DVD image, format version 0x100: exposes the ISO as `image.iso` plus a synthetic `metadata.ini`; creates and rewrites version 0x100 images PowerISO reads. Version 0x110, split, password-protected and gBurner GBI images are refused.
+PowerISO DAA ("Direct Access Archive") compressed CD/DVD image: exposes the ISO as `image.iso` plus a synthetic `metadata.ini`; reads format versions 0x100 and 0x110 (deflate, LZMA with its x86 filter, stored chunks), split images (from their first volume's path) and password-protected ones (with the password); creates and rewrites unsplit, unprotected version 0x100 images PowerISO reads. 0x110 options no sample uses are refused; gBurner's GBI variant is `GbiFormatDescriptor`.
 
 Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`, `ISyntheticEntryNames`.
 
@@ -3787,22 +3867,55 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`
 
 #### `DaaImage`
 
-PowerISO DAA image, format version 0x100 (single volume, unencrypted): a 76-byte header, a table of 3-byte compressed chunk lengths and raw-deflate chunks. Implemented from `docs/DAA-ON-DISK.md`.
+PowerISO DAA image: a 76-byte header, descriptors, a chunk table and the chunks, optionally split into volumes and protected by a password. Version 0x100 has 3-byte chunk lengths and raw-deflate chunks; version 0x110 has a bit-packed table of lengths and chunk kinds (deflate or LZMA with an optional x86 filter, or stored). Implemented from `docs/DAA-ON-DISK.md`.
+
+Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DaaImage` | `DaaImage()` |  |
 | `DefaultChunkSize` | `const int DefaultChunkSize` |  |
+| `DescriptorPassword` | `const uint DescriptorPassword` | Descriptor type of a password-protected image. |
+| `DescriptorVolumes` | `const uint DescriptorVolumes` | Descriptor type of a multi-volume image. |
 | `HeaderSize` | `const int HeaderSize` |  |
 | `Version100` | `const uint Version100` |  |
 | `Version110` | `const uint Version110` |  |
+| `ChunkKinds` | `IReadOnlyList<DaaChunkKind> ChunkKinds { get; }` | How each chunk is coded (version 0x100: all deflate). |
 | `ChunkSize` | `uint ChunkSize { get; }` |  |
 | `Chunks` | `IReadOnlyList<ValueTuple<long, int>> Chunks { get; }` |  |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Gets whether the image is password-protected. |
 | `IsoSize` | `long IsoSize { get; }` |  |
 | `Version` | `uint Version { get; }` |  |
-| `CopyIsoTo` | `void CopyIsoTo(Stream source, Stream output)` |  |
-| `Read` | `static DaaImage Read(Stream stream)` |  |
+| `VolumeCount` | `int VolumeCount { get; }` | Gets the number of volume files the image spans (1 for a single file). |
+| `CopyIsoTo` | `void CopyIsoTo(Stream source, Stream output)` | Decodes the ISO into `output`, every chunk checked against its CRC-32. |
+| `Dispose` | `void Dispose()` | Closes the later volumes of a split image; the first stream stays with its owner. |
+| `Read` | `static DaaImage Read(Stream stream, string password = null, Func<int, Stream> openVolume = null)` | Reads the image header and chunk table. A split image needs `openVolume`, which opens volume 2, 3, … (or returns null when it does not exist); a password-protected one needs the password before its chunks can be read (`CopyIsoTo`). |
 | `Write` | `static void Write(Stream output, ReadOnlySpan<byte> iso, int chunkSize = 65536, DeflateCompressionLevel level = 6)` | Writes a version 0x100 image: header, 3-byte length table, raw-deflate chunks each followed by its CRC-32. |
+
+#### `GbiFormatDescriptor`
+
+gBurner GBI compressed CD/DVD image: PowerISO's DAA version 0x110 layout under a "GBI" signature, with an obfuscated chunk table. Exposes the ISO as `image.iso` plus a synthetic `metadata.ini`; reads deflate, LZMA and stored chunks, split images (from their first volume's path, `x.part01.gbi`) and password-protected ones (with the password).
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`, `ISyntheticEntryNames`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `GbiFormatDescriptor` | `GbiFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `SyntheticEntryNames` | `IReadOnlySet<string> SyntheticEntryNames { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
 ### Namespace `FileFormat.DiskCopy42`
 
@@ -5447,7 +5560,7 @@ PZX ("Perfect ZX Tape") 1.0 reader and writer, from Patrik Rak's format specific
 
 ### Namespace `FileFormat.Qcow2`
 
-[`Qcow2Entry`](#qcow2entry) · [`Qcow2FormatDescriptor`](#qcow2formatdescriptor) · [`Qcow2LayoutMap`](#qcow2layoutmap) · [`Qcow2Reader`](#qcow2reader) · [`Qcow2Stream`](#qcow2stream) · [`Qcow2Writer`](#qcow2writer)
+[`Qcow2Entry`](#qcow2entry) · [`Qcow2FormatDescriptor`](#qcow2formatdescriptor) · [`Qcow2LayoutMap`](#qcow2layoutmap) · [`Qcow2Reader`](#qcow2reader) · [`Qcow2Stream`](#qcow2stream) · [`Qcow2Stream.Snapshot`](#qcow2streamsnapshot) · [`Qcow2Writer`](#qcow2writer)
 
 #### `Qcow2Entry`
 
@@ -5532,6 +5645,8 @@ Inherits `Stream`. Implements `IAsyncDisposable`, `IDisposable`.
 | `Position` | `override long Position { get; set; }` |  |
 | `Dispose` | `protected override void Dispose(bool disposing)` |  |
 | `Flush` | `override void Flush()` |  |
+| `ListSnapshots` | `static IReadOnlyList<Snapshot> ListSnapshots(Stream image)` | The image's internal snapshots, in table order (none for an image without any). |
+| `OpenSnapshot` | `static Qcow2Stream OpenSnapshot(Stream image, string nameOrId, string password = null, bool leaveOpen = true)` | Opens the guest disk as the internal snapshot `nameOrId` holds it, read-only: the snapshot's own L1 table, everything else (backing file, encryption, data file) the image's. |
 | `Open` | `static Qcow2Stream Open(Stream backing, bool leaveOpen = true)` | Opens a QCOW2 image as a virtual guest-disk stream, or explains why it cannot. |
 | `Open` | `static Qcow2Stream Open(Stream backing, string password, bool leaveOpen = true)` | Opens a QCOW2 image, unlocking an encrypted one (and encrypted backing images) with `password`. |
 | `Read` | `override int Read(Span<byte> buffer)` |  |
@@ -5543,17 +5658,33 @@ Inherits `Stream`. Implements `IAsyncDisposable`, `IDisposable`.
 | `Write` | `override void Write(ReadOnlySpan<byte> buffer)` |  |
 | `Write` | `override void Write(byte[] buffer, int offset, int count)` |  |
 
+#### `Qcow2Stream.Snapshot`
+
+An internal snapshot of an image: its name, id and the size it reads at - the image's current virtual size, past the snapshot's own tables zeros, as `qemu-img convert -l snapshot.name=` reads it.
+
+Implements `IEquatable<Snapshot>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Snapshot` | `Snapshot(string Name, string Id, long Size)` | An internal snapshot of an image: its name, id and the size it reads at - the image's current virtual size, past the snapshot's own tables zeros, as `qemu-img convert -l snapshot.name=` reads it. |
+| `Id` | `string Id { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+| `Size` | `long Size { get; init; }` |  |
+
 #### `Qcow2Writer`
 
-Writes canonical self-contained QCOW2 v2 images with 64 KiB clusters and 16-bit eager refcounts. Sparse mode leaves all-zero guest clusters unallocated; dense mode physically allocates every guest cluster without changing guest bytes. With a password the guest data is LUKS-encrypted (crypt_method 2): a LUKS1 header (aes-256 xts-plain64, sha256, key slot 0) in its own clusters behind the refcount blocks, each data cluster encrypted with the IV of its host sector.
+Writes canonical self-contained QCOW2 v2 images with 64 KiB clusters and 16-bit eager refcounts. Sparse mode leaves all-zero guest clusters unallocated; dense mode physically allocates every guest cluster without changing guest bytes. With a password the guest data is LUKS-encrypted (crypt_method 2): a LUKS1 header (aes-256 xts-plain64, sha256, key slot 0) in its own clusters behind the refcount blocks, each data cluster encrypted with the IV of its host sector; with a legacy AES password (crypt_method 1) each sector is AES-128-CBC encrypted with the IV of its guest sector. With an external data file the image is a version 3 image of cluster tables only and the guest disk goes, raw, to the data file.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Qcow2Writer` | `Qcow2Writer()` |  |
 | `DefaultKeySlotIterations` | `const int DefaultKeySlotIterations` | PBKDF2 iterations of the passphrase in the LUKS key slot unless `SetPassword` says otherwise. |
 | `SetDiskImage` | `void SetDiskImage(byte[] data)` | Sets the raw guest disk image to wrap. |
+| `SetExternalDataFile` | `void SetExternalDataFile(string name, bool raw = true)` | Keeps the guest data in an external data file (qcow2.txt, incompatible feature bit 2) that the image's header names `name` and QEMU looks for next to the image. The image becomes a version 3 image holding only the cluster tables; with `raw` the data file is also declared a consistent raw image of the guest (autoclear bit 1). Write both with `WriteTo`. |
+| `SetLegacyAesPassword` | `void SetLegacyAesPassword(string password)` | Encrypts the guest data with QCOW2's legacy AES scheme (crypt_method 1) under `password`: AES-128-CBC per 512-byte sector with the guest sector number as IV, the key being the password's first 16 UTF-8 bytes (zero padded). The scheme has no key check and no key derivation and QEMU only keeps it for reading old images; it is offered for interoperability with tools that need it, `SetPassword` (LUKS) otherwise. |
 | `SetPassword` | `void SetPassword(string password, int keySlotIterations = 500000)` | Encrypts the guest data with LUKS under `password` (null: no encryption). |
 | `WriteTo` | `void WriteTo(Stream output)` | Writes a canonical sparse QCOW2 image. |
+| `WriteTo` | `void WriteTo(Stream output, Stream dataFile, bool sparse = true)` | Writes an image whose guest data goes to `dataFile`: the whole guest disk as a raw image, each cluster at its own guest offset (see `SetExternalDataFile`). |
 | `WriteTo` | `void WriteTo(Stream output, bool sparse)` | Writes a canonical QCOW2 image. |
 
 ### Namespace `FileFormat.Scp`
@@ -6080,13 +6211,13 @@ Implements `IEquatable<FvHeader>`.
 
 ### Namespace `FileFormat.Uif`
 
-[`UifFormatDescriptor`](#uifformatdescriptor) · [`UifImage`](#uifimage) · [`UifImage.Block`](#uifimageblock)
+[`UifFormatDescriptor`](#uifformatdescriptor) · [`UifImage`](#uifimage) · [`UifImage.Block`](#uifimageblock) · [`UifImage.Part`](#uifimagepart) · [`UifImage.PartKind`](#uifimagepartkind) · [`UifImage.SourceKind`](#uifimagesourcekind) · [`UifWriter`](#uifwriter)
 
 #### `UifFormatDescriptor`
 
-MagicISO UIF (Universal Image Format) disc image. The `bbis` signature sits in the trailer, not at the start, so the image is found by its extension. Lists `metadata.ini` and `image.iso`. Read-only: no free tool writes UIF.
+MagicISO UIF (Universal Image Format) disc image. The `bbis` signature sits in the trailer, not at the start, so the image is found by its extension. An ISO image lists `metadata.ini` and `image.iso`; a mixed-mode image lists its raw image (.bin/.mdf/.img/.nrg) and the original descriptor (.cue/.mds/.ccd+.sub) under the names MagicISO stored. Password-protected images need the password. Creation writes a version-1 ISO image, optionally password-protected (WORM: no in-place edit).
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -6103,28 +6234,42 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `CreateFromStreams` | `void CreateFromStreams(Stream target, IEnumerable<StreamingArchiveInput> inputs, FormatCreateOptions options)` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes the one image file among the inputs (metadata.ini is skipped) as a version-1 ISO UIF. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
 #### `UifImage`
 
-A MagicISO UIF image. A 64-byte `bbis` trailer ends the file. It points at a `blhr` block table (zlib-compressed when flagged); each 24-byte entry places a run of sectors in the output and says how it is stored: copied, zero-filled or zlib-compressed. Layout in `docs/UIF-ON-DISK.md`. Only what real files proved is read. Version 1 and 2 images of type 8 (a plain ISO image) without encryption are read; LZMA-compressed version 3 images, mixed-mode images (type 9) and encrypted images are refused.
+A MagicISO UIF image. A 64-byte `bbis` trailer ends the file. It points at a `blhr` block table (zlib-compressed when flagged); each 24-byte entry places a run of sectors in the output and says how it is stored: copied, zero-filled or zlib-compressed. A mixed-mode image (type 9) follows the table with a `blms` track layout and a `blss` block holding the original cue/mds/ccd descriptor. A password-protected image puts a `bsdr` block (the DES-encrypted real trailer) in front of the table and DES-encrypts the table and every stored run. Layout in `docs/UIF-ON-DISK.md`. Only what real files proved is read: version 1 and 2, types 8 and 9 (from CUE, MDS, CCD or NRG), plain or password-protected. LZMA-compressed version 3/4 images and the two key-in-trailer encryptions are refused.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `UifImage` | `UifImage()` |  |
 | `EntrySize` | `const int EntrySize` |  |
+| `MaxPasswordLength` | `const int MaxPasswordLength` | MagicISO takes at most 31 password characters. |
+| `PasswordBlockSize` | `const int PasswordBlockSize` | The `bsdr` block: signature, size, then the 64-byte encrypted trailer. |
 | `TrailerSize` | `const int TrailerSize` |  |
 | `Blocks` | `IReadOnlyList<Block> Blocks { get; }` |  |
+| `Descriptor` | `byte[] Descriptor { get; }` | The original descriptor bytes (type 9; for CloneCD both lengths, the .ccd and the .sub). |
 | `Hash` | `byte[] Hash { get; }` |  |
 | `ImageType` | `ushort ImageType { get; }` |  |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | True when the image is password-protected (a `bsdr` block). |
 | `LastDiff` | `uint LastDiff { get; }` |  |
 | `Length` | `ulong Length { get; }` | Bytes of the image: all sectors, less the unused tail of the last one when the trailer says so. |
+| `NeedsPassword` | `bool NeedsPassword { get; }` | True when the image is protected and no password was given: only the trailer is known. |
+| `Parts` | `IReadOnlyList<Part> Parts { get; }` |  |
 | `SectorSize` | `uint SectorSize { get; }` |  |
 | `Sectors` | `uint Sectors { get; }` |  |
+| `Source` | `SourceKind Source { get; }` |  |
+| `StoredDescriptorName` | `string StoredDescriptorName { get; }` |  |
+| `StoredImageName` | `string StoredImageName { get; }` | The original image and descriptor names MagicISO stored (type 9), or null. |
+| `TrackLayout` | `byte[] TrackLayout { get; }` | The decoded `blms` track layout (type 9). |
 | `Version` | `ushort Version { get; }` |  |
 | `CopyTo` | `void CopyTo(Stream file, Stream output)` | Writes the image: every block decoded into place, sectors no block covers left as zeros. |
-| `Read` | `static UifImage Read(Stream file)` |  |
+| `PartBytes` | `byte[] PartBytes(Part part)` | The bytes of a descriptor or subchannel part. |
+| `PasswordKey` | `static byte[] PasswordKey(string password)` | The 8-byte DES key of a password: its first 31 bytes, zero-padded to 32, summed as four little-endian 64-bit words. |
+| `Read` | `static UifImage Read(Stream file, string password = null)` |  |
 | `RenderMetadata` | `string RenderMetadata()` |  |
 
 #### `UifImage.Block`
@@ -6141,6 +6286,49 @@ Implements `IEquatable<Block>`.
 | `Sectors` | `uint Sectors { get; init; }` |  |
 | `StoredSize` | `uint StoredSize { get; init; }` |  |
 | `Type` | `uint Type { get; init; }` |  |
+
+#### `UifImage.Part`
+
+One file the image decodes to.
+
+Implements `IEquatable<Part>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Part` | `Part(string Name, long Size, PartKind Kind)` | One file the image decodes to. |
+| `Kind` | `PartKind Kind { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+| `Size` | `long Size { get; init; }` |  |
+
+#### `UifImage.PartKind`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Image` | `0` |  |
+| `Descriptor` | `1` |  |
+| `Subchannel` | `2` |  |
+
+#### `UifImage.SourceKind`
+
+The image format a type-9 UIF was made from, as its `blss` block records it.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Iso` | `0` |  |
+| `Cue` | `1` |  |
+| `Mds` | `2` |  |
+| `Ccd` | `3` |  |
+| `Nrg` | `4` |  |
+
+#### `UifWriter`
+
+Writes a version-1, type-8 UIF (an ISO image) the way MagicISO 5.5 writes one: the image cut into 128-sector runs, all-zero sectors as zero-fill entries and everything else zlib-compressed, a zlib-compressed `blhr` table and a `bbis` trailer carrying the MD5 of everything before it. With a password the runs and the table are DES-encrypted and a `bsdr` block holds the encrypted trailer, as MagicISO's password protection does. uif2iso and MagicISO 5.5.281 both decode what this writes to the original image.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `RunSectors` | `const int RunSectors` | MagicISO starts a new run at every 128th sector. |
+| `SectorSize` | `const int SectorSize` |  |
+| `Write` | `static void Write(Stream output, Stream image, long length, string password = null)` | Compresses `length` bytes of `image` into a UIF at `output`. |
 
 ### Namespace `FileFormat.Vdi`
 
@@ -6791,7 +6979,7 @@ Represents a vmdk entry.
 
 VMware VMDK virtual disk (sparse extents with grain directories/tables). References: VMware, "Virtual Disk Format 5.0" technical note — the vendor VMDK specification`https://github.com/libyal/libvmdk` — libvmdk — open implementation with format documentation`https://en.wikipedia.org/wiki/VMDK` — Wikipedia overview
 
-Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveShrinkable`, `IFilesystemExtentMap`, `IFormatDescriptor`, `IPartitionEditable`, `IWipeEmpty`.
+Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveLayoutMap`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveShrinkable`, `IFilesystemExtentMap`, `IFormatDescriptor`, `IPartitionEditable`, `IRandomAccessBlockDeviceProvider`, `IWipeEmpty`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -6816,6 +7004,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `EnumerateLayout` | `IEnumerable<DefragBlockInfo> EnumerateLayout(Stream archive)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
+| `OpenBlockDevice` | `IRandomAccessBlockDevice OpenBlockDevice(Stream image, bool writable, bool leaveOpen = true)` | Exposes guest sectors through the shared block-device contract. All supported layouts are readable; only a validated, plain monolithic-sparse image can be written through the existing grain allocator. |
 | `OpenGuestDiskStream` | `Stream OpenGuestDiskStream(Stream image)` | Performs the open guest disk stream operation. |
 | `Remove` | `void Remove(Stream archive, string[] entryNames)` |  |
 | `Shrink` | `void Shrink(Stream input, Stream output)` |  |
@@ -7467,12 +7656,20 @@ Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `ApfsReader` | `ApfsReader(Stream main, Stream tier2, string password, bool leaveOpen = false)` | Opens a Fusion container from its main device and its tier-2 device. With `tier2` null, a main device opened from a file finds its tier-2 device beside it (`FindTier2Beside`). |
 | `ApfsReader` | `ApfsReader(Stream stream, bool leaveOpen = false)` | Initializes a new instance of `ApfsReader`. |
+| `ApfsReader` | `ApfsReader(Stream stream, string password, bool leaveOpen = false)` | Opens a container, unlocking a software-encrypted volume with `password`. |
+| `SnapshotFolder` | `const string SnapshotFolder` | Folder under which every snapshot's tree is listed, one sub-folder per snapshot name. |
 | `BlockSize` | `uint BlockSize { get; }` | Container block size from the superblock. |
 | `Entries` | `IReadOnlyList<ApfsEntry> Entries { get; }` | Gets the entries. |
+| `HasTier2` | `bool HasTier2 { get; }` | True when a Fusion container's tier-2 device was attached and is read. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | True when the volume is software-encrypted (and was unlocked to be read). |
+| `IsFusion` | `bool IsFusion { get; }` | True for a Fusion container (NX_INCOMPAT_FUSION): a fast main device and a tier-2 device. |
+| `Snapshots` | `IReadOnlyList<ValueTuple<string, ulong>> Snapshots { get; }` | The volume's snapshots, oldest first: name and the transaction they were taken at. |
 | `Dispose` | `void Dispose()` | Releases resources held by this instance. |
 | `ExtractTo` | `void ExtractTo(ApfsEntry entry, Stream destination)` | Copies an entry's bytes into `destination` a block at a time. An APFS file may be far larger than the byte[] `Extract` returns could hold. |
 | `Extract` | `byte[] Extract(ApfsEntry entry)` | Extracts a file's bytes: its data stream's extents in logical order (gaps and sparse extents read as zeros), or, for a transparently compressed file, the decoded decmpfs content. |
+| `FindTier2Beside` | `static string FindTier2Beside(string mainPath, ReadOnlySpan<byte> nxsb)` | The file beside `mainPath` that is the tier-2 device of the Fusion container whose superblock is `nxsb`, or null. Looks at no more than 256 files and reads one block of each. |
 
 #### `ApfsStructuralValidator`
 
@@ -7894,7 +8091,7 @@ Builds a fresh Atari 8-bit AtariDOS 2.x `.atr` disk image from scratch (WORM).
 
 ### Namespace `FileSystem.Axfs`
 
-[`AxfsEntry`](#axfsentry) · [`AxfsFormatDescriptor`](#axfsformatdescriptor) · [`AxfsReader`](#axfsreader)
+[`AxfsEntry`](#axfsentry) · [`AxfsFormatDescriptor`](#axfsformatdescriptor) · [`AxfsReader`](#axfsreader) · [`AxfsWriteNode`](#axfswritenode) · [`AxfsWriter`](#axfswriter)
 
 #### `AxfsEntry`
 
@@ -7919,7 +8116,7 @@ Implements `IEquatable<AxfsEntry>`.
 
 AXFS — the "Advanced XIP File System" for embedded Linux (Numonyx, 2008): a read-only, compressed, execute-in-place image. Magic `0x48A0E4CD` and the signature "Advanced XIP FS" at offset 0.
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -7936,6 +8133,7 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes an image of the inputs: directories 0755 and files 0644 unless the input's metadata carries a Unix mode, owner and group from the metadata or root. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
@@ -7958,6 +8156,32 @@ Reads an AXFS ("Advanced XIP File System") image as `mkfs.axfs` writes it: a big
 | `Version` | `ValueTuple<byte, byte, byte> Version { get; }` | Version as major.minor.sub. |
 | `CountNodes` | `ValueTuple<ulong, ulong, ulong> CountNodes()` | Distinct nodes the files and symlinks use, by kind (XIP, byte-aligned, compressed). |
 | `Extract` | `byte[] Extract(AxfsEntry entry)` | Returns a regular file's bytes, or a symlink's target bytes. |
+
+#### `AxfsWriteNode`
+
+A file (`Data`), symbolic link (`LinkTarget`) or directory (`Children`) to write into an AXFS image.
+
+Implements `IEquatable<AxfsWriteNode>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AxfsWriteNode` | `AxfsWriteNode(string Name, byte[] Data = null, IReadOnlyList<AxfsWriteNode> Children = null, string LinkTarget = null)` | A file (`Data`), symbolic link (`LinkTarget`) or directory (`Children`) to write into an AXFS image. |
+| `Children` | `IReadOnlyList<AxfsWriteNode> Children { get; init; }` | Directory contents. |
+| `Data` | `byte[] Data { get; init; }` | File contents. |
+| `Gid` | `uint Gid { get; init; }` | Group. |
+| `IsDirectory` | `bool IsDirectory { get; }` | True for a directory. |
+| `LinkTarget` | `string LinkTarget { get; init; }` | Symbolic-link target. |
+| `Name` | `string Name { get; init; }` | Entry name (UTF-8, no '/' or NUL); ignored for the root. |
+| `Permissions` | `int? Permissions { get; init; }` | Permission bits (`07777`); defaults to 0644 for files, 0755 for directories, 0777 for links. |
+| `Uid` | `uint Uid { get; init; }` | Owner. |
+
+#### `AxfsWriter`
+
+Writes AXFS 2.2 images the AXFS kernel driver mounts, laid out as `mkfs.axfs` lays them out (see `docs/AXFS-ON-DISK.md`, "Writing"): the superblock, then the 18 region descriptors from offset 264, then the byte tables packed back to back;an empty XIP region at the next page boundary, then the byte-aligned region, the compressed region and the strings, and the magic once more as the last four bytes the superblock's size covers; the file is padded to whole pages. Inodes are numbered breadth-first from the root (inode 0), each directory's children consecutive and sorted by name, and every file's pages take consecutive nodes in inode order. A page that zlib shrinks is its own cblock; any other is stored byte-aligned. Each byte table uses the fewest bytes per entry that hold its largest value.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Write` | `static void Write(Stream output, AxfsWriteNode root, ulong timestamp = 0)` | Writes `root` as a complete image. |
 
 ### Namespace `FileSystem.Bbc`
 
@@ -8135,11 +8359,14 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `MinTotalArchiveSize` | `long? MinTotalArchiveSize { get; }` | Gets the min total archive size. |
 | `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` | Gets the options schema. |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
+| `AddToVolume` | `void AddToVolume(IReadOnlyList<Stream> devices, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces files in place in a volume spread over `devices`, every member in any order, as `Add` does for one: data and nodes get as many copies, on different members, as the volume's replicas settings ask for. |
 | `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | True in-place add/replace. Unchanged file extents are not copied or relocated; new bytes go to free buckets and only bcachefs metadata is committed afterwards. |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs, ArchiveMutationOptions options)` | Adds or replaces files in a volume that may be encrypted: `Password` unwraps its key (a key stored in the clear needs none); new data is enciphered under fresh key versions. |
 | `AnalyzeLayout` | `LayoutAnalysis AnalyzeLayout(Stream image)` | bcachefs' allocation unit is fixed for this profile, so optimize means choosing a better extent placement; there is no fictional smaller bucket size to propose. |
 | `CanAccept` | `bool CanAccept(ArchiveInputInfo input, out string reason)` | Performs the can accept operation. |
 | `CreateFromStreams` | `void CreateFromStreams(Stream output, IEnumerable<StreamingArchiveInput> inputs, FormatCreateOptions options)` | Performs the create from streams operation. |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Performs the create operation. |
+| `DefragmentVolume` | `void DefragmentVolume(IReadOnlyList<Stream> devices, DefragOptions options)` | Defragments a volume spread over `devices`: every file's data laid down again, file after file, at the front (`ConsolidateAtStart`) or back (`ConsolidateAtEnd`) of the members' data areas, member 0 filled first, with the volume's copies on different members. A volume of one member gets the single-device pass (`Defragment`) with all its modes. |
 | `Defragment` | `void Defragment(Stream archive)` | Performs the defragment operation. |
 | `Defragment` | `void Defragment(Stream archive, DefragOptions options)` | Runs the bcachefs-specific offline relocation engine. It operates from the physical bucket map, may COW-relocate metadata according to the requested metadata zone/interleave policy, then moves data around the resulting live metadata barriers and republishes allocation metadata from the final map. There is no extract/re-create fallback. |
 | `EnumerateExtents` | `IEnumerable<DefragBlockInfo> EnumerateExtents(Stream image)` | Enumerates the extents. |
@@ -8147,9 +8374,12 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
 | `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` | Performs the open entry operation. |
+| `OpenVolume` | `BcacheFsReader OpenVolume(IReadOnlyList<Stream> devices)` | Opens a volume spread over several member `devices` (every image `bcachefs format` was given, in any order) for reading. |
 | `PatchInPlace` | `void PatchInPlace(Stream image, LayoutPatch patch)` | Performs the patch in place operation. |
 | `RebuildStreaming` | `void RebuildStreaming(Stream source, Stream target, LayoutRebuildOptions options)` | Structural optimize contract. When source and target are the same stream the operation is genuinely in-place. A distinct target necessarily receives one copy first, then the exact same in-place optimizer runs on that target. |
+| `RemoveFromVolume` | `void RemoveFromVolume(IReadOnlyList<Stream> devices, string[] entryNames)` | Removes files and directories in place from a volume spread over `devices`. |
 | `Remove` | `void Remove(Stream archive, string[] entryNames)` | True in-place remove/purge. Metadata keys are removed in the metadata zone and the old user extents are overwritten with zeroes after the new roots are live. |
+| `Remove` | `void Remove(Stream archive, string[] entryNames, ArchiveMutationOptions options)` | Removes entries from a volume that may be encrypted (see the Add overload for the password). |
 | `Shrink` | `void Shrink(Stream input, Stream output)` | Rebuilds the volume tightly around its content. The generic default writes the derived entries back as ordinary files, so the rebuilt volume lists more than the original did and the round-trip guard refuses it — leaving an oversized image at its original size. |
 | `WipeUnusedSpace` | `long WipeUnusedSpace(Stream image, bool wipeClusterTips = true, bool wipeDeletedEntries = true)` | Wipe/clean support: zero every unused byte plus optional final-extent slack, while preserving every live file and the image size. |
 
@@ -8161,12 +8391,16 @@ Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `BcacheFsReader` | `BcacheFsReader(IReadOnlyList<Stream> devices, bool leaveOpen = true)` | Opens a volume spread over several member `devices`, in any order: each says which member it is. A file's bytes are read from the first member holding a copy that was supplied. |
 | `BcacheFsReader` | `BcacheFsReader(Stream stream, bool leaveOpen = true)` | Initializes a new instance of `BcacheFsReader`. |
+| `BcacheFsReader` | `BcacheFsReader(Stream stream, string passphrase, bool leaveOpen = true)` | Initializes a new instance of `BcacheFsReader` for a volume that may be encrypted: `passphrase` unwraps its key when the key is wrapped (a volume formatted without a passphrase needs none). |
 | `Directories` | `IReadOnlyList<string> Directories { get; }` | Directories the volume holds, by full path. |
+| `Encrypted` | `bool Encrypted { get; }` | True when the volume is encrypted (and was unlocked, when `Valid`). |
 | `Entries` | `IReadOnlyList<Entry> Entries { get; }` | Every file and symbolic link the volume holds, by full path. |
 | `ExtendedAttributes` | `IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>> ExtendedAttributes { get; }` | Extended attributes, by the full path of the file, link or directory that carries them (the empty path is the root), each by its full name such as `user.comment`. Nodes without any are absent. |
 | `Label` | `string Label { get; }` | The label the superblock carries. |
 | `Length` | `long Length { get; }` | The volume's length in bytes. |
+| `NeedsPassphrase` | `bool NeedsPassphrase { get; }` | True when the volume's key is wrapped by a passphrase that was not given or did not fit. |
 | `Status` | `string Status { get; }` | Why the volume did not read, when it did not. |
 | `Valid` | `bool Valid { get; }` | True when the volume's superblock and b-tree roots read as they should. |
 | `Dispose` | `void Dispose()` | Releases resources held by this instance. |
@@ -8200,6 +8434,7 @@ Implements `IEquatable<Extent>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Extent` | `Extent(long FirstSector, int Sectors, long FileOffset)` | One run of sectors belonging to a file. |
+| `Device` | `byte Device { get; init; }` | The member device the bytes are read from: the first one holding a copy. |
 | `FileOffset` | `long FileOffset { get; init; }` | Which byte of the file it begins at. |
 | `FirstSector` | `long FirstSector { get; init; }` | Where its live data starts on the device. |
 | `Sectors` | `int Sectors { get; init; }` | How long it is. |
@@ -8219,6 +8454,7 @@ Writes a bcachefs volume: a superblock, the b-trees that describe the files, and
 | `AddStreamingFile` | `void AddStreamingFile(string name, long size, Func<Stream> openStream, ArchiveEntryMetadata metadata = null)` | Adds a file whose bytes are read as the volume is written. |
 | `AddSymlink` | `void AddSymlink(string name, string target)` | Adds a symbolic link pointing at `target`. |
 | `EstimateSize` | `static long EstimateSize(IEnumerable<long> fileSizes)` | The smallest volume that holds `fileSizes`: the superblock slots, the journal, the b-tree reservation, the file data, and the slot at the tail. |
+| `SetEncryption` | `void SetEncryption(string passphrase, bool wideMacs = false)` | Encrypts the volume as `bcachefs format --encrypted` does: a random 256-bit master key, every b-tree node, the journal entry and every extent enciphered with ChaCha20 and authenticated with Poly1305. With a `passphrase` the key is wrapped by its scrypt-derived key (N 2^14, r 8, p 16, as the tools choose); without one it is stored in the clear (`--no_passphrase`), which still encrypts everything else. |
 | `SetImageSize` | `void SetImageSize(long bytes)` | Sets the total volume size in bytes. |
 | `SetInternalUuid` | `void SetInternalUuid(Guid uuid)` | Overrides the internal UUID, which is also what the metadata magic is derived from. |
 | `SetLabel` | `void SetLabel(string label)` | Sets the volume label; it is truncated into the superblock's 32-byte field. |
@@ -8736,7 +8972,7 @@ Implements `IDisposable`.
 
 ### Namespace `FileSystem.Chfs`
 
-[`ChfsEntry`](#chfsentry) · [`ChfsFormatDescriptor`](#chfsformatdescriptor) · [`ChfsReader`](#chfsreader)
+[`ChfsEntry`](#chfsentry) · [`ChfsFormatDescriptor`](#chfsformatdescriptor) · [`ChfsGeometry`](#chfsgeometry) · [`ChfsReader`](#chfsreader) · [`ChfsWriteNode`](#chfswritenode) · [`ChfsWriter`](#chfswriter)
 
 #### `ChfsEntry`
 
@@ -8747,6 +8983,8 @@ Implements `IEquatable<ChfsEntry>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `ChfsEntry` | `ChfsEntry(string Path, ulong Vno, uint Mode, uint Uid, uint Gid, uint MTime, byte[] Data)` | One vnode of a CHFS image, after replaying its nodes. |
+| `ATime` | `uint ATime { get; init; }` | Access time (UNIX seconds). |
+| `CTime` | `uint CTime { get; init; }` | Status-change time (UNIX seconds). |
 | `Data` | `byte[] Data { get; init; }` | Contents (files), target (symlinks) or device number (device nodes). |
 | `Gid` | `uint Gid { get; init; }` | The node's gid field. |
 | `IsDirectory` | `bool IsDirectory { get; }` |  |
@@ -8755,6 +8993,7 @@ Implements `IEquatable<ChfsEntry>`.
 | `MTime` | `uint MTime { get; init; }` | Modification time (UNIX seconds). |
 | `Mode` | `uint Mode { get; init; }` | Unix mode word. |
 | `Path` | `string Path { get; init; }` | Slash-separated path from the root (vnode 2). |
+| `Size` | `uint Size { get; init; }` | The size the vnode records (for a directory, whatever its writer put there). |
 | `Uid` | `uint Uid { get; init; }` | The node's uid field. |
 | `Vno` | `ulong Vno { get; init; }` | Vnode number. |
 
@@ -8762,7 +9001,7 @@ Implements `IEquatable<ChfsEntry>`.
 
 CHFS — NetBSD's Chip File System for raw NOR and NAND flash. An image starts with the erase-counter header magic "RDES" (`0x53454452`).
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -8779,10 +9018,27 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces files by laying the image out again with the same geometry. Everything the image holds is kept: names, contents, modes, owners, the three times, link targets, device numbers, directory sizes and each eraseblock's erase count. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a NAND image with `makefs`'s default geometry (2 KiB pages, 128 KiB eraseblocks, the geometry of NetBSD's `nandemulator(4)`): directories 0755 and files 0644 unless the input carries a Unix mode, owner and group from the input (root otherwise), and each input's modification time as its access, modification and change time. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 | `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` |  |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes files or whole directories by laying the image out again (see `Add`). |
+
+#### `ChfsGeometry`
+
+The flash an image is laid out for.
+
+Implements `IEquatable<ChfsGeometry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ChfsGeometry` | `ChfsGeometry(int PageSize, int EraseBlockSize, bool Nand)` | The flash an image is laid out for. |
+| `Default` | `static ChfsGeometry Default { get; }` | `makefs -t chfs`'s defaults, and the geometry of NetBSD's `nandemulator(4)`: NAND, 2 KiB pages, 128 KiB eraseblocks. |
+| `EraseBlockSize` | `int EraseBlockSize { get; init; }` | Eraseblock size. |
+| `Nand` | `bool Nand { get; init; }` | True for NAND eraseblock headers (with a serial), false for NOR. |
+| `PageSize` | `int PageSize { get; init; }` | Flash page size: the eraseblock header sits one page in, and nodes start two pages in. |
 
 #### `ChfsReader`
 
@@ -8800,8 +9056,39 @@ Reads CHFS (NetBSD's Chip File System for raw NOR/NAND flash) images as NetBSD's
 | `TypeVnode` | `const ushort TypeVnode` |  |
 | `Entries` | `IReadOnlyList<ChfsEntry> Entries { get; }` | Every vnode below the root, parents before children. |
 | `EraseBlockSize` | `int EraseBlockSize { get; }` | Eraseblock size, from the distance between erase-counter headers. |
+| `EraseCounts` | `IReadOnlyList<uint> EraseCounts { get; }` | Each eraseblock's erase count, in image order (0 for an erased block). |
 | `IsNand` | `bool IsNand { get; }` | True when the eraseblock headers are the 16-byte NAND form (with a serial). |
 | `PageSize` | `int PageSize { get; }` | Page size: where each eraseblock's second header starts. |
+
+#### `ChfsWriteNode`
+
+One vnode to write: a directory (with children), a regular file, a symbolic link or a device node.
+
+Implements `IEquatable<ChfsWriteNode>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ChfsWriteNode` | `ChfsWriteNode(string Name, uint Mode)` | One vnode to write: a directory (with children), a regular file, a symbolic link or a device node. |
+| `ATime` | `uint ATime { get; init; }` | Gets the access time (UNIX seconds). |
+| `CTime` | `uint CTime { get; init; }` | Gets the status-change time (UNIX seconds). |
+| `Children` | `IReadOnlyList<ChfsWriteNode> Children { get; init; }` | Gets a directory's entries; they are written sorted by name, as `makefs` does. |
+| `Data` | `byte[] Data { get; init; }` | Gets the file contents, the link target or a device node's device number. |
+| `DirectorySize` | `uint DirectorySize { get; init; }` | Gets the size a directory's vnode records (`makefs` copies the source directory's size; FFS reports 512). |
+| `Gid` | `uint Gid { get; init; }` | Gets the value stored in the vnode's gid field. |
+| `MTime` | `uint MTime { get; init; }` | Gets the modification time (UNIX seconds). |
+| `Mode` | `uint Mode { get; init; }` | The Unix mode word, file type included (0x4000 directory, 0x8000 file, 0xA000 symlink, …). |
+| `Name` | `string Name { get; init; }` | The name in its parent directory (1 to 255 UTF-8 bytes, no '/'); ignored for the root. |
+| `Uid` | `uint Uid { get; init; }` | Gets the value stored in the vnode's uid field. |
+
+#### `ChfsWriter`
+
+Writes CHFS images as NetBSD's `makefs -t chfs` lays them out (docs/CHFS-ON-DISK.md): every eraseblock opens with an erase-counter page and an eraseblock-header page, then each directory's entries in name order get a vnode node, a directory-entry node and (for anything but a directory) data nodes; subdirectories follow, depth first. A node that does not fit in the rest of an eraseblock starts the next one; gaps are 0xFF (erased flash).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultDataNodeSize` | `const int DefaultDataNodeSize` | The largest data node the writer emits by default: the kernel's 4 KiB block, which is how long the data nodes the kernel writes are. NetBSD 9.5 reads back files cut into smaller nodes wrongly (see docs/CHFS-ON-DISK.md); `makefs` cuts at the page size. |
+| `DefaultDirectorySize` | `const uint DefaultDirectorySize` | The directory size `makefs` records for a directory on FFS. |
+| `Write` | `static void Write(Stream output, ChfsWriteNode root, ChfsGeometry? geometry = null, IReadOnlyList<uint> eraseCounts = null, int dataNodeSize = 4096)` | Writes the image of the tree under `root`. |
 
 ### Namespace `FileSystem.Coherent`
 
@@ -10030,7 +10317,16 @@ Builds a Commodore 1581 D81 disk image from a set of files, filling in the heade
 
 ### Namespace `FileSystem.DoubleSpace`
 
-[`DoubleSpaceEntry`](#doublespaceentry) · [`DoubleSpaceFormatDescriptor`](#doublespaceformatdescriptor) · [`DoubleSpaceReader`](#doublespacereader) · [`DriveSpaceFormatDescriptor`](#drivespaceformatdescriptor) · [`GenuineCvfReader`](#genuinecvfreader) · [`GenuineCvfWriter`](#genuinecvfwriter)
+[`CvfV2Container`](#cvfv2container) · [`DoubleSpaceEntry`](#doublespaceentry) · [`DoubleSpaceFormatDescriptor`](#doublespaceformatdescriptor) · [`DoubleSpaceReader`](#doublespacereader) · [`DriveSpaceFormatDescriptor`](#drivespaceformatdescriptor) · [`GenuineCvfReader`](#genuinecvfreader) · [`GenuineCvfWriter`](#genuinecvfwriter)
+
+#### `CvfV2Container`
+
+The two version-2 compressed volume files of MS-DOS 6.x, told apart by the MDBPB's OEM name and CVF version (word at 0x33); the layout is otherwise the same.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `DriveSpace` | `0` | DriveSpace (MS-DOS 6.22): `MSDBL6.0`, version 2. |
+| `DoubleSpace` | `1` | DoubleSpace (MS-DOS 6.0 / 6.2): `MSDSP6.0`, version 0. |
 
 #### `DoubleSpaceEntry`
 
@@ -10045,7 +10341,7 @@ Represents a double space entry.
 
 #### `DoubleSpaceFormatDescriptor`
 
-Microsoft DoubleSpace compressed volume file (MS-DOS 6.0 / 6.2): the real `MSDBL6.0` container — MDBPB, MDFAT, BitFAT and an inner FAT12 volume whose clusters are stored or compressed per cluster. Volumes are created with DoubleSpace's own DS-0-x clusters, in the layout the independent dmsdos driver mounts ("drivespace CVF version 2"); DS and JM clusters are read (a DoubleSpace volume later used by DriveSpace may hold both); edits rebuild the volume, keeping its codec. References: `docs/CVF-CODECS-ON-DISK.md` — the cluster codecs, measured against dmsdosMicrosoft MS-DOS 6 documentation (DoubleSpace chapter) — original vendor description of the compressed volume file`https://en.wikipedia.org/wiki/DriveSpace` — overview of DoubleSpace and its successors
+Microsoft DoubleSpace compressed volume file (MS-DOS 6.0 / 6.2): the real `MSDSP6.0` container (version 0) — MDBPB, MDFAT, BitFAT and an inner FAT12 volume whose clusters are stored or compressed per cluster. Volumes are created with DoubleSpace's own DS-0-x clusters, in the layout the independent dmsdos driver mounts ("drivespace CVF version 2"); DS and JM clusters are read (a DoubleSpace volume later used by DriveSpace may hold both); edits rebuild the volume, keeping its codec. References: `docs/CVF-CODECS-ON-DISK.md` — the cluster codecs, measured against dmsdosMicrosoft MS-DOS 6 documentation (DoubleSpace chapter) — original vendor description of the compressed volume file`https://en.wikipedia.org/wiki/DriveSpace` — overview of DoubleSpace and its successors
 
 Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveShrinkable`, `IFormatDescriptor`, `IFormatOptionsSchema`, `ILayoutOptimizable`, `IWipeEmpty`.
 
@@ -10076,7 +10372,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 
 #### `DoubleSpaceReader`
 
-Reads a real MS-DOS 6.x DoubleSpace / DriveSpace compressed volume file (OEM name `MSDBL6.0` or `MSDBL6.2`) — the general reader behind `GenuineCvfReader`, used for real volumes whose geometry or directory tree the latter does not cover (subdirectories, long file names, other cluster sizes). The MDBPB at sector 0 points (word at 0x27) to the embedded inner FAT12 volume, whose boot sector carries the same `MSDBL` name; the MDFAT (sector word at 0x24 plus one, index base word at 0x2D) maps each inner cluster to its physical run. A stored run is read verbatim, a compressed one is decoded by `CvfLzCodec` from its method header.
+Reads a real MS-DOS 6.x DoubleSpace / DriveSpace compressed volume file (OEM name `MSDSP6.0`, as DoubleSpace writes it, or `MSDBL6.0` / `MSDBL6.2`) — the general reader behind `GenuineCvfReader`, used for real volumes whose geometry or directory tree the latter does not cover (subdirectories, long file names, other cluster sizes). The MDBPB at sector 0 points (word at 0x27) to the embedded inner FAT12 volume, whose boot sector carries the same `MSDSP` / `MSDBL` name; the MDFAT (sector word at 0x24 plus one, index base word at 0x2D) maps each inner cluster to its physical run. A stored run is read verbatim, a compressed one is decoded by `CvfLzCodec` from its method header.
 
 Implements `IDisposable`.
 
@@ -10084,7 +10380,7 @@ Implements `IDisposable`.
 | --- | --- | --- |
 | `DoubleSpaceReader` | `DoubleSpaceReader(Stream stream, bool leaveOpen = false)` | Initializes a new instance of `DoubleSpaceReader`. |
 | `Entries` | `IReadOnlyList<DoubleSpaceEntry> Entries { get; }` | Gets the entries. |
-| `Signature` | `string Signature { get; }` | OEM name in the MDBPB: `MSDBL6.0` or `MSDBL6.2`. |
+| `Signature` | `string Signature { get; }` | OEM name in the MDBPB: `MSDSP6.0`, `MSDBL6.0` or `MSDBL6.2`. |
 | `Dispose` | `void Dispose()` | Releases resources held by this instance. |
 | `Extract` | `byte[] Extract(DoubleSpaceEntry entry)` | Extracts file data: walks the inner FAT chain from the file's first cluster and resolves each cluster through the MDFAT to its stored or compressed run. |
 
@@ -10135,13 +10431,14 @@ Implements `IDisposable`.
 
 #### `GenuineCvfWriter`
 
-Builds a genuine MS-DOS DoubleSpace/DriveSpace Compressed Volume File (CVF) in the on-disk shape a real DoubleSpace/DriveSpace driver mounts — verified by the independent GPL `dmsdos` driver (the Linux DoubleSpace/DriveSpace/Stacker driver): it mounts this writer's output, lists the inner directory, and reads every file back byte-exact (detected as "drivespace CVF version 2"). The writer reproduces the real `MSDBL6.0` container: Sector 0 — MDBPB: standard BPB (512 B/sector, 16 sec/cluster, 16 reserved, 1 FAT, 512 root entries, 128-sector FAT) plus the DoubleSpace geometry substructure (inner-volume base sector @0x27, root @0x29, first-data @0x2B, MDFAT index offset @0x2D, MDFAT-start-1 @0x24).Sector 130 — MDFAT: one little-endian u32 per inner-volume cluster at `(0x24+1)*512 + (0x2D + cluster)*4`; physical sector = `(entry & 0x1FFFFF) + 1`; stored clusters carry the run-length flag bits (0xFFC0… full, 0xC000… final).Sector 417 (inner base) — a complete FAT12 volume (boot, FAT, root directory, data) laid out contiguously; clusters are stored verbatim (no compression), which the driver reads transparently. The fixed geometry matches a ~557 KB compressed volume; files must fit the inner FAT12 data area (≈ 69 clusters of 8 KB).
+Builds a genuine MS-DOS DoubleSpace/DriveSpace Compressed Volume File (CVF) in the on-disk shape a real DoubleSpace/DriveSpace driver mounts — verified by the independent GPL `dmsdos` driver (the Linux DoubleSpace/DriveSpace/Stacker driver): it mounts this writer's output, lists the inner directory, and reads every file back byte-exact (detected as "drivespace CVF version 2"). The writer reproduces the real container — `MSDSP6.0` version 0 as DoubleSpace writes it, `MSDBL6.0` version 2 as DriveSpace does (`Container`): Sector 0 — MDBPB: standard BPB (512 B/sector, 16 sec/cluster, 28 reserved, 1 FAT, 512 root entries, 132-sector FAT) plus the DoubleSpace geometry substructure (inner-volume base sector @0x27, root @0x29, first-data @0x2B, MDFAT index offset @0x2D, MDFAT-start-1 @0x24) and the size-tier words a driver-created volume carries.Sectors 1–133 — BitFAT: one bit per physical sector of the cluster heap.Sector 134 — MDFAT: one little-endian u32 per inner-volume cluster at `(0x24+1)*512 + (0x2D + cluster)*4`; physical sector = `(entry & 0x1FFFFF) + 1`.Sector 429 (inner base) — the inner FAT12 volume's boot sector, FAT and root directory; the cluster heap follows two sectors after them. Files must fit the inner FAT12 volume (at most 4080 clusters of 8 KB).
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `GenuineCvfWriter` | `GenuineCvfWriter()` |  |
 | `CompressionLevel` | `int CompressionLevel { get; init; }` | Codec effort (search depth). Higher = better ratio, slower. |
 | `CompressionMethod` | `CvfLzMethod CompressionMethod { get; init; }` | Per-cluster compression codec: Stored (default), DS (DoubleSpace DS-0-0) or JM (DriveSpace JM-0-0). Anything else is refused by `Build`. |
+| `Container` | `CvfV2Container Container { get; init; }` | Which product's container is written: its OEM name and CVF version. |
 | `ForceCompress` | `bool ForceCompress { get; init; }` | Keep a compressed cluster even if it does not shrink (auto-best off). |
 | `Timestamp` | `DateTime Timestamp { get; init; }` | Creation/modification timestamp stamped on every file entry. Default (before 1980) leaves the FAT date/time fields zero. |
 | `VolumeLabel` | `string VolumeLabel { get; init; }` | Optional inner-volume label (≤11 chars). Empty = no label entry. |
@@ -10311,7 +10608,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 
 #### `GenuineDvr3Reader`
 
-Reads a genuine Microsoft DriveSpace 3 CVF — the real `MSDBL6.0`-family layout that `GenuineDvr3Writer` emits and that the independent `dmsdos` driver mounts. This is the read half of the genuine DriveSpace 3 round trip; together with the driver-proven writer it gives a full read/write path over the genuine on-disk format. Layout (little-endian): MDBPB at sector 0 carries the BPB plus the CVF geometry substructure — inner-volume base sector @0x27, MDFAT start @0x24, cluster index base @0x2D, root-dir offset @0x29; sectors/cluster @0x0D = 64; version_flag @0x33 = 3. The inner FAT16 volume lives at the base sector; file data clusters are located through the 5-byte DRVSP3 MDFAT (102 entries per sector + 2 pad bytes). Stored clusters (MDFAT flags = used + uncompressed) are read verbatim; the inner directory's file size truncates the tail.
+Reads a genuine Microsoft DriveSpace 3 CVF — the real `MSDBL6.0`-family layout that `GenuineDvr3Writer` emits and that the independent `dmsdos` driver mounts. This is the read half of the genuine DriveSpace 3 round trip; together with the driver-proven writer it gives a full read/write path over the genuine on-disk format. Layout (little-endian): MDBPB at sector 0 carries the BPB plus the CVF geometry substructure — inner-volume base sector @0x27, MDFAT start @0x24, cluster index base @0x2D, root-dir offset @0x29; sectors/cluster @0x0D = 64. The inner FAT16 volume lives at the base sector; file data clusters are located through the 5-byte DRVSP3 MDFAT (102 entries per sector + 2 pad bytes). Stored clusters (MDFAT flags = used + uncompressed) are read verbatim; the inner directory's file size truncates the tail.
 
 Implements `IDisposable`.
 
@@ -10325,7 +10622,7 @@ Implements `IDisposable`.
 
 #### `GenuineDvr3Writer`
 
-Builds a genuine Microsoft DriveSpace 3 Compressed Volume File (CVF) — the on-disk shape a real DriveSpace 3 driver mounts, verified by the independent GPL `dmsdos` driver (the Linux DoubleSpace/DriveSpace/Stacker driver), which detects this writer's output as "drivespace 3 CVF", mounts it, lists the inner directory and reads every file back byte-exact. DriveSpace 3 is a member of the DOS `MSDBL6.0` CVF family: the same container as `GenuineCvfWriter`, but distinguished by `64` sectors per cluster (32 KB clusters, boot byte 13), a `version_flag = 3` (boot byte 51) and a 5-byte-per-entry MDFAT (102 entries per sector plus 2 pad bytes) instead of the 4-byte v2 entry. Clusters are stored uncompressed (MDFAT flags = 3: used + uncompressed) and identity-mapped through the MDFAT; the inner volume is FAT16. Inner-directory file sizes truncate each cluster's tail, so we store every cluster as a full 64-sector run with the unused tail zero-padded.
+Builds a genuine Microsoft DriveSpace 3 Compressed Volume File (CVF) in the layout Windows 98's DriveSpace 3 creates — the real driver and the independent `dmsdos` driver both mount it and read every file back byte-exact. DriveSpace 3 is a member of the DOS `MSDBL6.0` CVF family: the same container as `GenuineCvfWriter`, but with `64` sectors per cluster (32 KB clusters), an MDBPB extended to 0x47 (jump `EB 6E`), a 5-byte-per-entry MDFAT (102 entries per sector plus 2 pad bytes) and an inner FAT16 volume sized for the 2 GB maximum. The system area (BitFAT, MDFAT, inner boot sector, FAT, root directory) has the fixed geometry a created volume carries whatever its size; see `FileSystem.DriveSpace3/FORMAT-NOTES.md`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -11799,7 +12096,7 @@ Formats FLEX disks the way NEWDISK does and edits them the way the File Manageme
 
 ### Namespace `FileSystem.Fossil`
 
-[`FossilEntry`](#fossilentry) · [`FossilFormatDescriptor`](#fossilformatdescriptor) · [`FossilReader`](#fossilreader) · [`FossilSourceEntry`](#fossilsourceentry)
+[`FossilEntry`](#fossilentry) · [`FossilFormatDescriptor`](#fossilformatdescriptor) · [`FossilReader`](#fossilreader) · [`FossilSourceEntry`](#fossilsourceentry) · [`FossilWriteNode`](#fossilwritenode) · [`FossilWriter`](#fossilwriter) · [`VentiArenaStore`](#ventiarenastore) · [`VentiClump`](#venticlump) · [`VentiFormatDescriptor`](#ventiformatdescriptor) · [`VentiType`](#ventitype)
 
 #### `FossilEntry`
 
@@ -11823,7 +12120,7 @@ Implements `IEquatable<FossilEntry>`.
 
 Fossil — the Plan 9 file server's on-disk format (Quinlan, McKie, Cox, 2002), as plan9port's `flfmt` and `fossil` write it. Header magic `0x3776ae89` at 128 KiB.
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -11840,6 +12137,7 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a volume (8 KiB blocks) whose `active` tree holds the inputs: directories 0775, files 0664, owner `adm`, each input's modification time. A leading `active/` in the names is taken as the tree's root, so a volume listed by this descriptor writes back alike. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
@@ -11847,11 +12145,12 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 #### `FossilReader`
 
-Reads a Fossil volume (Plan 9's file server, as `flfmt` lays it out and the `fossil` server writes it): header at 128 KiB, superblock, label and data partitions; files are trees of local blocks addressed by their block number. Blocks already archived to Venti are refused — this reader has no Venti. See `docs/FOSSIL-ON-DISK.md`.
+Reads a Fossil volume (Plan 9's file server, as `flfmt` lays it out and the `fossil` server writes it): header at 128 KiB, superblock, label and data partitions; files are trees of local blocks addressed by their block number. Blocks already archived to Venti are read from a `VentiArenaStore` when one is given and refused otherwise. The same tree format is what `vac` stores in Venti, so a vac root score opens through `OpenVac`. See `docs/FOSSIL-ON-DISK.md`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `FossilReader` | `FossilReader(Stream stream)` | Opens a Fossil volume; throws `InvalidDataException` for anything it cannot read faithfully. |
+| `FossilReader` | `FossilReader(Stream stream, VentiArenaStore venti)` | Opens a Fossil volume whose archived blocks are fetched from `venti`; without one they are refused. |
 | `DirMagic` | `const uint DirMagic` |  |
 | `EntrySize` | `const int EntrySize` |  |
 | `HeaderMagic` | `const uint HeaderMagic` |  |
@@ -11870,7 +12169,8 @@ Reads a Fossil volume (Plan 9's file server, as `flfmt` lays it out and the `fos
 | `Entries` | `IReadOnlyList<FossilEntry> Entries { get; }` | Every file and directory, parents first. |
 | `Epochs` | `ValueTuple<uint, uint> Epochs { get; }` | Superblock epochs. |
 | `Name` | `string Name { get; }` | Superblock name (the volume label). |
-| `Extract` | `byte[] Extract(FossilEntry entry)` | Reads a file's bytes; refuses blocks that are not local or lie outside the data partition. |
+| `Extract` | `byte[] Extract(FossilEntry entry)` | Reads a file's bytes; refuses blocks that are neither local nor in the given Venti, or lie outside the data partition. |
+| `OpenVac` | `static FossilReader OpenVac(VentiArenaStore venti, ReadOnlySpan<byte> rootScore)` | Opens the tree a vac root names (plan9port's `vac`, or a Fossil archive): the root block's score leads to three entries — the root directory's entry stream, its meta stream and the meta block naming the root (vac's `vacfsopenscore` and `_vacfileroot`). |
 
 #### `FossilSourceEntry`
 
@@ -11880,7 +12180,7 @@ Implements `IEquatable<FossilSourceEntry>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `FossilSourceEntry` | `FossilSourceEntry(uint Gen, ushort PSize, ushort DSize, byte Flags, byte Depth, long Size, uint Address, bool IsLocal, bool IsZero, uint Tag, uint Snap)` | A source ("stream") entry as stored in a directory block (40 bytes). |
+| `FossilSourceEntry` | `FossilSourceEntry(uint Gen, ushort PSize, ushort DSize, byte Flags, byte Depth, long Size, uint Address, bool IsLocal, bool IsZero, uint Tag, uint Snap, byte[] Score = null)` | A source ("stream") entry as stored in a directory block (40 bytes). |
 | `Address` | `uint Address { get; init; }` |  |
 | `DSize` | `ushort DSize { get; init; }` |  |
 | `Depth` | `byte Depth { get; init; }` |  |
@@ -11891,9 +12191,118 @@ Implements `IEquatable<FossilSourceEntry>`.
 | `IsLocal` | `bool IsLocal { get; init; }` |  |
 | `IsZero` | `bool IsZero { get; init; }` |  |
 | `PSize` | `ushort PSize { get; init; }` |  |
+| `Score` | `byte[] Score { get; init; }` |  |
 | `Size` | `long Size { get; init; }` |  |
 | `Snap` | `uint Snap { get; init; }` |  |
 | `Tag` | `uint Tag { get; init; }` |  |
+
+#### `FossilWriteNode`
+
+A file or directory to write into a Fossil volume's active tree.
+
+Implements `IEquatable<FossilWriteNode>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FossilWriteNode` | `FossilWriteNode(string Name, bool IsDirectory)` | A file or directory to write into a Fossil volume's active tree. |
+| `Children` | `IReadOnlyList<FossilWriteNode> Children { get; init; }` | Gets a directory's entries. |
+| `Data` | `byte[] Data { get; init; }` | Gets the file contents (ignored for a directory). |
+| `IsDirectory` | `bool IsDirectory { get; init; }` | Whether this is a directory. |
+| `MTime` | `uint MTime { get; init; }` | Gets the modification time, also used as the change and access time (UNIX seconds). |
+| `Name` | `string Name { get; init; }` | The path element (UTF-8, 1 to 255 bytes, no '/'). |
+| `Owner` | `string Owner { get; init; }` | Gets the owner (and group and last modifier). |
+| `Permissions` | `uint Permissions { get; init; }` | Gets the permission bits (Plan 9 rwx for owner, group and other). |
+
+#### `FossilWriter`
+
+Writes a Fossil volume as plan9port's `flfmt` formats it and its `fossil` server lays out files: the 128 KiB gap, the header, the superblock, the label partition and the data partition. Every block lives locally (no Venti) in epoch 1. The Fossil root holds `active`, `archive` and `snapshot`; the given tree is `active`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultBlockSize` | `const int DefaultBlockSize` | The block size `flfmt` uses by default. |
+| `Write` | `static void Write(Stream output, IReadOnlyList<FossilWriteNode> active, int blockSize = 8192, uint time = 0, string label = "main")` | Writes a volume whose active tree holds `active`. |
+
+#### `VentiArenaStore`
+
+Reads blocks out of a Venti arena partition (as `fmtarenas` lays it out and the `venti` server fills it): the partition header at 256 KiB, the arena map, and in each arena a log of clumps (header + data, whack-compressed or plain) found by their SHA-1 score. The index sections are not needed: every arena's clump log is scanned once.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `VentiArenaStore` | `VentiArenaStore(Stream stream)` | Opens an arena partition and indexes its clump logs. |
+| `ArenaHeadMagic` | `const uint ArenaHeadMagic` |  |
+| `ArenaMagic` | `const uint ArenaMagic` |  |
+| `ArenaPartMagic` | `const uint ArenaPartMagic` |  |
+| `ClumpSize` | `const int ClumpSize` |  |
+| `HeadSize` | `const int HeadSize` |  |
+| `MaxLump` | `const int MaxLump` |  |
+| `OldClumpMagic` | `const uint OldClumpMagic` |  |
+| `PartBlank` | `const int PartBlank` |  |
+| `ScoreSize` | `const int ScoreSize` |  |
+| `ZeroScore` | `static readonly byte[] ZeroScore` | SHA-1 of the empty block: Venti answers it without storing anything. |
+| `Arenas` | `IReadOnlyList<string> Arenas { get; }` | Arena names in partition order. |
+| `BlockSize` | `int BlockSize { get; }` | Partition block size. |
+| `Clumps` | `IReadOnlyList<VentiClump> Clumps { get; }` | Every clump, in log order. |
+| `Contains` | `bool Contains(ReadOnlySpan<byte> score)` | Whether a block with this score is stored (or is the empty block). |
+| `Find` | `VentiClump Find(ReadOnlySpan<byte> score)` | The clump that holds `score`, if any. |
+| `IsArenaPartition` | `static bool IsArenaPartition(ReadOnlySpan<byte> header)` | Whether `header` (the bytes from 256 KiB on) starts a Venti arena partition. |
+| `Read` | `byte[] Read(ReadOnlySpan<byte> score)` | The block a score names, as stored (Venti drops trailing zeros), checked against the score. |
+| `Read` | `byte[] Read(ReadOnlySpan<byte> score, int type, int size)` | The block a score names, zero-extended to `size` the way libventi does: data and directory blocks with zero bytes, pointer blocks with the empty block's score. |
+| `Unwhack` | `static int Unwhack(Span<byte> dst, ReadOnlySpan<byte> src)` | Venti's "whack" LZ77 decoder (unwhack.c): returns the bytes written to `dst`. |
+
+#### `VentiClump`
+
+One block stored in a Venti arena: where its clump lies and what it says about itself.
+
+Implements `IEquatable<VentiClump>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `VentiClump` | `VentiClump(byte[] Score, int Type, long Offset, int StoredSize, int Size, bool Compressed, string Arena, uint Time)` | One block stored in a Venti arena: where its clump lies and what it says about itself. |
+| `Arena` | `string Arena { get; init; }` | Name of the arena holding it. |
+| `Compressed` | `bool Compressed { get; init; }` | The data is whack-compressed. |
+| `Offset` | `long Offset { get; init; }` | Byte offset of the clump's data in the partition. |
+| `Score` | `byte[] Score { get; init; }` | SHA-1 of the uncompressed block. |
+| `Size` | `int Size { get; init; }` | Bytes of the uncompressed block. |
+| `StoredSize` | `int StoredSize { get; init; }` | Bytes stored on disk. |
+| `Time` | `uint Time { get; init; }` | Clump write time (UNIX seconds). |
+| `Type` | `int Type { get; init; }` | Client block type (`VentiType`). |
+
+#### `VentiFormatDescriptor`
+
+Venti — Plan 9's archival block store (Quinlan and Dorward, 2002) — as an arena partition that plan9port's `fmtarenas` formats and its `venti` server fills. Header magic `0xa9e4a5e7` at 256 KiB.
+
+Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `VentiFormatDescriptor` | `VentiFormatDescriptor()` |  |
+| `Capabilities` | `FormatCapabilities Capabilities { get; }` |  |
+| `Category` | `FormatCategory Category { get; }` |  |
+| `CompoundExtensions` | `IReadOnlyList<string> CompoundExtensions { get; }` |  |
+| `DefaultExtension` | `string DefaultExtension { get; }` |  |
+| `Description` | `string Description { get; }` |  |
+| `DisplayName` | `string DisplayName { get; }` |  |
+| `Extensions` | `IReadOnlyList<string> Extensions { get; }` |  |
+| `Family` | `AlgorithmFamily Family { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
+| `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
+| `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
+| `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
+| `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+| `OpenEntry` | `Stream OpenEntry(Stream archive, string entryName, string password)` |  |
+| `Trees` | `static List<ValueTuple<string, FossilReader>> Trees(VentiArenaStore store)` | Every vac tree in the partition, as (folder, reader); roots that are not vac trees are skipped. |
+
+#### `VentiType`
+
+Venti block types as clients name them (libventi): data and directory blocks with their pointer depth, and roots.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `const int Data` |  |
+| `Dir` | `const int Dir` |  |
+| `Root` | `const int Root` |  |
 
 ### Namespace `FileSystem.Gemdos`
 
@@ -13730,7 +14139,7 @@ An El Torito boot entry (the first one is the default entry).
 
 ### Namespace `FileSystem.Jffs1`
 
-[`Jffs1Entry`](#jffs1entry) · [`Jffs1FormatDescriptor`](#jffs1formatdescriptor) · [`Jffs1Reader`](#jffs1reader)
+[`Jffs1Entry`](#jffs1entry) · [`Jffs1FormatDescriptor`](#jffs1formatdescriptor) · [`Jffs1Reader`](#jffs1reader) · [`Jffs1WriteNode`](#jffs1writenode) · [`Jffs1Writer`](#jffs1writer)
 
 #### `Jffs1Entry`
 
@@ -13741,6 +14150,8 @@ Implements `IEquatable<Jffs1Entry>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Jffs1Entry` | `Jffs1Entry(string Path, uint Ino, uint Mode, ushort Uid, ushort Gid, uint MTime, byte[] Data)` | One inode of a JFFS (version 1) image, after replaying its nodes. |
+| `ATime` | `uint ATime { get; init; }` | Gets the access time (UNIX seconds). |
+| `CTime` | `uint CTime { get; init; }` | Gets the status-change time (UNIX seconds). |
 | `Data` | `byte[] Data { get; init; }` | File contents, symlink target, or (device nodes) the raw device number. |
 | `Gid` | `ushort Gid { get; init; }` | Group. |
 | `Ino` | `uint Ino { get; init; }` | Inode number. |
@@ -13756,7 +14167,7 @@ Implements `IEquatable<Jffs1Entry>`.
 
 JFFS version 1 — Axis Communications' Journalling Flash File System (Linux 2.4, removed in 2.6). Magic "1984" in either byte order at offset 0, followed by the root inode 1.
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -13773,6 +14184,7 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a little-endian image the way `mkfs.jffs` does: directories 0755, files 0644, owner root, each input's modification time as its access, modification and change time. |
 | `ExtractEntryToMemory` | `byte[] ExtractEntryToMemory(Stream archive, string entryName, string password)` |  |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
@@ -13790,7 +14202,36 @@ Reads JFFS version 1 (Axis Communications' Journalling Flash File System, Linux 
 | `RootIno` | `const uint RootIno` |  |
 | `BigEndian` | `bool BigEndian { get; }` | True when the image is big-endian. |
 | `Entries` | `IReadOnlyList<Jffs1Entry> Entries { get; }` | Every inode below the root, parents before children. |
+| `Root` | `Jffs1Entry Root { get; }` | Gets the root directory (inode 1, an empty path): its mode, owner and times. |
 | `SkippedNodes` | `int SkippedNodes { get; }` | Raw nodes skipped because their header checksum failed or they were marked obsolete. |
+
+#### `Jffs1WriteNode`
+
+One inode to write: a directory (with children), a regular file or a symbolic link.
+
+Implements `IEquatable<Jffs1WriteNode>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Jffs1WriteNode` | `Jffs1WriteNode(string Name, uint Mode)` | One inode to write: a directory (with children), a regular file or a symbolic link. |
+| `ATime` | `uint ATime { get; init; }` | Gets the access time (UNIX seconds). |
+| `CTime` | `uint CTime { get; init; }` | Gets the status-change time (UNIX seconds). |
+| `Children` | `IReadOnlyList<Jffs1WriteNode> Children { get; init; }` | Gets a directory's entries, written in this order. |
+| `Data` | `byte[] Data { get; init; }` | Gets the file contents or the link target. |
+| `Gid` | `ushort Gid { get; init; }` | Gets the group. |
+| `MTime` | `uint MTime { get; init; }` | Gets the modification time (UNIX seconds). |
+| `Mode` | `uint Mode { get; init; }` | The Unix mode word, file type included (0x4000 directory, 0x8000 file, 0xA000 symlink). |
+| `Name` | `string Name { get; init; }` | The name in its parent directory (Latin-1, 1 to 255 bytes); ignored for the root. |
+| `Uid` | `ushort Uid { get; init; }` | Gets the owner. |
+
+#### `Jffs1Writer`
+
+Writes JFFS version 1 images as `mkfs.jffs` lays them out (docs/JFFS1-ON-DISK.md): the root inode 1, then every inode depth first, numbered in that order, each file's data in nodes of at most 32 KiB, names and data padded to four bytes with 0xFF.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultChunkSize` | `const int DefaultChunkSize` | The largest data node `mkfs.jffs` writes by default (half its default erase size). |
+| `Write` | `static void Write(Stream output, Jffs1WriteNode root, bool bigEndian = false, int chunkSize = 32768)` | Writes the image of the tree under `root`. |
 
 ### Namespace `FileSystem.Jffs2`
 
@@ -16028,7 +16469,7 @@ Implements `IFilesystemBlockMover`.
 
 #### `Ocfs2FormatDescriptor`
 
-R/W descriptor for OCFS2 (Oracle Cluster Filesystem 2). Supports: list, extract, create, true in-place modify (Add/Replace/Remove via `Ocfs2InPlaceModifier`), defragment, extent map. Reading is spec-correct against `fs/ocfs2/ocfs2_fs.h` (see `Ocfs2Reader`): INODE01 dinode signatures, the real `ocfs2_dinode` field offsets, the 8-byte `ocfs2_inline_data` header, and the 16-byte extent-list header. It reads images produced by the reference `mkfs.ocfs2` as well as the toolkit's own writer (verified by an external conformance test that reads a real `mkfs.ocfs2 -M local` volume).Writing produces a single-node ("local", no DLM) volume with 4 KB blocks/clusters, the full system-file suite (chain allocators split into cluster groups, a JBD2 journal of at least the kernel's 4 MiB minimum, slot map, local alloc, truncate log, orphan dir), inline or extent-backed directories and files. The Linux kernel driver mounts it and reads the tree back byte for byte, and `fsck.ocfs2 -fn` passes it before and after a kernel read-write mount (see `Ocfs2KernelMountTests`).Editing is in place or refused: Add/Replace/Remove work on regular files anywhere in a tree of inline directories (missing directories are made), on this package's volumes and on `mkfs.ocfs2`'s; defragmentation moves single-run files in place; shrink trims trailing free clusters in place. Anything else — an extent-backed directory, a file sharing extents — raises `NotSupportedException` and leaves the image as it was. Nothing is rebuilt, because a rebuild would draw a new UUID and reset every timestamp. DLM/heartbeat lockdown and multi-node cluster semantics are out of scope by design. References: `https://github.com/torvalds/linux/blob/master/fs/ocfs2/ocfs2_fs.h` — canonical on-disk header`https://www.kernel.org/doc/html/latest/filesystems/ocfs2.html` — kernel documentation`https://en.wikipedia.org/wiki/OCFS2` — Wikipedia article
+R/W descriptor for OCFS2 (Oracle Cluster Filesystem 2). Supports: list, extract, create, true in-place modify (Add/Replace/Remove via `Ocfs2InPlaceModifier`), defragment, extent map. Reading is spec-correct against `fs/ocfs2/ocfs2_fs.h` (see `Ocfs2Reader`): INODE01 dinode signatures, the real `ocfs2_dinode` field offsets, the 8-byte `ocfs2_inline_data` header, and the 16-byte extent-list header. It reads images produced by the reference `mkfs.ocfs2` as well as the toolkit's own writer (verified by an external conformance test that reads a real `mkfs.ocfs2 -M local` volume).Writing produces a single-node ("local", no DLM) volume with 4 KB blocks/clusters, the full system-file suite (chain allocators split into cluster groups, a JBD2 journal of at least the kernel's 4 MiB minimum, slot map, local alloc, truncate log, orphan dir), inline or extent-backed directories and files. The Linux kernel driver mounts it and reads the tree back byte for byte, and `fsck.ocfs2 -fn` passes it before and after a kernel read-write mount (see `Ocfs2KernelMountTests`).Editing is in place or refused: Add/Replace/Remove work on regular files anywhere in a tree of inline, extent-backed and indexed directories (missing directories are made; a full directory takes another block, a full inline one is expanded), on this package's volumes and on `mkfs.ocfs2`'s; defragmentation moves single-run files in place; shrink trims trailing free clusters in place. Anything else — an index deeper than its root, a file sharing extents — raises `NotSupportedException` and leaves the image as it was. Nothing is rebuilt, because a rebuild would draw a new UUID and reset every timestamp. DLM/heartbeat lockdown and multi-node cluster semantics are out of scope by design. References: `https://github.com/torvalds/linux/blob/master/fs/ocfs2/ocfs2_fs.h` — canonical on-disk header`https://www.kernel.org/doc/html/latest/filesystems/ocfs2.html` — kernel documentation`https://en.wikipedia.org/wiki/OCFS2` — Wikipedia article
 
 Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveShrinkable`, `IFilesystemExtentMap`, `IFormatDescriptor`, `IFormatOptionsSchema`, `ILayoutOptimizable`, `IWipeEmpty`.
 
@@ -16061,7 +16502,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 
 #### `Ocfs2InPlaceModifier`
 
-True in-place R/W modifier for an OCFS2 (Oracle Cluster Filesystem 2) volume — this package's own or one `mkfs.ocfs2` made. Performs O(touched blocks) random-access I/O: the directories on the file's path, the allocator groups and dinodes a change moves, the file's dinode and its data clusters. Nothing else is read or rewritten. What it writes is what the kernel would: an inode is a bit of slot 0's inode allocator (`Ocfs2Allocators`), data clusters come out of the global bitmap with every group, chain record and used count kept in step, a file small enough to fit its dinode keeps its bytes inline on an inline-data volume, a missing directory on the path is made as an inline directory, and the parent's mtime/ctime (and link count, for a new subdirectory) move with its entries. The result mounts with the Linux driver and passes `fsck.ocfs2 -fn`.Scope: regular files in a tree of inline directories. A directory that is not inline, a full inline area, a path through a file, a hard-linked file or one carrying an xattr block, shared (reflinked) extents or an extent tree is refused with `NotSupportedException` before anything is written; a volume without room raises `IOException`, also before any write.
+True in-place R/W modifier for an OCFS2 (Oracle Cluster Filesystem 2) volume — this package's own or one `mkfs.ocfs2` made. Performs O(touched blocks) random-access I/O: the directories on the file's path, the allocator groups and dinodes a change moves, the file's dinode and its data clusters. Nothing else is read or rewritten. What it writes is what the kernel would: an inode is a bit of slot 0's inode allocator (`Ocfs2Allocators`), data clusters come out of the global bitmap with every group, chain record and used count kept in step, a file small enough to fit its dinode keeps its bytes inline on an inline-data volume, a missing directory on the path is made as an inline directory, and the parent's mtime/ctime (and link count, for a new subdirectory) move with its entries. The result mounts with the Linux driver and passes `fsck.ocfs2 -fn`.Scope: regular files in a tree of inline and extent-backed directories. An extent-backed directory is a leaf extent list in its dinode naming 4 KiB blocks of entries; a full one takes one more cluster, a full inline one moves its entries into its first block (the kernel's expansion) on a volume without indexed directories. An indexed directory keeps its index, block trailers and free list (see `docs/OCFS2-INDEXED-DIRS.md`). A path through a file, a hard-linked file or one carrying an xattr block, shared (reflinked) extents or an extent tree is refused with `NotSupportedException` before anything is written; a volume without room raises `IOException`, also before any write.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -17416,7 +17857,7 @@ WORM writer for QNX6 (Neutrino) filesystem images. Emits a power-safe layout: th
 
 ### Namespace `FileSystem.Refs`
 
-[`RefsBlockMover`](#refsblockmover) · [`RefsExtentMap`](#refsextentmap) · [`RefsFormatDescriptor`](#refsformatdescriptor) · [`RefsOfflineBlockCloner`](#refsofflineblockcloner)
+[`RefsBlockMover`](#refsblockmover) · [`RefsExtentMap`](#refsextentmap) · [`RefsFormatDescriptor`](#refsformatdescriptor) · [`RefsFormatOptions`](#refsformatoptions) · [`RefsOfflineBlockCloner`](#refsofflineblockcloner) · [`RefsVolumeFormatter`](#refsvolumeformatter)
 
 #### `RefsBlockMover`
 
@@ -17448,7 +17889,7 @@ Enumerates the active ReFS byte layout. Free space is fail-closed: a gap is free
 
 Microsoft ReFS (Resilient File System) volume descriptor. Read/list/extract follows metadata reachable from the active checkpoint. Offline layout writes are coordinated by the ReFS placement manager, which can relocate file data, live MSB+ metadata and checkpoint pages while preserving the format-fixed VBR/SUPB bootstrap anchors.
 
-Implements `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFilesystemDriverProvider`, `IFilesystemDriverReadinessProvider`, `IFilesystemExtentMap`, `IFormatDescriptor`, `ILayoutOptimizable`, `IWipeEmpty`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IFilesystemDriverProvider`, `IFilesystemDriverReadinessProvider`, `IFilesystemExtentMap`, `IFormatDescriptor`, `ILayoutOptimizable`, `IWipeEmpty`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -17465,8 +17906,9 @@ Implements `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifi
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` | Gets the magic signatures. |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` | Gets the methods. |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
-| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Offline-quiescent existing-file replacement for the proven regular-stream profile. A new name is rejected before mutation until ReFS file-identity/security/link fields are proven for every supported 3.x profile. |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Replaces or adds files in place: a same-length overwrite of any number of files (`RefsInPlaceOverwrite`), or one length-changing replacement (`RefsInPlaceResize`), or one new file (`RefsInPlaceAdd`). A new directory is created by `RefsInPlaceMkdir`. |
 | `AnalyzeLayout` | `LayoutAnalysis AnalyzeLayout(Stream image)` | Performs the analyze layout operation. |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a new ReFS 3.7 volume (`Geometry` bytes) holding `inputs`: every directory (a file's parents included) is made first, parents before children, then every file is added. Empty files are refused, as adding one is; files must fit the volume. |
 | `Defragment` | `void Defragment(Stream archive)` | Performs the defragment operation. |
 | `Defragment` | `void Defragment(Stream archive, DefragOptions options)` | Performs the defragment operation. |
 | `DescribeFilesystemDriverReadiness` | `FilesystemDriverReadinessReport DescribeFilesystemDriverReadiness(Stream image, FilesystemDriverTarget target)` | Describes how ready the filesystem driver is for the requested access. |
@@ -17475,8 +17917,22 @@ Implements `IArchiveDefragmentable`, `IArchiveFormatOperations`, `IArchiveModifi
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
 | `OpenFilesystem` | `IFilesystemSession OpenFilesystem(Stream image, FilesystemOpenOptions options)` | Opens a filesystem session over the image. |
 | `ProbeFilesystem` | `FilesystemDriverProfile ProbeFilesystem(Stream image)` | Probes the image and reports the filesystem driver profile. |
-| `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes regular files or empty directories from an unmounted ReFS image. Namespace deletion is published through immutable B+ replacement pages and the alternate CHKP. |
-| `Rename` | `void Rename(Stream image, string sourcePath, string destinationPath)` | Renames an existing ReFS regular file within the same parent directory on an unmounted image, preserving its existing metadata and data allocation. |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes files held in their directory row, in place (`RefsInPlaceRemove`). |
+| `Rename` | `void Rename(Stream image, string sourcePath, string destinationPath)` | Renames a file within its directory, in place (`RefsInPlaceRename`). |
+
+#### `RefsFormatOptions`
+
+What a new ReFS volume is made with.
+
+Implements `IEquatable<RefsFormatOptions>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `RefsFormatOptions` | `RefsFormatOptions(long Bytes, string Label = "", DateTime? Created = null, int? Seed = null)` | What a new ReFS volume is made with. |
+| `Bytes` | `long Bytes { get; init; }` | The target's size: from `Geometry` up to one 64 MiB container more (the rest stays unused). |
+| `Created` | `DateTime? Created { get; init; }` | The format time; now when null. |
+| `Label` | `string Label { get; init; }` | The volume label (up to 32 UTF-16 code units). |
+| `Seed` | `int? Seed { get; init; }` | Seeds the volume's identifiers (signature, GUIDs, serial); random when null. |
 
 #### `RefsOfflineBlockCloner`
 
@@ -17485,6 +17941,15 @@ Performs the bounded offline ReFS block-clone operation for two existing, equal-
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `CloneWholeFile` | `static void CloneWholeFile(Stream image, string sourcePath, string destinationPath)` | Replaces the contents of an existing destination file with a metadata-only clone of an existing source file on an unmounted ReFS image. |
+
+#### `RefsVolumeFormatter`
+
+Creates an empty ReFS 3.7 volume with 4 KiB clusters, laid out as Windows Server 2022 lays out a freshly formatted volume of the same size (measured on volumes it formatted, then mounted read-write and dismounted): the boot sector and its copy, three superblocks, two checkpoints, the metadata log, and every system table — object table, allocators, container table, schema table, upcase table, logfile information, volume information, security descriptors, the metadata directory, the root directory and System Volume Information — each built from its rows, with every page checksum, checkpoint and superblock checksum computed. The volume's identifiers (signature, GUIDs, serial number) and its timestamps are its own.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Geometry` | `const long Geometry` | The one geometry made so far: 0x3C000 clusters of 4 KiB (960 MiB, the volume Windows makes on a 1 GiB disk). |
+| `Format` | `static void Format(Stream target, RefsFormatOptions options)` | Writes a new, empty volume over `target`; refuses (writing nothing) any other geometry. |
 
 ### Namespace `FileSystem.Reiser4`
 
@@ -17543,7 +18008,8 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `MaxTotalArchiveSize` | `long? MaxTotalArchiveSize { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `MinTotalArchiveSize` | `long? MinTotalArchiveSize { get; }` |  |
-| `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` | Knobs the writer honours. `VolumeLabel` is written into the master superblock label field (and the backup record); `ImageSize` drives `BlockCount` (4 KB blocks, clamped to the writer minimum); `FileBody` picks how regular files are stored (`Reiser4FileBody`). The 4 KB block size is fixed — the embedded mkfs.reiser4 templates are byte-exact 4096-byte captures — so it is intentionally not exposed. |
+| `OptionsSchema` | `IReadOnlyList<FormatOptionDescriptor> OptionsSchema { get; }` | Knobs the writer honours. `VolumeLabel` is written into the master superblock label field (and the backup record); `ImageSize` drives `BlockCount` (clamped to the writer minimum); `BlockSize` picks one of the block sizes `mkfs.reiser4 -b` makes (Auto is its 4 KB default, the only size a Reiser4 kernel on a 4 KiB-page machine mounts); `FileBody` picks how regular files are stored (`Reiser4FileBody`). |
+| `ReclaimSupport` | `LayoutReclaim ReclaimSupport { get; }` | Extent files can hold holes (units with start 0) and several names can share one stat key, both of which `fsck.reiser4` and the kernel accept on volumes this writer rebuilds. |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
 | `AddHardLink` | `void AddHardLink(Stream archive, string path, string existing)` | Adds `path` as a further name of the existing file `existing`. |
 | `AddSpecialFile` | `void AddSpecialFile(Stream archive, string path, ushort mode, ulong device = 0)` | Adds a device node (`device` = major << 20 \| minor), FIFO or socket. |
@@ -17558,7 +18024,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 | `EnumerateExtents` | `IEnumerable<DefragBlockInfo> EnumerateExtents(Stream image)` | Reports the volume's layout: the reserved blocks, the tree nodes and the allocator bitmaps as metadata, then each file's extent runs. A volume whose journal still holds transactions to replay reports nothing: its blocks are not yet where the tree says. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Decodes the supplied input. |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the entries in the supplied container. |
-| `RebuildStreaming` | `void RebuildStreaming(Stream source, Stream target, LayoutRebuildOptions options)` | Rebuilds the volume while carrying existing metadata, at the requested image size or the smallest that holds it. |
+| `RebuildStreaming` | `void RebuildStreaming(Stream source, Stream target, LayoutRebuildOptions options)` | Rebuilds the volume while carrying existing metadata, at the requested image size or the smallest that holds it. `MakeSparse` turns all-zero extent blocks into holes; `DeduplicateWithLinks` makes identical regular files hard links of one object. Either way every file is read back and compared before the result is accepted. |
 | `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes members and directory subtrees through a metadata-preserving rebuild. |
 | `Shrink` | `void Shrink(Stream input, Stream output)` | Rebuilds tightly while retaining native metadata, or copies through when the volume cannot be rebuilt smaller. |
 | `UpdateMetadata` | `void UpdateMetadata(Stream archive, string name, FileMetadata metadata)` | Updates a native object's mode, owner and timestamps through a staged rebuild. |
@@ -17684,13 +18150,15 @@ Creator for a Reiser4 filesystem image that starts from what `mkfs.reiser4 -fffy
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Reiser4Writer` | `Reiser4Writer()` |  |
-| `BlockSize` | `const int BlockSize` | Filesystem block size — 4 KB is the only supported value. Reiser4 theoretically supports 512 / 1024 / 2048 / 4096 / 8192, but the embedded templates are 4096-byte exact captures. |
+| `BlockSize` | `const int BlockSize` | The default block size, 4 KiB: what `mkfs.reiser4` makes unless told otherwise, and the only size a Reiser4 kernel on a 4 KiB-page machine mounts. |
 | `MinBlockCount` | `const ulong MinBlockCount` | Minimum block count we'll emit. mkfs.reiser4 itself rejects images below ~750 blocks, but we round up to 4096 (= 16 MB) to match the reference capture and avoid bitmap-truncation edge cases. |
-| `BlockCount` | `ulong BlockCount { get; set; }` | Total filesystem size in 4 KB blocks. Clamped to `MinBlockCount`. |
+| `BlockCount` | `ulong BlockCount { get; set; }` | Total filesystem size in blocks of `VolumeBlockSize`. Clamped to `MinBlockCount`. |
 | `FileBody` | `Reiser4FileBody FileBody { get; set; }` | How regular files are stored. `Profile` follows the captured mkfs profile, whose root names cryptcompress for new files. |
 | `Label` | `string Label { get; set; }` | Customisable label written to the master SB (NUL-padded to 16 bytes; longer strings are truncated; null = empty/zero). |
 | `MkfsId` | `uint? MkfsId { get; set; }` | Optional 32-bit mkfs identifier. When null, a random value is drawn from `Shared`. |
+| `ShortKeys` | `bool ShortKeys { get; set; }` | Writes three-word ("short") keys instead of the default four-word ones, as `mkfs.reiser4 -o key=key_short` would. Only a kernel compiled with `REISER4_LARGE_KEY=0` mounts such a volume, and a reiser4progs 1.2.2 `mkfs.reiser4` cannot make one without a fix (`docs/REISER4-NATIVE-PROFILE.md`, "Short keys"). |
 | `Uuid` | `byte[] Uuid { get; set; }` | Optional 16-byte UUID. When null, a random Guid is used. |
+| `VolumeBlockSize` | `int VolumeBlockSize { get; set; }` | The block size of the volume to write: 512, 1024, 2048, 4096 (the default) or 8192, the sizes `mkfs.reiser4 -b` accepts. The fixed blocks are the 4096-byte captures cut to this size with the block size field patched in, which is what `mkfs.reiser4 -b` writes at each of them; the tree is laid out in nodes of this size. |
 | `AddDirectory` | `void AddDirectory(string name, FileMetadata metadata = null)` | Retains an explicit directory, including an empty directory. |
 | `AddFile` | `void AddFile(string name, byte[] data, FileMetadata metadata = null)` | Adds a regular file. |
 | `AddHardLink` | `void AddHardLink(string name, string existing)` | Adds `name` as a further name of the file at `existing`. |
@@ -17699,6 +18167,7 @@ Creator for a Reiser4 filesystem image that starts from what `mkfs.reiser4 -fffy
 | `AddSymlink` | `void AddSymlink(string name, string target, FileMetadata metadata = null)` | Adds a symbolic link whose target is `target`. |
 | `Build` | `byte[] Build()` | Builds the image fully in memory and returns the byte array. |
 | `EstimateBlockCount` | `static ulong EstimateBlockCount(IEnumerable<long> fileSizes)` | Smallest block count that holds `fileSizes`: the reserved blocks, every file's data blocks, the tree, and the bitmap blocks interleaved among them. |
+| `EstimateBlockCount` | `static ulong EstimateBlockCount(IEnumerable<long> fileSizes, int blockSize)` | Smallest block count, in blocks of `blockSize`, that holds `fileSizes`: the reserved blocks, every file's data blocks, the tree, and the bitmap blocks interleaved among them. |
 | `Write` | `void Write(Stream output)` | Streams the full image into `output` and leaves the stream positioned at the end. |
 
 ### Namespace `FileSystem.ReiserFs`
@@ -19611,7 +20080,7 @@ Implements `IDisposable`.
 
 ### Namespace `FileSystem.Tux3`
 
-[`Tux3BlockRun`](#tux3blockrun) · [`Tux3Entry`](#tux3entry) · [`Tux3FormatDescriptor`](#tux3formatdescriptor) · [`Tux3JournalRecord`](#tux3journalrecord) · [`Tux3JournalRecordType`](#tux3journalrecordtype) · [`Tux3Reader`](#tux3reader)
+[`Tux3BlockRun`](#tux3blockrun) · [`Tux3Entry`](#tux3entry) · [`Tux3FormatDescriptor`](#tux3formatdescriptor) · [`Tux3JournalRecord`](#tux3journalrecord) · [`Tux3JournalRecordType`](#tux3journalrecordtype) · [`Tux3Node`](#tux3node) · [`Tux3Reader`](#tux3reader) · [`Tux3Writer`](#tux3writer) · [`Tux3Writer.Metadata`](#tux3writermetadata)
 
 #### `Tux3BlockRun`
 
@@ -19636,6 +20105,7 @@ Represents a tux 3 entry.
 | `Data` | `byte[] Data { get; init; }` | Gets or sets the data. |
 | `IsDirectory` | `bool IsDirectory { get; init; }` | Gets a value indicating whether is directory. |
 | `Name` | `string Name { get; init; }` | Gets or sets the name. |
+| `Node` | `Tux3Node Node { get; init; }` | The file, directory or symlink of a 2015-06-01 volume this entry names; null for synthetic entries. |
 | `Offset` | `long Offset { get; init; }` | Where the entry's bytes live in the image, for entries the reader leaves in place rather than copying. -1 when `Data` carries them. |
 | `Size` | `long Size { get; init; }` | Gets or sets the size. |
 
@@ -19643,7 +20113,7 @@ Represents a tux 3 entry.
 
 Native metadata descriptor for the linux-tux3 research filesystem.
 
-Implements `IArchiveFormatOperations`, `IArchiveShrinkable`, `IFilesystemExtentMap`, `IFormatDescriptor`, `ISyntheticEntryNames`, `IWipeEmpty`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`, `IArchivePurgeable`, `IArchiveRenamable`, `IArchiveShrinkable`, `IFilesystemExtentMap`, `IFormatDescriptor`, `ISyntheticEntryNames`, `IWipeEmpty`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -19661,9 +20131,13 @@ Implements `IArchiveFormatOperations`, `IArchiveShrinkable`, `IFilesystemExtentM
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `SyntheticEntryNames` | `IReadOnlySet<string> SyntheticEntryNames { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` |  |
 | `EnumerateExtents` | `IEnumerable<DefragBlockInfo> EnumerateExtents(Stream image)` | Enumerates only byte ranges proven by native metadata. When the allocation bitmap and active allocation-only journal records are trustworthy, allocated runs stay metadata-reserved and unallocated runs are exposed as Free. Otherwise the declared volume remains reserved wholesale. Bytes physically appended beyond the declared TUX3 volume are always outside the filesystem. Invalid, unrepresentable, or truncated volume metadata reserves the complete physical image. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
+| `Remove` | `void Remove(Stream archive, string[] entryNames)` |  |
+| `Rename` | `void Rename(Stream source, Stream destination, IReadOnlyList<ArchiveRename> renames)` |  |
 | `Shrink` | `void Shrink(Stream input, Stream output)` | Removes only bytes beyond the volume size declared by `volblocks * blocksize`. Malformed, truncated, or arithmetically invalid images are copied through unchanged. |
 
 #### `Tux3JournalRecord`
@@ -19708,6 +20182,29 @@ Native TUX3 journal record identifiers.
 | `Unify` | `69` |  |
 | `Delta` | `70` |  |
 
+#### `Tux3Node`
+
+One file, directory or symlink of a Tux3 volume (revision 2015-06-01).
+
+Implements `IEquatable<Tux3Node>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Tux3Node` | `Tux3Node(string Path, ulong Inum, int Mode, uint Uid, uint Gid, long Size, uint Links, long ModifiedNanoseconds, string LinkTarget)` | One file, directory or symlink of a Tux3 volume (revision 2015-06-01). |
+| `Device` | `ulong Device { get; init; }` | The device number of a character or block device, as `major << 20 \| minor`; 0 otherwise. |
+| `Gid` | `uint Gid { get; init; }` |  |
+| `Inum` | `ulong Inum { get; init; }` |  |
+| `IsDirectory` | `bool IsDirectory { get; }` |  |
+| `IsFile` | `bool IsFile { get; }` |  |
+| `IsSymlink` | `bool IsSymlink { get; }` |  |
+| `LinkTarget` | `string LinkTarget { get; init; }` |  |
+| `Links` | `uint Links { get; init; }` |  |
+| `Mode` | `int Mode { get; init; }` |  |
+| `ModifiedNanoseconds` | `long ModifiedNanoseconds { get; init; }` |  |
+| `Path` | `string Path { get; init; }` |  |
+| `Size` | `long Size { get; init; }` |  |
+| `Uid` | `uint Uid { get; init; }` |  |
+
 #### `Tux3Reader`
 
 Native metadata reader for the linux-tux3 research filesystem.
@@ -19719,6 +20216,7 @@ Implements `IDisposable`.
 | `Tux3Reader` | `Tux3Reader(Stream stream)` | Initializes a reader over a TUX3 image. |
 | `DiskSuperSize` | `const int DiskSuperSize` | Size in bytes of the packed current `struct disksuper`. |
 | `Legacy2012Magic` | `static readonly byte[] Legacy2012Magic` | Older 2012-12-20 userspace-tree disk-format magic. |
+| `Magic2015` | `static readonly byte[] Magic2015` | The 2015-06-01 disk-format magic the linux-tux3 user tools write (branch hirofumi-user). |
 | `Magic` | `static readonly byte[] Magic` | Current linux-tux3 disk-format magic (2014-05-06 revision). |
 | `SuperblockOffset` | `const int SuperblockOffset` | Fixed byte offset of `struct disksuper`. |
 | `AllocationMapValid` | `bool AllocationMapValid { get; }` | Gets whether the allocation bitmap plus applicable journal deltas were proven trustworthy. |
@@ -19746,6 +20244,39 @@ Implements `IDisposable`.
 | `Dispose` | `void Dispose()` |  |
 | `ExtractTo` | `long ExtractTo(Tux3Entry entry, Stream destination)` | Streams an entry to `destination`. |
 | `Extract` | `byte[] Extract(Tux3Entry entry)` | Returns an entry as a byte array when it fits the CLR array limit. |
+
+#### `Tux3Writer`
+
+Creates a Tux3 volume of revision 2015-06-01 laid out the way the linux-tux3 kernel lays out what it writes (`docs/TUX3-ON-DISK.md`, "Writing"): every file in one contiguous run of blocks named by a direct data-tree root, directories in ext2-style entry blocks, the inode attributes in inode-tree leaves under one index node, and the block allocation recorded as the log records the kernel replays at mount, as `tux3 mkfs` leaves it.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Tux3Writer` | `Tux3Writer()` | An empty volume: the root directory alone. |
+| `BlockSize` | `const int BlockSize` | The only block size written: 4 KiB, as `tux3 mkfs` makes. |
+| `MinBlockCount` | `const ulong MinBlockCount` | The smallest volume written, 16 MiB. |
+| `BlockCount` | `ulong BlockCount { get; set; }` | Total volume size in 4 KiB blocks; raised to what the content needs and to `MinBlockCount`. |
+| `TimeNanoseconds` | `long? TimeNanoseconds { get; set; }` | The volume's creation time in nanoseconds since 1970 (ctime of every object); null for now. |
+| `AddDirectory` | `void AddDirectory(string path, Metadata metadata = null)` | Adds a directory (and any missing parents). |
+| `AddFile` | `void AddFile(string path, byte[] data, Metadata metadata = null)` | Adds a regular file. |
+| `AddHardLink` | `void AddHardLink(string path, string existing)` | Adds `path` as a further name of the non-directory at `existing`. |
+| `AddSpecialFile` | `void AddSpecialFile(string path, int mode, ulong device = 0, Metadata metadata = null)` | Adds a FIFO, socket or device node; `mode` carries the file type bits. |
+| `AddSymlink` | `void AddSymlink(string path, string target, Metadata metadata = null)` | Adds a symbolic link whose target is `target`. |
+| `Build` | `byte[] Build()` | Builds the volume in memory. |
+| `Write` | `void Write(Stream output)` | Writes the volume to `output`. |
+
+#### `Tux3Writer.Metadata`
+
+Owner, permissions and modification time of a new object.
+
+Implements `IEquatable<Metadata>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Metadata` | `Metadata(int? Permissions = null, uint Uid = 0, uint Gid = 0, long? ModifiedNanoseconds = null)` | Owner, permissions and modification time of a new object. |
+| `Gid` | `uint Gid { get; init; }` |  |
+| `ModifiedNanoseconds` | `long? ModifiedNanoseconds { get; init; }` | Modification time in nanoseconds since 1970; null for the volume's time. |
+| `Permissions` | `int? Permissions { get; init; }` | The low twelve mode bits; null for 0644 (files) or 0755 (directories). |
+| `Uid` | `uint Uid { get; init; }` |  |
 
 ### Namespace `FileSystem.Ubifs`
 
@@ -20196,7 +20727,7 @@ Implements `IDisposable`.
 
 ### Namespace `FileSystem.UnixV6`
 
-[`UnixV6Entry`](#unixv6entry) · [`UnixV6FormatDescriptor`](#unixv6formatdescriptor) · [`UnixV6Reader`](#unixv6reader)
+[`UnixV6Entry`](#unixv6entry) · [`UnixV6FormatDescriptor`](#unixv6formatdescriptor) · [`UnixV6Reader`](#unixv6reader) · [`UnixV6WriteNode`](#unixv6writenode) · [`UnixV6Writer`](#unixv6writer)
 
 #### `UnixV6Entry`
 
@@ -20215,9 +20746,9 @@ Implements `IEquatable<UnixV6Entry>`.
 
 #### `UnixV6FormatDescriptor`
 
-Sixth Edition UNIX file system (PDP-11, 1975), read-only. The volume has no magic number, so it is found by its `.v6` extension or selected by id rather than sniffed. Read-only because nothing outside this package can check a V6 volume written here: no maintained kernel or tool mounts the format. The reader is checked against the 1975 root volume Dennis Ritchie's tapes preserve (TUHS), whose files were independently extracted to a tar archive. References:V6 `/usr/sys/filsys.h`, `inode.h`, `ken/subr.c` (The Unix Heritage Society archive)John Lions, A Commentary on the Sixth Edition UNIX Operating System (1977)`https://en.wikipedia.org/wiki/Version_6_Unix`
+Sixth Edition UNIX file system (PDP-11, 1975). The volume has no magic number, so it is found by its `.v6` extension or selected by id rather than sniffed. The reader is checked against the 1975 root volume Dennis Ritchie's tapes preserve (TUHS), whose files were independently extracted to a tar archive. Written volumes are checked by the V6 system itself, running on a simulated PDP-11: `icheck` and `dcheck` pass, the kernel mounts the volume, reads every file back unchanged and writes into it. References:V6 `/usr/sys/filsys.h`, `inode.h`, `ken/subr.c` (The Unix Heritage Society archive)John Lions, A Commentary on the Sixth Edition UNIX Operating System (1977)`https://en.wikipedia.org/wiki/Version_6_Unix`
 
-Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
+Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IFormatDescriptor`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -20234,6 +20765,7 @@ Implements `IArchiveFormatOperations`, `IFormatDescriptor`.
 | `MagicSignatures` | `IReadOnlyList<MagicSignature> MagicSignatures { get; }` |  |
 | `Methods` | `IReadOnlyList<FormatMethodInfo> Methods { get; }` |  |
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` |  |
+| `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a volume with directories 0755 and files 0644 owned by root, each input's modification time as its access and modification time. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` |  |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` |  |
 
@@ -20250,6 +20782,33 @@ Implements `IDisposable`.
 | `VolumeBlocks` | `int VolumeBlocks { get; }` | Size of the volume in blocks (`s_fsize`). |
 | `Dispose` | `void Dispose()` |  |
 | `Extract` | `byte[] Extract(UnixV6Entry entry)` |  |
+
+#### `UnixV6WriteNode`
+
+A file (`Data` set) or directory (`Children` set) to write into a V6 volume.
+
+Implements `IEquatable<UnixV6WriteNode>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `UnixV6WriteNode` | `UnixV6WriteNode(string Name, byte[] Data = null, IReadOnlyList<UnixV6WriteNode> Children = null)` | A file (`Data` set) or directory (`Children` set) to write into a V6 volume. |
+| `Children` | `IReadOnlyList<UnixV6WriteNode> Children { get; init; }` | Directory contents. |
+| `Data` | `byte[] Data { get; init; }` | File contents, at most 16 MiB - 1 (the 24-bit `i_size`). |
+| `IsDirectory` | `bool IsDirectory { get; }` |  |
+| `Name` | `string Name { get; init; }` | Entry name, at most 14 Latin-1 bytes; ignored for the root. |
+| `Permissions` | `int? Permissions { get; init; }` | Permission bits (`0777` and the set-id/sticky bits); defaults to 0644 / 0755. |
+| `Time` | `uint Time { get; init; }` | Access and modification time, seconds since 1970 (a PDP-11 long). |
+
+#### `UnixV6Writer`
+
+Writes Sixth Edition UNIX volumes the V6 kernel mounts and V6 `icheck`/`dcheck` pass: boot block 0, the superblock in block 1, the i-list from block 2, then the data blocks. The root is inode 1 and each directory's entries take consecutive numbers; every directory starts with `.` and `..` and has two links plus one per subdirectory. Data is laid out in inode order, each large file's indirect blocks ahead of the data they map. A file of up to eight blocks is small (direct addresses); a longer one is `ILARG` with `i_addr[0..6]` single-indirect and `i_addr[7]` double-indirect, the mapping of the kernel's `bmap`. The free blocks are chained as the kernel's `alloc` consumes them: `s_free[0]` of the last link is 0, and each full set of 100 is stored in the block named by the next set's `s_free[0]` (count word, then the 100 numbers). Blocks are pushed from the top of the volume down, so allocation proceeds upwards. `s_ninode` is left 0, which makes the kernel's `ialloc` scan the i-list for free inodes. References: V6 `/usr/sys/filsys.h`, `inode.h`, `ken/alloc.c`, `ken/subr.c` (TUHS); Lions, A Commentary on the Sixth Edition UNIX Operating System.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultSpareBlocks` | `const int DefaultSpareBlocks` | Free blocks added on top of the used ones when no volume size is given. |
+| `DefaultSpareInodes` | `const int DefaultSpareInodes` | Free inodes added on top of the used ones (rounded up to whole i-list blocks). |
+| `Rk05Blocks` | `const int Rk05Blocks` | Blocks on an RK05 cartridge, the V6 distribution's own medium. |
+| `Write` | `static void Write(Stream output, UnixV6WriteNode root, int volumeBlocks = 0, uint time = 0)` | Writes `root` as a complete volume. |
 
 ### Namespace `FileSystem.UnixV7`
 
@@ -21152,7 +21711,7 @@ Implements `IArchiveCreatable`, `IArchiveDefragmentable`, `IArchiveFormatOperati
 
 ### Namespace `FileSystem.Zfs`
 
-[`ZfsDataset`](#zfsdataset) · [`ZfsEntry`](#zfsentry) · [`ZfsFilesystemDriverAdapter`](#zfsfilesystemdriveradapter) · [`ZfsFormatDescriptor`](#zfsformatdescriptor) · [`ZfsReader`](#zfsreader)
+[`ZfsDataset`](#zfsdataset) · [`ZfsEntry`](#zfsentry) · [`ZfsFilesystemDriverAdapter`](#zfsfilesystemdriveradapter) · [`ZfsFormatDescriptor`](#zfsformatdescriptor) · [`ZfsKeyMaterial`](#zfskeymaterial) · [`ZfsReader`](#zfsreader)
 
 #### `ZfsDataset`
 
@@ -21170,7 +21729,7 @@ Implements `IEquatable<ZfsDataset>`.
 
 #### `ZfsEntry`
 
-One name in the pool's namespace: a file, directory or symbolic link of a ZPL dataset. Child datasets appear under their dataset name, snapshots under `<dataset>/.zfs/snapshot/<name>`.
+One name in the pool's namespace: a file, directory or symbolic link of a ZPL dataset. Child datasets appear under their dataset name, snapshots under `<dataset>/.zfs/snapshot/<name>`. A volume (zvol) is one file at its dataset's path holding the device's bytes, and its snapshots files named `<volume>@<name>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -21225,12 +21784,22 @@ Implements `IArchiveCreatable`, `IArchiveFormatOperations`, `IArchiveModifiable`
 | `TarCompressionFormatId` | `string TarCompressionFormatId { get; }` | Gets the tar compression format id. |
 | `AddToPool` | `void AddToPool(IReadOnlyList<Stream> devices, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces files in a pool spread over `devices` — every device of a mirror or RAID-Z, in any order — in place, as `Add` does for one device. |
 | `Add` | `void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs)` | Adds or replaces files and directories in an existing pool, in place: one new transaction group, copy-on-write, freed blocks returned to the space maps. Paths of child datasets (`child/…`, as listed) go into that dataset. |
-| `CreatePool` | `void CreatePool(IReadOnlyList<Stream> devices, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a new pool (version 28) over `devices`: one device, or with two or more an n-way mirror of equally sized devices, each holding every block, or with the option `Layout` = `raidz1`, `raidz2` or `raidz3` a RAID-Z (at least parity + 2 devices). Other options as for `Create`. |
+| `CreatePool` | `void CreatePool(IReadOnlyList<Stream> devices, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a new pool (version 28) over `devices`: one device, or with two or more an n-way mirror of equally sized devices, each holding every block, or with the option `Layout` = `raidz1`, `raidz2` or `raidz3` a RAID-Z (at least parity + 2 devices), `draid<p>:<d>d:<c>c:<s>s` a dRAID (version 5000; every device a child, `s` of them distributed spare space, `c` if given the device count), or with `stripe` one top-level vdev per device. Other options as for `Create`. |
 | `Create` | `void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options)` | Writes a new single-device pool (version 28) whose one filesystem holds `inputs`. The option `PoolName` names the pool (default `cwb`); `Compression` sets how file data is compressed and the filesystem's `compression` property: `off` (default), `on`/`lzjb`, `gzip`, `gzip-1`…`gzip-9` or `zle`, and with `Version` = `5000` (a feature-flag pool; default `28`) also `lz4`, `zstd` and `zstd-1`…`zstd-19`. |
+| `EditPool` | `void EditPool(IReadOnlyList<Stream> devices, IReadOnlyList<ArchiveInputInfo> inputs, string[] removals, ZfsKeyMaterial anyKey = null, IReadOnlyDictionary<string, ZfsKeyMaterial> keys = null)` | Adds and removes in one transaction group, in a pool on one or more `devices`, with key material for natively encrypted datasets: `keys` by encryption root (`pool/fs`), else `anyKey`. Their new blocks are encrypted and authenticated as OpenZFS does; an encrypted dataset without its key is refused untouched. |
 | `Extract` | `void Extract(Stream stream, string outputDir, string password, string[] files)` | Extracts the pool's files (links as files holding their target). |
 | `List` | `List<ArchiveEntryInfo> List(Stream stream, string password)` | Lists the pool's files. Never throws: an image that cannot be read lists as `FULL.zfs` plus a `metadata.ini` saying why. |
 | `RemoveFromPool` | `void RemoveFromPool(IReadOnlyList<Stream> devices, string[] entryNames)` | Removes files and directories from a pool spread over `devices`, in place. |
 | `Remove` | `void Remove(Stream archive, string[] entryNames)` | Removes files and directories (with everything beneath them) from an existing pool, in place. |
+
+#### `ZfsKeyMaterial`
+
+Key material for a natively encrypted ZFS dataset, as `zfs load-key` reads it from its key location: a passphrase, 64 hexadecimal digits, or 32 raw bytes — which one the dataset's `keyformat` says.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static ZfsKeyMaterial FromBytes(ReadOnlySpan<byte> bytes)` | Key material given as bytes (a raw key, or a key file's contents). |
+| `FromText` | `static ZfsKeyMaterial FromText(string text)` | Key material given as text (a passphrase, or a hex key). |
 
 #### `ZfsReader`
 
@@ -21240,7 +21809,9 @@ Implements `IDisposable`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `ZfsReader` | `ZfsReader(IReadOnlyList<Stream> devices, ZfsKeyMaterial anyKey, IReadOnlyDictionary<string, ZfsKeyMaterial> keys, bool leaveOpen = true)` | Opens the pool with key material for its natively encrypted datasets: `keys` by encryption root (`pool/fs`), else `anyKey`. A dataset whose key is missing or wrong is listed in `Datasets` as refused. |
 | `ZfsReader` | `ZfsReader(IReadOnlyList<Stream> devices, bool leaveOpen = true)` | Opens the pool spread over `devices` (mirror, RAID-Z or striped vdevs). |
+| `ZfsReader` | `ZfsReader(Stream stream, ZfsKeyMaterial anyKey, IReadOnlyDictionary<string, ZfsKeyMaterial> keys = null, bool leaveOpen = true)` | Opens the pool on a single device image, with key material for its encrypted datasets. |
 | `ZfsReader` | `ZfsReader(Stream stream, bool leaveOpen = true)` | Opens the pool on a single device image. |
 | `Datasets` | `IReadOnlyList<ZfsDataset> Datasets { get; }` | Every dataset and snapshot found, listed or refused. |
 | `Entries` | `IReadOnlyList<ZfsEntry> Entries { get; }` | Every file, directory and symbolic link, parents before children. |

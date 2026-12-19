@@ -39,6 +39,12 @@ internal sealed record UharcHeader(
   /// <summary>Filters bit: BMP/WAV/VOC files were delta-coded before packing (LZP mode only).</summary>
   public const byte MultimediaFilter = 0x02;
 
+  /// <summary>Filters bit (PPM): the 1029744-byte record file is coded with its own model and output escapes.</summary>
+  public const byte RecordFileModel = 0x40;
+
+  /// <summary>Filters bit: a 513216-byte file was stored as a transposed 1728 × 2376 fax page.</summary>
+  public const byte FaxFilter = 0x80;
+
   /// <summary>Recognises the four magic bytes <c>UHA\x06</c>.</summary>
   public static bool HasMagic(ReadOnlySpan<byte> data)
     => data.Length >= 4 && data[0] == 'U' && data[1] == 'H' && data[2] == 'A' && data[3] == Version;
@@ -76,6 +82,27 @@ internal sealed record UharcHeader(
       MetadataPackedSize: ReadUInt24(h[30..]),
       CrcTable: BinaryPrimitives.ReadUInt16LittleEndian(h[33..]),
       MetadataCrc: BinaryPrimitives.ReadUInt16LittleEndian(h[35..]));
+  }
+
+  /// <summary>Where the last section of the PE image <paramref name="stub"/> ends, or -1 when it is not one.</summary>
+  internal static long PeImageEnd(ReadOnlySpan<byte> stub) {
+    if (stub.Length < 0x40 || stub[0] != 'M' || stub[1] != 'Z')
+      return -1;
+    var pe = BinaryPrimitives.ReadInt32LittleEndian(stub[0x3C..]);
+    if (pe <= 0 || pe > stub.Length - 24 || stub[pe] != 'P' || stub[pe + 1] != 'E')
+      return -1;
+
+    var sections = BinaryPrimitives.ReadUInt16LittleEndian(stub[(pe + 6)..]);
+    var table = pe + 24 + BinaryPrimitives.ReadUInt16LittleEndian(stub[(pe + 20)..]);
+    var end = -1L;
+    for (var i = 0; i < sections; ++i) {
+      var entry = table + i * 40;
+      if (entry + 40 > stub.Length)
+        return -1;
+      end = Math.Max(end, (long)BinaryPrimitives.ReadUInt32LittleEndian(stub[(entry + 20)..]) + BinaryPrimitives.ReadUInt32LittleEndian(stub[(entry + 16)..]));
+    }
+
+    return end;
   }
 
   private static int ReadUInt24(ReadOnlySpan<byte> b) => b[0] | b[1] << 8 | b[2] << 16;

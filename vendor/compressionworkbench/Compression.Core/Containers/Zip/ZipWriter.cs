@@ -146,6 +146,28 @@ public sealed class ZipWriter : IDisposable {
           method = ZipCompressionMethod.Store;
         }
         break;
+      case ZipCompressionMethod.Jpeg:
+        // Only a JPEG method 96 can carry is recompressed; anything else falls back to Deflate, as WinZip does.
+        if (!Compression.Core.Entropy.WinZipJpeg.WinZipJpegEncoder.TryEncode(data, out compressedData)) {
+          compressedData = DeflateCompressor.Compress(data, this._compressionLevel);
+          method = ZipCompressionMethod.Deflate;
+        }
+        if (compressedData.Length >= data.Length) {
+          compressedData = data;
+          method = ZipCompressionMethod.Store;
+        }
+        break;
+      case ZipCompressionMethod.Mp3:
+        // Only an MP3 packMP3 can carry is recompressed; anything else falls back to Deflate, as WinZip does.
+        if (!Compression.Core.Entropy.PackMp3.PackMp3Codec.TryCompress(data, out compressedData)) {
+          compressedData = DeflateCompressor.Compress(data, this._compressionLevel);
+          method = ZipCompressionMethod.Deflate;
+        }
+        if (compressedData.Length >= data.Length) {
+          compressedData = data;
+          method = ZipCompressionMethod.Store;
+        }
+        break;
       default:
         throw new NotSupportedException($"Unsupported compression method for writing: {method}");
     }
@@ -162,11 +184,13 @@ public sealed class ZipWriter : IDisposable {
           aesExtraField = ZipAesEncryption.BuildExtraField(method);
           storedMethod = ZipCompressionMethod.WinZipAes;
           break;
-        case ZipEncryptionMethod.PkwareStrongAes256:
-          compressedData = ZipStrongEncryption.Encrypt(compressedData, this._password!);
-          aesExtraField = ZipStrongEncryption.BuildExtraField(ZipStrongEncryption.AlgAes256);
+        case ZipEncryptionMethod.PkwareStrongAes256 or ZipEncryptionMethod.PkwareStrong3Des168: {
+          var algId = this._encryptionMethod == ZipEncryptionMethod.PkwareStrong3Des168 ? ZipStrongEncryption.Alg3Des168 : ZipStrongEncryption.AlgAes256;
+          compressedData = ZipStrongEncryption.Encrypt(compressedData, this._password!, algId);
+          aesExtraField = ZipStrongEncryption.BuildExtraField(algId);
           strongFlag = ZipStrongEncryption.FlagStrongEncryption;
           break;
+        }
         case ZipEncryptionMethod.PkzipTraditional:
           compressedData = ZipTraditionalEncryption.Encrypt(compressedData, this._password!, crc);
           break;
@@ -220,11 +244,13 @@ public sealed class ZipWriter : IDisposable {
           aesExtraField = ZipAesEncryption.BuildExtraField(method);
           storedMethod = ZipCompressionMethod.WinZipAes;
           break;
-        case ZipEncryptionMethod.PkwareStrongAes256:
-          compressedData = ZipStrongEncryption.Encrypt(compressedData, this._password!);
-          aesExtraField = ZipStrongEncryption.BuildExtraField(ZipStrongEncryption.AlgAes256);
+        case ZipEncryptionMethod.PkwareStrongAes256 or ZipEncryptionMethod.PkwareStrong3Des168: {
+          var algId = this._encryptionMethod == ZipEncryptionMethod.PkwareStrong3Des168 ? ZipStrongEncryption.Alg3Des168 : ZipStrongEncryption.AlgAes256;
+          compressedData = ZipStrongEncryption.Encrypt(compressedData, this._password!, algId);
+          aesExtraField = ZipStrongEncryption.BuildExtraField(algId);
           strongFlag = ZipStrongEncryption.FlagStrongEncryption;
           break;
+        }
         case ZipEncryptionMethod.PkzipTraditional:
           compressedData = ZipTraditionalEncryption.Encrypt(compressedData, this._password!, crc32);
           break;

@@ -114,6 +114,18 @@ public sealed class DeflateDecompressor {
   /// </remarks>
   public bool StoredBlocksOmitComplement { get; set; }
 
+  private readonly int[]? _codeLengthOrder;
+
+  /// <summary>
+  /// Order in which a dynamic block lists its code-length code lengths: RFC 1951's
+  /// <see cref="DeflateConstants.CodeLengthOrder"/> unless replaced by a permutation, as
+  /// ALZip's obfuscated deflate (method 3) does.
+  /// </summary>
+  public ReadOnlySpan<int> CodeLengthOrder {
+    get => this._codeLengthOrder is { } order ? order : DeflateConstants.CodeLengthOrder;
+    init => this._codeLengthOrder = DeflateConstants.CopyCodeLengthOrder(value);
+  }
+
   /// <summary>
   /// Decompresses all data from the stream.
   /// </summary>
@@ -712,16 +724,22 @@ public sealed class DeflateDecompressor {
         Unsafe.Add(ref destination, i) = Unsafe.Add(ref source, i);
   }
 
+  /// <summary>
+  /// Width of a dynamic block's distance-code count (HDIST): 5 bits in RFC 1951, 6 in the
+  /// modified Deflate of StuffIt X.
+  /// </summary>
+  public int DistanceCountBits { get; init; } = 5;
+
   private void ReadDynamicTables() {
     var hlit = (int)this.GetBits(5) + 257;
-    var hdist = (int)this.GetBits(5) + 1;
+    var hdist = (int)this.GetBits(this.DistanceCountBits) + 1;
     var hclen = (int)this.GetBits(4) + 4;
     if (hlit > 286 || hdist > 30)
       throw new InvalidDataException($"Invalid DEFLATE dynamic header: HLIT={hlit}, HDIST={hdist}.");
 
     Span<int> codeLengthLengths = stackalloc int[DeflateConstants.CodeLengthAlphabetSize];
     codeLengthLengths.Clear();
-    var order = DeflateConstants.CodeLengthOrder;
+    var order = this.CodeLengthOrder;
     for (var i = 0; i < hclen; ++i)
       codeLengthLengths[order[i]] = (int)this.GetBits(3);
 

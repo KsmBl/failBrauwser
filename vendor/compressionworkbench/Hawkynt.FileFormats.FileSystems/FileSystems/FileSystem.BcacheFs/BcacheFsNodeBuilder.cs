@@ -44,6 +44,12 @@ internal sealed class BcacheFsNodeBuilder {
   /// <summary>The highest, inclusive.</summary>
   internal Bpos MaxKey { get; init; } = Bpos.Max;
 
+  /// <summary>
+  /// The volume's encryption, when it has one: the node is then enciphered and carries a
+  /// 128-bit Poly1305 MAC instead of a CRC.
+  /// </summary>
+  internal BcacheFsCrypt? Crypt { get; init; }
+
   /// <summary>The keys the node holds, in order, once it has been written.</summary>
   internal IReadOnlyList<Key> Keys => this._keys;
 
@@ -70,7 +76,7 @@ internal sealed class BcacheFsNodeBuilder {
   }
 
   /// <summary>How many sectors the node occupies, which its pointer records.</summary>
-  internal int Sectors => (this.Bytes + SectorSize - 1) / SectorSize;
+  internal int Sectors => BcacheFsBucketGeometry.RoundUpSectors(this.Bytes);
 
   /// <summary>
   /// Writes the node into <paramref name="destination" />, which must be at least a
@@ -126,9 +132,22 @@ internal sealed class BcacheFsNodeBuilder {
     var bset = destination[HeaderBytes..];
     BinaryPrimitives.WriteUInt64LittleEndian(bset, this.Seq);
     BinaryPrimitives.WriteUInt64LittleEndian(bset[8..], 0);        // journal_seq
-    BinaryPrimitives.WriteUInt32LittleEndian(bset[16..], CsumTypeCrc32CNonzero);
-    BinaryPrimitives.WriteUInt16LittleEndian(bset[20..], BcacheFsFormat.Version);
+    BinaryPrimitives.WriteUInt32LittleEndian(bset[16..],
+      this.Crypt == null ? CsumTypeCrc32CNonzero : (uint)BcacheFsChecksumType.ChaCha20Poly1305_128);
+    BinaryPrimitives.WriteUInt16LittleEndian(bset[20..], BcacheFsBucketGeometry.Version);
     BinaryPrimitives.WriteUInt16LittleEndian(bset[22..], (ushort)(keyBytes / 8));
+
+    if (this.Crypt is { } crypt) {
+      // The header from flags to the bset, then (a ChaCha20 block further on) the keys, are
+      // enciphered; the MAC then covers the node as stored (BCACHEFS-ON-DISK.md, "Encryption").
+      var nonce = BcacheFsNonce.ForBset(this.Seq, 0, 0);
+      crypt.Apply(nonce, destination[24..HeaderBytes]);
+      crypt.Apply(nonce.Add(128), destination[KeysOffset..(KeysOffset + keyBytes)]);
+      var mac = crypt.Mac(BcacheFsChecksumType.ChaCha20Poly1305_128, nonce, destination[16..(KeysOffset + keyBytes)]);
+      BinaryPrimitives.WriteUInt64LittleEndian(destination, mac.Lo);
+      BinaryPrimitives.WriteUInt64LittleEndian(destination[8..], mac.Hi);
+      return sectors;
+    }
 
     // The checksum covers everything after itself, up to the last word the node claims.
     var checksum = MetadataChecksum(destination[16..(KeysOffset + keyBytes)]);
@@ -141,8 +160,15 @@ internal sealed class BcacheFsNodeBuilder {
   /// The pointer that names this node: where it is, how much of it was written, and
   /// the identity a reader checks against the node itself.
   /// </summary>
-  internal Key Pointer(long sector, int sectorsWritten, byte generation = 0) {
-    var value = new byte[48];
+  internal Key Pointer(long sector, int sectorsWritten, byte generation = 0)
+    => this.Pointer([(0, sector, generation)], sectorsWritten);
+
+  /// <summary>
+  /// The pointer that names this node's <paramref name="copies" />, one pointer entry per member
+  /// holding one, in the order given.
+  /// </summary>
+  internal Key Pointer(IReadOnlyList<(byte Device, long Sector, byte Generation)> copies, int sectorsWritten) {
+    var value = new byte[40 + 8 * copies.Count];
     BinaryPrimitives.WriteUInt64LittleEndian(value, 0);                        // mem_ptr
     BinaryPrimitives.WriteUInt64LittleEndian(value.AsSpan(8), this.Seq);
     BinaryPrimitives.WriteUInt16LittleEndian(value.AsSpan(16), (ushort)sectorsWritten);
@@ -150,7 +176,9 @@ internal sealed class BcacheFsNodeBuilder {
     // A pointer repeats the range the node it names is responsible for: the low end
     // here, and the high end as the key's own position.
     WriteBpos(value.AsSpan(20), this.MinKey);
-    BinaryPrimitives.WriteUInt64LittleEndian(value.AsSpan(40), ExtentPointer(sector, generation: generation));
+    for (var i = 0; i < copies.Count; ++i)
+      BinaryPrimitives.WriteUInt64LittleEndian(value.AsSpan(40 + 8 * i),
+        ExtentPointer(copies[i].Sector, copies[i].Device, copies[i].Generation));
     return new Key(KeyBtreePtrV2, this.MaxKey, 0, value);
   }
 }

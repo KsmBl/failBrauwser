@@ -44,13 +44,15 @@ internal sealed class ZfsPool : IDisposable {
   public XdrNvList Config { get; private set; } = null!;
   /// <summary>The highest transaction group among all valid uberblocks, readable or not.</summary>
   public ulong NewestUberblockTxg { get; private set; }
+  /// <summary>The active uberblock was written by a big-endian host (its blocks are byte-swapped as they are read).</summary>
+  public bool IsBigEndian { get; private set; }
 
   /// <summary>What reading has met so far: which block shapes, compressions and checksums.</summary>
   internal ZfsReadStatistics Statistics { get; } = new();
 
   private void Open() {
     var labels = new List<(int Device, XdrNvList Config, int Ashift)>();
-    var uberblocks = new List<(ulong Txg, ulong Timestamp, ulong Version, ZfsBlockPointer Root)>();
+    var uberblocks = new List<(ulong Txg, ulong Timestamp, ulong Version, ZfsBlockPointer Root, bool BigEndian)>();
 
     for (var d = 0; d < this._devices.Length; ++d) {
       var device = this._devices[d];
@@ -104,6 +106,7 @@ internal sealed class ZfsPool : IDisposable {
         if (mos.Type != ZfsConstants.OstMeta)
           throw new InvalidDataException($"ZFS: root object set has type {mos.Type}, not the MOS.");
         this.Mos = mos;
+        this.IsBigEndian = ub.BigEndian;
         this.MosRoot = ub.Root;
         this.Txg = ub.Txg;
         this.Version = ub.Version;
@@ -116,7 +119,7 @@ internal sealed class ZfsPool : IDisposable {
   }
 
   private static void ReadRing(ImageAccessor device, long labelAt, int ashift,
-      List<(ulong, ulong, ulong, ZfsBlockPointer)> uberblocks) {
+      List<(ulong, ulong, ulong, ZfsBlockPointer, bool)> uberblocks) {
     var slotShift = Math.Min(Math.Max(ashift, ZfsConstants.MinUberblockShift), ZfsConstants.MaxUberblockShift);
     var slotSize = 1 << slotShift;
     var ringAt = labelAt + ZfsConstants.UberblockRingOffset;
@@ -124,51 +127,70 @@ internal sealed class ZfsPool : IDisposable {
     for (var at = 0; at + slotSize <= ring.Length; at += slotSize) {
       var slot = ring.AsSpan(at, slotSize);
       var magic = BinaryPrimitives.ReadUInt64LittleEndian(slot);
-      if (magic != ZfsConstants.UberblockMagic) {
-        if (BinaryPrimitives.ReverseEndianness(magic) == ZfsConstants.UberblockMagic)
-          throw new NotSupportedException("ZFS: the pool was written big-endian; only little-endian pools are read.");
-        continue;
-      }
-      if (!ZfsChecksum.VerifyEmbedded(slot, ringAt + at)) continue;
+      var bigEndian = magic != ZfsConstants.UberblockMagic && BinaryPrimitives.ReverseEndianness(magic) == ZfsConstants.UberblockMagic;
+      if (magic != ZfsConstants.UberblockMagic && !bigEndian) continue;
+      if (!ZfsChecksum.VerifyEmbedded(slot, ringAt + at, bigEndian)) continue;
+      // a big-endian host wrote every field as its own 64-bit word: swap the five words and the root pointer
+      var ub = slot[..(0x28 + ZfsConstants.BlockPointerSize)].ToArray();
+      if (bigEndian) ZfsByteSwap.UInt64Array(ub);
       uberblocks.Add((
-        BinaryPrimitives.ReadUInt64LittleEndian(slot[0x10..]),
-        BinaryPrimitives.ReadUInt64LittleEndian(slot[0x20..]),
-        BinaryPrimitives.ReadUInt64LittleEndian(slot[0x08..]),
-        ZfsBlockPointer.Read(slot[0x28..])));
+        BinaryPrimitives.ReadUInt64LittleEndian(ub.AsSpan(0x10)),
+        BinaryPrimitives.ReadUInt64LittleEndian(ub.AsSpan(0x20)),
+        BinaryPrimitives.ReadUInt64LittleEndian(ub.AsSpan(0x08)),
+        ZfsBlockPointer.Read(ub.AsSpan(0x28)),
+        bigEndian));
     }
   }
 
-  /// <summary>Reads the object set a block pointer names.</summary>
-  public ZfsObjectSet ReadObjectSet(ZfsBlockPointer bp) {
-    var block = this.ReadBlock(bp, cache: false);
+  /// <summary>
+  /// Reads the object set a block pointer names; a protected one with its dataset's key, whose
+  /// object set MACs must then hold (<c>docs/ZFS-ON-DISK.md</c>, "Native encryption").
+  /// </summary>
+  public ZfsObjectSet ReadObjectSet(ZfsBlockPointer bp, ZfsDatasetKey? key = null) {
+    if (bp.IsEncrypted && key == null)
+      throw new ZfsEncryptedException("ZFS: the object set is protected (native encryption); no key is available.");
+    var block = this.ReadBlock(bp, cache: false, key);
     if (block.Length < ZfsConstants.ObjsetTypeOffset + 8)
       throw new InvalidDataException("ZFS: object set block too small.");
+    if (bp.IsEncrypted) {
+      var (portable, local) = ZfsCryptoBlocks.ObjsetMacs(key!, block);
+      var mismatch = !portable.AsSpan().SequenceEqual(block.AsSpan(0x2D0, 32)) || !local.AsSpan().SequenceEqual(block.AsSpan(0x2F0, 32));
+      // as OpenZFS: a local MAC that cannot be computed (accounting incomplete) is not held against the block
+      if (mismatch && local.Any(b => b != 0))
+        throw new InvalidDataException("ZFS: the object set's MACs do not hold.");
+    }
     var meta = ZfsDnode.Read(block)
       ?? throw new InvalidDataException("ZFS: object set has no meta-dnode.");
     var type = BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(ZfsConstants.ObjsetTypeOffset));
-    return new ZfsObjectSet(this, meta, type);
+    return new ZfsObjectSet(this, meta, type) { Key = key };
   }
 
   /// <summary>
   /// The logical bytes a block pointer names: zeros for a hole, the payload for an
   /// embedded pointer, otherwise the first copy whose checksum holds, decompressed.
   /// </summary>
-  public byte[] ReadBlock(ZfsBlockPointer bp, bool cache = true) {
+  public byte[] ReadBlock(ZfsBlockPointer bp, bool cache = true, ZfsDatasetKey? cryptoKey = null) {
     if (bp.IsEmbedded) {
       if (bp.EmbeddedType != 0)
         throw new NotSupportedException($"ZFS: embedded block type {bp.EmbeddedType} carries no data.");
       ++this.Statistics.EmbeddedBlocks;
       this.Statistics.Compressions.Add(bp.Compression);
-      return ZfsCompression.Decompress(bp.Compression, bp.EmbeddedPayload(), bp.LogicalSize);
+      var embedded = ZfsCompression.Decompress(bp.Compression, bp.EmbeddedPayload(), bp.LogicalSize);
+      if (!bp.IsLittleEndian) {
+        if (bp.IsEncrypted) throw new NotSupportedException("ZFS: natively encrypted big-endian blocks are not read.");
+        ++this.Statistics.ByteSwappedBlocks;
+        ZfsByteSwap.Block(bp.Type, bp.Level, embedded);
+      }
+      return embedded;
     }
     if (bp.IsHole) {
       ++this.Statistics.Holes;
       return new byte[bp.LogicalSize];
     }
-    if (bp.IsEncrypted)
+    if (bp.IsEncrypted && cryptoKey == null)
       throw new ZfsEncryptedException("ZFS: the block is encrypted (native encryption); no key is available.");
-    if (!bp.IsLittleEndian)
-      throw new NotSupportedException("ZFS: big-endian blocks are not read.");
+    if (!bp.IsLittleEndian && bp.IsEncrypted)
+      throw new NotSupportedException("ZFS: natively encrypted big-endian blocks are not read.");
 
     var key = (bp.Dvas[0].Vdev, bp.Dvas[0].Offset, bp.LogicalBirth);
     if (cache && this._cache.TryGetValue(key, out var cached)) return cached;
@@ -176,13 +198,55 @@ internal sealed class ZfsPool : IDisposable {
     var physical = this.ReadPhysical(bp);
     this.Statistics.Compressions.Add(bp.Compression);
     this.Statistics.Checksums.Add(bp.Checksum);
+    if (bp.IsEncrypted) physical = Unprotect(bp, physical, cryptoKey!);
     var logical = ZfsCompression.Decompress(bp.Compression, physical, bp.LogicalSize);
+    if (!bp.IsLittleEndian) {
+      // written by a big-endian host: brought into the order the rest of the reader parses
+      ++this.Statistics.ByteSwappedBlocks;
+      ZfsByteSwap.Block(bp.Type, bp.Level, logical);
+    }
+    if (bp.IsEncrypted && bp.Level > 0) {
+      // an indirect block carries SHA-512 over its children's MACs (either key version)
+      var mac = ZfsCryptoBlocks.Mac(bp.Raw);
+      if (!ZfsCryptoBlocks.IndirectMac(logical, 1).AsSpan().SequenceEqual(mac) && !ZfsCryptoBlocks.IndirectMac(logical, 0).AsSpan().SequenceEqual(mac))
+        throw new InvalidDataException("ZFS: an indirect block's checksum of MACs does not hold.");
+    }
     if (cache && logical.Length <= CacheableSize) {
       if (this._cache.Count >= CacheCapacity) this._cache.Remove(this._cacheOrder.Dequeue());
       this._cache[key] = logical;
       this._cacheOrder.Enqueue(key);
     }
     return logical;
+  }
+
+  /// <summary>
+  /// A protected block's physical bytes made plain: a dnode block's encrypted bonus buffers, an
+  /// encrypted block whole; an authenticated one checked against its HMAC. Object set and
+  /// indirect blocks are plain already (their MACs are checked once read).
+  /// </summary>
+  private static byte[] Unprotect(ZfsBlockPointer bp, byte[] physical, ZfsDatasetKey key) {
+    if (bp.Level > 0 || bp.Type == ZfsCryptoBlocks.TypeObjset) return physical;
+    if (bp.Type == ZfsCryptoBlocks.TypeDnode) {
+      try {
+        return ZfsCryptoBlocks.DecryptDnodeBlock(key, physical, bp.Raw);
+      } catch (System.Security.Cryptography.AuthenticationTagMismatchException) {
+        throw new InvalidDataException("ZFS: a dnode block's MAC does not hold.");
+      }
+    }
+    var mac = ZfsCryptoBlocks.Mac(bp.Raw);
+    if (!ZfsCryptoBlocks.IsEncryptedType(bp.Type)) {
+      if (!key.Hmac(physical).AsSpan(0, ZfsDatasetKey.MacLength).SequenceEqual(mac))
+        throw new InvalidDataException("ZFS: an authenticated block's MAC does not hold.");
+      return physical;
+    }
+    var (salt, iv) = ZfsCryptoBlocks.Parameters(bp.Raw);
+    var plain = new byte[physical.Length];
+    try {
+      ZfsDatasetKey.Decrypt(key.Crypt, key.BlockKey(salt), iv, physical, mac, plain, []);
+    } catch (System.Security.Cryptography.AuthenticationTagMismatchException) {
+      throw new InvalidDataException("ZFS: an encrypted block's MAC does not hold.");
+    }
+    return plain;
   }
 
   /// <summary>The physical (still compressed) bytes of the first copy that passes its checksum.</summary>
@@ -192,7 +256,8 @@ internal sealed class ZfsPool : IDisposable {
       if (dva.IsEmpty) continue;
       try {
         var physical = this.ReadDva(dva, bp.PhysicalSize);
-        switch (ZfsChecksum.Verify(bp.Checksum, physical, bp.StoredChecksum)) {
+        // a protected block's checksum is two words; the other two are its MAC
+        switch (ZfsChecksum.Verify(bp.Checksum, physical, bp.StoredChecksum, bp.IsEncrypted && bp.Type != ZfsCryptoBlocks.TypeObjset, bigEndian: !bp.IsLittleEndian)) {
           case ZfsChecksumResult.Match:
             if (failure != null) ++this.Statistics.CopiesRecovered;
             return physical;
@@ -219,6 +284,9 @@ internal sealed class ZfsPool : IDisposable {
     // A gang header lists up to three children whose physical bytes, in order, are the block.
     ++this.Statistics.GangBlocks;
     var header = vdev.Read(dva.Offset, ZfsConstants.GangHeaderSize);
+    // a gang header is three block pointers and a zio_eck tail; a big-endian host wrote its magic swapped
+    if (BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(header.Length - 40)) == ZfsConstants.EmbeddedChecksumMagic)
+      ZfsByteSwap.UInt64Array(header);
     var data = new byte[physicalSize];
     var taken = 0;
     for (var i = 0; i < 3 && taken < physicalSize; ++i) {
@@ -258,6 +326,7 @@ internal sealed class ZfsReadStatistics {
   public int EmbeddedBlocks;
   public int Holes;
   public int CopiesRecovered;
+  public int ByteSwappedBlocks;
   public HashSet<byte> Compressions { get; } = [];
   public HashSet<byte> Checksums { get; } = [];
 }
@@ -266,6 +335,11 @@ internal sealed class ZfsReadStatistics {
 internal sealed class ZfsObjectSet(ZfsPool pool, ZfsDnode meta, ulong type) {
   public ulong Type => type;
   public ZfsPool Pool => pool;
+  /// <summary>The dataset's key when the object set is protected by native encryption.</summary>
+  public ZfsDatasetKey? Key { get; init; }
+
+  /// <summary>Reads a block pointer of this object set (with its key).</summary>
+  public byte[] ReadBlock(ZfsBlockPointer bp, bool cache = true) => pool.ReadBlock(bp, cache, this.Key);
 
   /// <summary>The dnode of object <paramref name="objectId"/>, or null when the slot is free.</summary>
   public ZfsDnode? Dnode(ulong objectId) {
@@ -294,12 +368,12 @@ internal sealed class ZfsObjectSet(ZfsPool pool, ZfsDnode meta, ulong type) {
     var bp = dnode.BlockPointers[top];
     for (var level = levels - 1; level > 0; --level) {
       if (bp.IsHole) return pool.Hole(dnode.DataBlockSize);
-      var indirect = pool.ReadBlock(bp);
+      var indirect = pool.ReadBlock(bp, true, this.Key);
       var index = (int)((blockId >> (perIndirectShift * (level - 1))) & ((1UL << perIndirectShift) - 1));
       bp = ZfsBlockPointer.Read(indirect.AsSpan(index * ZfsConstants.BlockPointerSize));
     }
     if (bp.IsHole) return pool.Hole(dnode.DataBlockSize);
-    return pool.ReadBlock(bp, cacheData);
+    return pool.ReadBlock(bp, cacheData, this.Key);
   }
 
   /// <summary>Decodes the ZAP held by <paramref name="dnode"/>.</summary>

@@ -23,29 +23,38 @@ internal static class BcacheFsMetadataCommit {
 
   /// <summary>The order trees are laid down in, and the trees this profile owns.</summary>
   internal static readonly int[] TreeOrder = [
-    BtreeExtents, BtreeInodes, BtreeDirents, BtreeXattrs,
-    BtreeSubvolumes, BtreeSnapshots, BtreeSnapshotTrees,
-    BtreeAlloc, BtreeBucketGens, BtreeFreespace, BtreeLru, BtreeBackpointers,
+    BtreeExtents, BtreeInodes, BtreeDirents, BtreeXattrs, BtreeReflink,
+    BtreeSubvolumes, BtreeSnapshots, BtreeSnapshotTrees, BtreeLoggedOps, BtreeSubvolumeChildren,
+    BtreeAlloc, BtreeBucketGens, BtreeFreespace, BtreeLru, BtreeBackpointers, BtreeAccounting,
   ];
 
-  /// <summary>The trees whose contents are derived rather than carried.</summary>
+  /// <summary>The trees whose contents are derived rather than carried (the accounting tree from 1.39).</summary>
   internal static readonly int[] DerivedTrees = [
-    BtreeAlloc, BtreeBucketGens, BtreeFreespace, BtreeLru, BtreeBackpointers,
+    BtreeAlloc, BtreeBucketGens, BtreeFreespace, BtreeLru, BtreeBackpointers, BtreeAccounting,
   ];
 
   /// <summary>A bucket as it was before this commit: its generations and what it held.</summary>
   internal readonly record struct BucketState(byte Generation, byte OldestGeneration, byte DataType);
 
-  /// <summary>Chooses buckets for the nodes of each tree, in the order the shapes list them.</summary>
+  /// <summary>
+  /// Chooses node slots for the nodes of each tree, in the order the shapes list them, one per
+  /// copy (<see cref="BcacheFsDevices.MetadataReplicas" /> consecutive slots per node, each on
+  /// another member): slot <c>n</c> of a member is the node at sector <c>n × NodeSectors</c>, the
+  /// same number as its bucket wherever a node fills a bucket, and the member index sits above
+  /// it as in <see cref="BcacheFsBucketId" />.
+  /// </summary>
   internal delegate IReadOnlyDictionary<int, long[]> Placement(
     IReadOnlyDictionary<int, IReadOnlyList<BcacheFsTreeNodeShape>> shapes);
 
   internal sealed record Published(
     IReadOnlyList<BcacheFsSuperblockComposer.Root> Roots,
-    BcacheFsAllocationBuilder.Usage Usage,
+    BcacheFsAllocationBuilder.VolumeUsage Usage,
     ulong Inodes,
     IReadOnlyDictionary<long, BucketState> FinalStates,
-    IReadOnlySet<long> MetadataBuckets);
+    IReadOnlySet<long> MetadataBuckets) {
+    /// <summary>Every copy of every node the generation wrote, by member and sector.</summary>
+    internal IReadOnlyList<BcacheFsAllocationBuilder.Node> Nodes { get; init; } = [];
+  }
 
   /// <summary>
   /// Lays out, derives and writes every tree, and returns what the superblock's
@@ -57,15 +66,28 @@ internal static class BcacheFsMetadataCommit {
   /// generation.
   /// </param>
   /// <param name="previous">What each bucket held before, for generation bookkeeping.</param>
+  /// <param name="place">Chooses the buckets each tree's nodes go to.</param>
+  /// <param name="crypt">The volume's encryption, which every node is then written under.</param>
   internal static Published Publish(
       Stream image,
       ulong magic,
       BcacheFsAllocationBuilder.Geometry geometry,
       IReadOnlyDictionary<int, List<Key>> logical,
       IReadOnlyDictionary<long, BucketState> previous,
-      Placement place) {
-    ArgumentNullException.ThrowIfNull(image);
-    ArgumentNullException.ThrowIfNull(geometry);
+      Placement place, BcacheFsCrypt? crypt = null)
+    => Publish(BcacheFsDevices.Single(image, geometry), magic, logical, previous, place, crypt);
+
+  /// <summary>
+  /// Lays out, derives and writes every tree across the members of <paramref name="devices" />.
+  /// </summary>
+  /// <param name="previous">What each bucket held before, by <see cref="BcacheFsBucketId" />.</param>
+  internal static Published Publish(
+      BcacheFsDevices devices,
+      ulong magic,
+      IReadOnlyDictionary<int, List<Key>> logical,
+      IReadOnlyDictionary<long, BucketState> previous,
+      Placement place, BcacheFsCrypt? crypt = null) {
+    ArgumentNullException.ThrowIfNull(devices);
     ArgumentNullException.ThrowIfNull(logical);
     ArgumentNullException.ThrowIfNull(previous);
     ArgumentNullException.ThrowIfNull(place);
@@ -74,8 +96,10 @@ internal static class BcacheFsMetadataCommit {
       if (DerivedTrees.Contains(id) || !TreeOrder.Contains(id))
         throw new ArgumentException($"bcachefs tree {id} is not a logical tree of this profile.", nameof(logical));
 
+    var copies = devices.MetadataReplicas;
     var trees = TreeOrder.ToDictionary(id => id, id => logical.TryGetValue(id, out var keys) ? keys.ToList() : []);
     var extents = trees[BtreeExtents];
+    var indirect = trees[BtreeReflink];
 
     Dictionary<int, IReadOnlyList<BcacheFsTreeNodeShape>> Describe() =>
       TreeOrder.Where(id => trees[id].Count != 0)
@@ -87,6 +111,7 @@ internal static class BcacheFsMetadataCommit {
     Dictionary<long, BucketState> final = [];
 
     var history = new List<string>();
+    List<BcacheFsAllocationBuilder.Node> placedNodes = [];
     // Buckets offered to the new generation at any attempt. One of them left empty
     // by the final layout keeps its generation: bumping it would add a bucket_gens
     // key, which can add a node, which takes the bucket back - a layout that never
@@ -98,41 +123,49 @@ internal static class BcacheFsMetadataCommit {
           + string.Join(" | ", history));
 
       placement = place(shapes);
-      foreach (var buckets in placement.Values) offered.UnionWith(buckets);
-      var nodes = new List<BcacheFsAllocationBuilder.Node>();
+      foreach (var slots in placement.Values) offered.UnionWith(slots.Select(BucketOfSlot));
+      var nodes = placedNodes = [];
       foreach (var (id, treeShapes) in shapes) {
-        var buckets = placement[id];
-        if (buckets.Length != treeShapes.Count)
-          throw new InvalidOperationException($"bcachefs tree {id} was offered {buckets.Length} buckets for {treeShapes.Count} nodes.");
-        for (var i = 0; i < treeShapes.Count; ++i)
-          nodes.Add(new(id, treeShapes[i].Level, treeShapes[i].MaxKey, buckets[i] * BucketSectors));
+        var slots = placement[id];
+        if (slots.Length != treeShapes.Count * copies)
+          throw new InvalidOperationException(
+            $"bcachefs tree {id} was offered {slots.Length} node slots for {treeShapes.Count} nodes of {copies} copies.");
+        for (var i = 0; i < slots.Length; ++i)
+          nodes.Add(new(id, treeShapes[i / copies].Level, treeShapes[i / copies].MaxKey,
+            BcacheFsBucketId.Index(slots[i]) * NodeSectors, BcacheFsBucketId.Device(slots[i])));
       }
 
       // What every bucket will hold decides its generation: a bucket that held
       // something and now holds nothing has been emptied, and emptying a bucket
       // advances its generation so no stale pointer can be mistaken for a live one.
-      var types = BcacheFsAllocationBuilder.Build(geometry, nodes, extents).DataType;
+      var types = BcacheFsAllocationBuilder.Build(devices.Geometry, nodes, extents, indirect: indirect).DataTypes;
       final = [];
       var generations = new Dictionary<long, BcacheFsAllocationBuilder.Generation>();
-      for (var b = 0L; b < types.LongLength; ++b) {
-        var before = previous.GetValueOrDefault(b);
-        var gen = before.Generation;
-        var oldest = before.OldestGeneration;
-        if (before.DataType != DataFree && types[b] == DataFree && !offered.Contains(b)) {
-          gen = unchecked((byte)(gen + 1));
-          oldest = gen;
+      foreach (var (device, deviceTypes) in types)
+        for (var index = 0L; index < deviceTypes.LongLength; ++index) {
+          var b = BcacheFsBucketId.Of(device, index);
+          var before = previous.GetValueOrDefault(b);
+          var gen = before.Generation;
+          var oldest = before.OldestGeneration;
+          if (before.DataType != DataFree && deviceTypes[index] == DataFree && !offered.Contains(b)) {
+            gen = unchecked((byte)(gen + 1));
+            oldest = gen;
+          }
+          if (gen != 0 || oldest != 0) generations[b] = new(gen, oldest);
+          if (gen != 0 || oldest != 0 || deviceTypes[index] != DataFree) final[b] = new(gen, oldest, deviceTypes[index]);
         }
-        if (gen != 0 || oldest != 0) generations[b] = new(gen, oldest);
-        if (gen != 0 || oldest != 0 || types[b] != DataFree) final[b] = new(gen, oldest, types[b]);
-      }
 
       foreach (var extent in extents) StampGeneration(extent, final);
-      derived = BcacheFsAllocationBuilder.Build(geometry, nodes, extents, generations);
+      foreach (var key in indirect) StampGeneration(key, final);
+      derived = BcacheFsAllocationBuilder.Build(devices.Geometry, nodes, extents, generations, indirect);
       trees[BtreeAlloc] = derived.Alloc;
       trees[BtreeFreespace] = derived.Freespace;
       trees[BtreeLru] = derived.Lru;
       trees[BtreeBackpointers] = derived.Backpointers;
       trees[BtreeBucketGens] = derived.BucketGens;
+      // From 1.39 the space accounts are keys of their own tree, which counts its own nodes too.
+      if (BcacheFsBucketGeometry.Accounting)
+        trees[BtreeAccounting] = BcacheFsAccounting.Build(derived.Usage, nodes, trees);
 
       var next = Describe();
       history.Add(string.Join(",", next.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}:{kv.Value.Count}"))
@@ -141,8 +174,11 @@ internal static class BcacheFsMetadataCommit {
       shapes = next;
     }
 
-    var metadataBuckets = placement.Values.SelectMany(b => b).ToHashSet();
-    foreach (var bucket in metadataBuckets) ZeroRange(image, bucket * (long)BucketBytes, BucketBytes);
+    var metadataBuckets = placement.Values.SelectMany(b => b).Select(BucketOfSlot).ToHashSet();
+    foreach (var bucket in metadataBuckets)
+      ZeroRange(devices[BcacheFsBucketId.Device(bucket)],
+        BcacheFsBucketId.Index(bucket) * BcacheFsBucketGeometry.SectorsOf(BcacheFsBucketId.Device(bucket)) * SectorSize,
+        BcacheFsBucketGeometry.SectorsOf(BcacheFsBucketId.Device(bucket)) * SectorSize);
 
     byte GenerationOf(long bucket) => final.GetValueOrDefault(bucket).Generation;
 
@@ -150,27 +186,34 @@ internal static class BcacheFsMetadataCommit {
     foreach (var id in TreeOrder) {
       if (!shapes.ContainsKey(id)) continue;
       using var buckets = ((IEnumerable<long>)placement[id]).GetEnumerator();
-      var written = BcacheFsTreeLayout.Write(image, magic, id, trees[id], buckets, GenerationOf);
+      var written = BcacheFsTreeLayout.Write(devices, magic, id, trees[id], buckets, GenerationOf, crypt);
       roots.Add(new(id, written.Level, written.RootPointer));
     }
 
     var inodes = (ulong)trees[BtreeInodes].Count(k => k.Type == KeyInodeV3);
-    return new Published(roots, derived.Usage, inodes, final, metadataBuckets);
+    return new Published(roots, derived.Usage, inodes, final, metadataBuckets) { Nodes = placedNodes };
   }
+
+  private static long BucketOfSlot(long slot)
+    => BcacheFsBucketId.Of(BcacheFsBucketId.Device(slot),
+      BcacheFsBucketId.Index(slot) * NodeSectors / BcacheFsBucketGeometry.SectorsOf(BcacheFsBucketId.Device(slot)));
 
   /// <summary>Stamps the generation of the bucket an extent's data sits in into its pointer.</summary>
   private static void StampGeneration(Key extent, IReadOnlyDictionary<long, BucketState> states) {
-    if (extent.Type != KeyExtent
-        || !BcacheFsExtentCodec.TryParseEntries(extent.Value, out var entries, out _))
+    // A reflink_v's entries follow its refcount.
+    var skip = extent.Type == KeyReflinkV ? 8 : 0;
+    if (extent.Type is not (KeyExtent or KeyReflinkV) || extent.Value.Length <= skip
+        || !BcacheFsExtentCodec.TryParseEntries(extent.Value.AsSpan(skip), out var entries, out _))
       return;
-    var at = 0;
+    // Every copy is stamped with the generation of the bucket it is in, on its own member.
+    var at = skip;
     foreach (var entry in entries) {
       if (entry.KnownType == BcacheFsExtentEntryType.Pointer) {
         var word = BinaryPrimitives.ReadUInt64LittleEndian(extent.Value.AsSpan(at));
-        var gen = states.GetValueOrDefault(PointerSector(word) / BucketSectors).Generation;
+        var (device, sector) = BcacheFsBucketId.Pointer(word);
+        var gen = states.GetValueOrDefault(BcacheFsBucketId.OfSector(device, sector)).Generation;
         word = (word & ~(0xFFUL << 56)) | ((ulong)gen << 56);
         BinaryPrimitives.WriteUInt64LittleEndian(extent.Value.AsSpan(at), word);
-        return;
       }
       at += entry.RawBytes.Length;
     }

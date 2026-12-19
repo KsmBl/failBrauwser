@@ -102,6 +102,9 @@ pub struct Pane {
     filter: RefCell<failbrauwser::search::Query>,
     /// Files of a type a file chooser asks for (folders are always shown).
     type_filter: RefCell<Option<failbrauwser::chooser::Filter>>,
+    /// True while hosted inside a file chooser window: activating an archive picks it
+    /// instead of browsing into it.
+    chooser_mode: Cell<bool>,
     /// A search is running for this tab; cancelled when it goes elsewhere.
     search_cancel: RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
     searching: Cell<bool>,
@@ -245,6 +248,7 @@ impl Pane {
             right_press: RefCell::new(None),
             filter: RefCell::new(failbrauwser::search::Query::new("")),
             type_filter: RefCell::new(None),
+            chooser_mode: Cell::new(false),
             search_cancel: RefCell::new(None),
             searching: Cell::new(false),
         });
@@ -335,6 +339,12 @@ impl Pane {
     pub fn set_type_filter(&self, f: Option<failbrauwser::chooser::Filter>) {
         *self.type_filter.borrow_mut() = f;
         self.refilter();
+    }
+
+    /// Marks this pane as belonging to a file chooser window so activating an archive or
+    /// disk image selects it rather than browsing inside it.
+    pub fn set_chooser_mode(&self, on: bool) {
+        self.chooser_mode.set(on);
     }
 
     pub fn item_named(&self, name: &str) -> Option<Item> {
@@ -596,13 +606,15 @@ impl Pane {
             return;
         }
         // A network share is asked first, off the UI thread: one that stopped answering
-        // would otherwise hang everything that looks at the folder.
+        // would otherwise hang everything that looks at the folder. Clearing the old rows and
+        // bumping the generation up front updates the path bar right away and prevents stale
+        // rows from being re-activated (or overwritten by an in-flight poll) while the probe waits.
         if let Some(dir) = loc.local_path().filter(|p| failbrauwser::ops::gvfs::is_gvfs_path(p)).map(|p| p.to_path_buf()) {
+            let generation = self.begin_load(fresh);
             let me = self.me();
-            self.st.borrow_mut().loading = true;
             glib::spawn_future_local(async move {
                 let res = gio::spawn_blocking(move || failbrauwser::ops::gvfs::check(&dir, failbrauwser::ops::gvfs::TIMEOUT)).await;
-                if me.location() != loc {
+                if me.st.borrow().generation != generation {
                     return;
                 }
                 match res {
@@ -623,15 +635,16 @@ impl Pane {
                         }
                     }
                     // Answered (maybe with an error the listing reports as usual).
-                    _ => me.load_checked(loc, select, fresh),
+                    _ => me.load_checked(loc, select, fresh, generation),
                 }
             });
             return;
         }
-        self.load_checked(loc, select, fresh);
+        let generation = self.begin_load(fresh);
+        self.load_checked(loc, select, fresh, generation);
     }
 
-    fn load_checked(&self, loc: Location, select: Vec<OsString>, fresh: bool) {
+    fn begin_load(&self, fresh: bool) -> u64 {
         let generation = {
             let mut st = self.st.borrow_mut();
             st.generation += 1;
@@ -648,6 +661,10 @@ impl Pane {
             self.clear_rows();
         }
         self.emit(PaneEvent::Location);
+        generation
+    }
+
+    fn load_checked(&self, loc: Location, select: Vec<OsString>, fresh: bool, generation: u64) {
         let me = self.me();
         glib::spawn_future_local(async move {
             let l2 = loc.clone();
@@ -2023,10 +2040,8 @@ impl Pane {
             2 => {
                 if let Some(path) = hit {
                     if let Some(item) = self.item_at(&path) {
-                        if item.is_dir_like() {
-                            if let Some(loc) = self.location().child(&item.display_name()) {
-                                self.emit(PaneEvent::OpenInNewTab(loc));
-                            }
+                        if let Some(loc) = item.folder_location(&self.location()) {
+                            self.emit(PaneEvent::OpenInNewTab(loc));
                         }
                     }
                 }
@@ -2055,7 +2070,7 @@ impl Pane {
         self.emit(PaneEvent::ClickedEmpty);
     }
 
-    fn item_at(&self, path: &gtk::TreePath) -> Option<Item> {
+    pub(super) fn item_at(&self, path: &gtk::TreePath) -> Option<Item> {
         let iter = self.store.iter(path)?;
         let key: u64 = self.store.value(&iter, model::COL_KEY as i32).get().unwrap_or_default();
         self.st.borrow().rows.get(&key).map(|(i, _)| i.clone())
@@ -2088,15 +2103,17 @@ impl Pane {
             }
         }
         if items.len() == 1 && items[0].is_dir_like() {
-            if let Some(loc) = self.location().child(&items[0].display_name()) {
+            if let Some(loc) = items[0].folder_location(&self.location()) {
                 self.navigate(loc);
             }
             return;
         }
-        if let Some(loc) = items.iter().find_map(|i| backend::enter_as_folder(&self.location(), i)) {
-            if items.len() == 1 {
-                self.navigate(loc);
-                return;
+        if !self.chooser_mode.get() {
+            if let Some(loc) = items.iter().find_map(|i| backend::enter_as_folder(&self.location(), i)) {
+                if items.len() == 1 {
+                    self.navigate(loc);
+                    return;
+                }
             }
         }
         let files: Vec<Item> = items.into_iter().filter(|i| !i.is_dir_like()).collect();

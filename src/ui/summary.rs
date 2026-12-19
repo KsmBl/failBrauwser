@@ -144,12 +144,13 @@ impl Summary {
                     None => self.label.set_text(&here),
                 }
             }
+            // A server or mounted share's totals would mean a recursive listing over the wire — not asked for.
+            Location::Dir(p) if failbrauwser::ops::gvfs::is_gvfs_path(&p) => self.label.set_text(&here),
             Location::Dir(p) => self.measure(token, here, vec![p]),
             Location::Trash => {
                 let dirs: Vec<PathBuf> = failbrauwser::trash::trash_dirs().iter().map(|d| d.files()).collect();
                 self.measure(token, here, dirs);
             }
-            // A server's totals would mean a recursive listing over the wire — not asked for.
             Location::Remote(_) => self.label.set_text(&here),
         }
     }

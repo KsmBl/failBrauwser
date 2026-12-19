@@ -13,12 +13,14 @@ namespace FileSystem.Tux3;
 /// log records to prove free/allocated block runs. Active structural tree-log records deliberately
 /// disable the in-volume allocation map until structural replay is implemented.
 ///
-/// <para>Create/Modify/Defragment capabilities remain withheld. Allocation-tree parsing is enough
-/// to make layout and Wipe useful inside the declared volume, but moving or deleting native objects
-/// additionally requires directory/inode traversal and transactional metadata/log writing.</para>
+/// <para>New 2015-06-01 volumes are created by <see cref="Tux3Writer" />, laid out as the
+/// linux-tux3 kernel lays out what it writes; existing ones are edited in place by
+/// <see cref="Tux3Editor" />, which commits each edit as one more delta in the log. Both are
+/// proven by that kernel mounting the result. Defragment remains withheld.</para>
 /// </remarks>
 public sealed class Tux3FormatDescriptor :
-  IFormatDescriptor, IArchiveFormatOperations, ISyntheticEntryNames, IFilesystemExtentMap, IArchiveShrinkable {
+  IFormatDescriptor, IArchiveFormatOperations, IArchiveCreatable, IArchiveModifiable, IArchiveRenamable, ISyntheticEntryNames,
+  IFilesystemExtentMap, IArchiveShrinkable {
 
   private static readonly HashSet<string> SyntheticNames =
     new(StringComparer.OrdinalIgnoreCase) { "FULL.tux3", "metadata.ini", "superblock.bin" };
@@ -37,7 +39,8 @@ public sealed class Tux3FormatDescriptor :
 
   /// <inheritdoc />
   public FormatCapabilities Capabilities =>
-    FormatCapabilities.CanList | FormatCapabilities.CanExtract | FormatCapabilities.CanTest;
+    FormatCapabilities.CanList | FormatCapabilities.CanExtract | FormatCapabilities.CanTest | FormatCapabilities.CanCreate | FormatCapabilities.CanModify |
+    FormatCapabilities.SupportsMultipleEntries | FormatCapabilities.SupportsDirectories;
 
   /// <inheritdoc />
   public string DefaultExtension => ".tux3";
@@ -50,6 +53,7 @@ public sealed class Tux3FormatDescriptor :
 
   /// <inheritdoc />
   public IReadOnlyList<MagicSignature> MagicSignatures => [
+    new(Tux3Reader.Magic2015, Offset: Tux3Reader.SuperblockOffset, Confidence: 0.99),
     new(Tux3Reader.Magic, Offset: Tux3Reader.SuperblockOffset, Confidence: 0.99),
     new(Tux3Reader.Legacy2012Magic, Offset: Tux3Reader.SuperblockOffset, Confidence: 0.95),
   ];
@@ -65,14 +69,111 @@ public sealed class Tux3FormatDescriptor :
 
   /// <inheritdoc />
   public string Description =>
-    "TUX3 version-tree research filesystem — native big-endian superblock, allocation-tree and journal parsing; " +
-    "fail-closed in-volume free-space layout/wipe plus external-tail shrink; native mutation not yet implemented.";
+    "TUX3 version-tree research filesystem — 2015-06-01 volumes read whole (log replay, directories, files, symlinks) " +
+    "created as the linux-tux3 kernel lays them out, and edited in place as one more logged delta; " +
+    "older revisions: superblock, allocation-tree and journal parsing.";
 
   /// <inheritdoc />
   public List<ArchiveEntryInfo> List(Stream stream, string? password) {
     using var reader = new Tux3Reader(stream);
     return reader.Entries.Select((entry, index) => new ArchiveEntryInfo(
-      index, entry.Name, entry.Size, entry.Size, "Stored", entry.IsDirectory, false, null)).ToList();
+      index, entry.Name, entry.Size, entry.Size, "Stored", entry.IsDirectory, false,
+      entry.Node is { } node ? DateTime.UnixEpoch.AddTicks(node.ModifiedNanoseconds / 100) : null,
+      IsSymlink: entry.Node?.IsSymlink ?? false, LinkTarget: entry.Node?.LinkTarget)).ToList();
+  }
+
+  /// <inheritdoc />
+  public void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options) {
+    ArgumentNullException.ThrowIfNull(output);
+    var writer = new Tux3Writer();
+    if (inputs is not null)
+      foreach (var input in inputs) {
+        var name = input.ArchiveName.Replace('\\', '/').Trim('/');
+        if (name.Length == 0) continue;
+        var metadata = ToMetadata(input.Metadata);
+        if (input.IsDirectory) writer.AddDirectory(name, metadata);
+        else writer.AddFile(name, input.InMemoryContent ?? File.ReadAllBytes(input.FullPath), metadata);
+      }
+    writer.Write(output);
+  }
+
+  /// <inheritdoc />
+  public void Add(Stream archive, IReadOnlyList<ArchiveInputInfo> inputs) {
+    ArgumentNullException.ThrowIfNull(inputs);
+    Edit(archive, editor => {
+      foreach (var input in inputs) {
+        var name = input.ArchiveName.Replace('\\', '/').Trim('/');
+        if (name.Length == 0) continue;
+        var metadata = ToMetadata(input.Metadata);
+        if (input.IsDirectory) editor.AddDirectory(name, metadata);
+        else editor.AddFile(name, input.InMemoryContent ?? File.ReadAllBytes(input.FullPath), metadata);
+      }
+    });
+  }
+
+  /// <inheritdoc />
+  public void Remove(Stream archive, string[] entryNames) {
+    ArgumentNullException.ThrowIfNull(entryNames);
+    Edit(archive, editor => {
+      var removed = new List<string>();
+      foreach (var raw in entryNames.Select(static n => n.Replace('\\', '/').Trim('/')).Where(static n => n.Length > 0).OrderBy(static n => n.Length)) {
+        // A name below a directory already removed went with it.
+        if (removed.Any(r => raw.StartsWith(r + "/", StringComparison.Ordinal))) continue;
+        // A name nothing has is passed over, as every editing descriptor does.
+        if (editor.Remove(raw)) removed.Add(raw);
+      }
+    });
+  }
+
+  /// <inheritdoc />
+  public void Rename(Stream source, Stream destination, IReadOnlyList<ArchiveRename> renames) {
+    ArgumentNullException.ThrowIfNull(source);
+    ArgumentNullException.ThrowIfNull(destination);
+    ArgumentNullException.ThrowIfNull(renames);
+    source.Position = 0;
+    List<string> names;
+    using (var reader = new Tux3Reader(source)) names = [.. reader.Entries.Select(static e => e.Name)];
+    var map = ArchiveRenames.Resolve(renames, names);
+    source.Position = 0;
+    destination.Position = 0;
+    destination.SetLength(0);
+    source.CopyTo(destination);
+    // Only the outermost moved name is renamed; what lies below a moved directory moves with it.
+    var outermost = map.Where(m => !map.Keys.Any(k => m.Key.StartsWith(k + "/", StringComparison.Ordinal))).ToList();
+    Edit(destination, editor => {
+      foreach (var (from, to) in outermost) editor.Rename(from, to);
+    });
+  }
+
+  /// <summary>
+  /// One edit as one delta. The volume is read back afterwards; should it not read, the previous
+  /// superblock is put back, which returns the volume to its state before the edit (everything the
+  /// edit wrote went to blocks that were free).
+  /// </summary>
+  private static void Edit(Stream archive, Action<Tux3Editor> edit) {
+    ArgumentNullException.ThrowIfNull(archive);
+    var before = new byte[Tux3Reader.SuperblockOffset];
+    archive.Position = Tux3Reader.SuperblockOffset;
+    archive.ReadExactly(before);
+    var editor = new Tux3Editor(archive);
+    edit(editor);
+    editor.Commit();
+    try {
+      archive.Position = 0;
+      using var check = new Tux3Reader(archive);
+      _ = check.Entries.Count;
+    } catch (Exception ex) when (ex is InvalidDataException or IOException) {
+      archive.Position = Tux3Reader.SuperblockOffset;
+      archive.Write(before);
+      archive.Flush();
+      throw new InvalidDataException("Tux3: the edited volume did not read back; the edit was rolled back.", ex);
+    }
+  }
+
+  private static Tux3Writer.Metadata? ToMetadata(ArchiveEntryMetadata? metadata) {
+    if (metadata is null) return null;
+    long? mtime = metadata.LastWriteTimeUtc is { } t ? (t.ToUnixTimeMilliseconds() * 1_000_000 + t.Ticks % TimeSpan.TicksPerMillisecond * 100) : null;
+    return new Tux3Writer.Metadata(metadata.UnixMode is { } mode ? mode & 0xFFF : null, metadata.UnixUserId ?? 0, metadata.UnixGroupId ?? 0, mtime);
   }
 
   /// <inheritdoc />
@@ -114,7 +215,15 @@ public sealed class Tux3FormatDescriptor :
         return ReserveWholeImage(imageLength);
 
       var extents = new List<DefragBlockInfo>();
-      if (reader.AllocationMapValid && reader.AllocationRuns.Count > 0) {
+      // A 2015-06-01 volume: the allocation the next mount's replay arrives at, which is what the
+      // editor allocates from (structural log records included).
+      if (reader.Revision == "2015-06-01" && Tux3Editor.AllocationRuns(image) is { } replayed) {
+        var blockSize = 1L << reader.BlockBits;
+        foreach (var (start, count, used) in replayed)
+          extents.Add(new DefragBlockInfo(checked((long)start * blockSize), checked((long)count * blockSize),
+            used ? DefragBlockKind.MetadataReserved : DefragBlockKind.Free,
+            used ? "TUX3 allocated blocks (bitmap + replayed log)" : "TUX3 free blocks (bitmap + replayed log)"));
+      } else if (reader.AllocationMapValid && reader.AllocationRuns.Count > 0) {
         var blockSize = 1UL << reader.BlockBits;
         foreach (var run in reader.AllocationRuns) {
           if (run.BlockCount == 0 || run.StartBlock > (ulong)long.MaxValue / blockSize ||

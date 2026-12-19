@@ -1,5 +1,5 @@
 #Requires -Version 5.1
-# Fills winpack/sysroot with the pinned MSYS2 UCRT64 GTK stack from the internal mirror
+# Fills winpack/sysroot with the pinned MSYS2 UCRT64 GTK stack from the MSYS2 repository
 # (see mirror.txt, packages.txt). Run once; use -Clean after changing packages.txt.
 # Produces sysroot/ucrt64/{bin,include,lib,share} plus bootstrap-lock.txt (what was fetched).
 # MSVC import libraries (.lib) are generated separately by genimports.ps1.

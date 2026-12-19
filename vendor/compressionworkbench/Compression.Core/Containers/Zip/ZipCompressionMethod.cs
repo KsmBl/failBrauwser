@@ -40,8 +40,14 @@ public enum ZipCompressionMethod : ushort {
   /// <summary>Zstandard compression.</summary>
   Zstd = 93,
 
+  /// <summary>WinZip MP3: lossless recompression of an MP3 file as a packMP3 stream; decoded by <see cref="Compression.Core.Entropy.PackMp3.PackMp3Codec"/>.</summary>
+  Mp3 = 94,
+
   /// <summary>XZ compression (a complete .xz stream, APPNOTE 4.4.5 method 95).</summary>
   Xz = 95,
+
+  /// <summary>WinZip JPEG: lossless recompression of a JPEG file; decoded by <see cref="Compression.Core.Entropy.WinZipJpeg.WinZipJpegDecoder"/>.</summary>
+  Jpeg = 96,
 
   /// <summary>WinZip WavPack (a wrapped WavPack image of a WAV file); decoded through <see cref="ZipMethodCodecs"/>.</summary>
   WavPack = 97,

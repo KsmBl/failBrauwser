@@ -27,7 +27,7 @@ pub fn install_actions(w: &Window) {
     });
     w.add_action("paste-into", |w| {
         let p = w.current_pane();
-        if let Some(dir) = p.selected_items().first().filter(|i| i.is_dir_like()).and_then(|i| p.location().child(&i.display_name())) {
+        if let Some(dir) = p.selected_items().first().and_then(|i| i.folder_location(&p.location())) {
             paste(w, dir);
         }
     });

@@ -56,6 +56,7 @@ pub fn pane_created(w: &Window, p: &Rc<Pane>) {
 }
 
 pub fn pane_location_changed(w: &Window, p: &Rc<Pane>) {
+    super::dirsize::cancel_stale(p);
     super::vcs::overlay::update(w, p);
     super::drives::location_changed(p);
     super::network::location_changed(p);

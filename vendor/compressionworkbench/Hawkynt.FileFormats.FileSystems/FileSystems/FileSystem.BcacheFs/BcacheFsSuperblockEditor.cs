@@ -76,36 +76,147 @@ internal static class BcacheFsSuperblockEditor {
   /// a clean shutdown leaves, and every superblock copy gets a clean section naming
   /// <paramref name="published" />'s roots and totals, and the next sequence number.
   /// </summary>
-  internal static void PublishClean(Stream image, BcacheFsMetadataCommit.Published published) {
-    ArgumentNullException.ThrowIfNull(image);
-    ArgumentNullException.ThrowIfNull(published);
-    EnsureWritable(image);
+  /// <param name="image">The volume.</param>
+  /// <param name="published">The generation to name.</param>
+  /// <param name="crypt">The key used to encrypt and authenticate the journal.</param>
+  /// <param name="keyVersion">The key-version counter carried by the clean section and journal.</param>
+  internal static void PublishClean(Stream image, BcacheFsMetadataCommit.Published published,
+      BcacheFsCrypt? crypt = null, ulong keyVersion = 0)
+    => PublishClean(BcacheFsDevices.Single(image), published, crypt, keyVersion);
 
-    var primary = ReadSuperblock(image, PrimarySbSector);
-    var seq = BinaryPrimitives.ReadUInt64LittleEndian(primary.AsSpan(112)) + 1;
-    var magic = BinaryPrimitives.ReadUInt64LittleEndian(primary.AsSpan(40));
-    WriteJournal(image, ReadGeometry(image), magic, published);
-    foreach (var slot in SuperblockSlots(image)) {
-      var sb = BcacheFsSuperblockComposer.ReplaceClean(ReadSuperblock(image, slot),
-        published.Roots, published.Usage, published.Inodes);
-      BinaryPrimitives.WriteUInt64LittleEndian(sb.AsSpan(104), (ulong)slot);
-      BinaryPrimitives.WriteUInt64LittleEndian(sb.AsSpan(112), seq);
-      Stamp(sb);
-      image.Position = slot * SectorSize;
-      image.Write(sb);
+  /// <summary>
+  /// Publishes a new metadata generation on every member of <paramref name="devices" />: each
+  /// member's journal is replaced by the one entry a clean shutdown leaves, and every superblock
+  /// copy on it gets the replicas entries the generation names, a clean section with its roots
+  /// and totals, and the next sequence number, the same on every member.
+  /// </summary>
+  internal static void PublishClean(BcacheFsDevices devices, BcacheFsMetadataCommit.Published published,
+      BcacheFsCrypt? crypt = null, ulong keyVersion = 0) {
+    ArgumentNullException.ThrowIfNull(devices);
+    ArgumentNullException.ThrowIfNull(published);
+    foreach (var stream in devices.Streams.Values) EnsureWritable(stream);
+    if (crypt != null && devices.Streams.Count != 1)
+      throw new NotSupportedException("bcachefs: encrypted metadata is published on a single member.");
+    var journalSequence = crypt == null ? BcacheFsBucketGeometry.JournalSeq : NextJournalSequence(devices[0], crypt);
+
+    var primaries = devices.Indices.ToDictionary(d => d, d => ReadSuperblock(devices[d], PrimarySbSector));
+    var seq = primaries.Values.Max(sb => BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(112))) + 1;
+    var magic = BinaryPrimitives.ReadUInt64LittleEndian(primaries.Values.First().AsSpan(40));
+
+    // The shutdown entry goes to every member with a journal; together they are one
+    // journal replicas entry, which the superblock has to declare.
+    var journaled = devices.Indices.Where(d => devices.Geometry[d].JournalBuckets.Count != 0).ToArray();
+    if (journaled.Length == 0)
+      throw new InvalidDataException("bcachefs: the superblock names no journal buckets.");
+    published.Usage.Add(new BcacheFsAllocationBuilder.ReplicaSet(DataJournal, journaled), 0);
+    var replicas = BcacheFsSuperblockComposer.MergeReplicas(
+      primaries.Values.SelectMany(BcacheFsSuperblockComposer.ReadReplicas), published.Usage);
+
+    foreach (var device in journaled)
+      WriteJournal(devices[device], devices.Geometry[device], magic, published, replicas, crypt, keyVersion, journalSequence);
+    foreach (var device in devices.Indices) {
+      var image = devices[device];
+      foreach (var slot in devices.Geometry[device].SuperblockSectors) {
+        var sb = BcacheFsSuperblockComposer.ReplaceClean(ReadSuperblock(image, slot),
+          published.Roots, published.Usage, published.Inodes, replicas, keyVersion, journalSequence);
+        BinaryPrimitives.WriteUInt64LittleEndian(sb.AsSpan(104), (ulong)slot);
+        BinaryPrimitives.WriteUInt64LittleEndian(sb.AsSpan(112), seq);
+        StampMemberSequences(sb, seq);
+        if (BcacheFsBucketGeometry.Accounting) MarkBtreeBitmaps(sb, published.Nodes);
+        Stamp(sb);
+        image.Position = slot * SectorSize;
+        image.Write(sb);
+      }
     }
-    image.Flush();
+    devices.Flush();
   }
 
-  /// <summary>Empties the journal and writes the one entry a clean shutdown leaves in its first bucket.</summary>
+  /// <summary>
+  /// The sequence the next journal entry of an encrypted volume takes: one past every sequence
+  /// the volume has used (its clean section's and every journal set still on disk). The
+  /// sequence is the journal entry's nonce, so an entry is never enciphered under one twice.
+  /// </summary>
+  internal static ulong NextJournalSequence(Stream image, BcacheFsCrypt crypt) {
+    image.Position = 0;
+    var record = BcacheFsDeviceSuperblocks.Read(image).Current
+      ?? throw new InvalidDataException("bcachefs: the superblock did not read back.");
+    var highest = BcacheFsCheckpoint.Read(record)?.JournalSequence ?? CleanJournalSeq;
+    foreach (var replica in BcacheFsJournalReader.ReadDevice(image, record, crypt).Replicas)
+      highest = Math.Max(highest, replica.Sequence);
+    image.Position = 0;
+    return checked(highest + 1);
+  }
+
+  /// <summary>
+  /// From metadata version 1.4 (<c>member_seq</c>) every member record carries the superblock
+  /// sequence its device was last written at, and a kernel opening the members together calls a
+  /// device whose own superblock is newer than its record says split-brained. Every member is
+  /// written by a commit, so every record gets the commit's sequence; a volume whose records
+  /// carry none (1.3) is left so.
+  /// </summary>
+  /// <summary>
+  /// From 1.7 (<c>mi_btree_bitmap</c>) each member record says, one bit per
+  /// <c>1 &lt;&lt; btree_bitmap_shift</c> sectors of its device, where b-tree nodes may be, and fsck
+  /// wants every node inside a marked region. The regions holding <paramref name="nodes" /> are
+  /// marked on top of what the record had; a node past the 64 regions the bitmap covers widens
+  /// them, each bit then standing for the two it replaces.
+  /// </summary>
+  private static void MarkBtreeBitmaps(byte[] sb, IReadOnlyList<BcacheFsAllocationBuilder.Node> nodes) {
+    const int shiftOffset = 28, bitmapOffset = 128;
+    foreach (var (type, offset, length) in Sections(sb)) {
+      if (type != FieldMembersV2 || length < 16) continue;
+      var memberBytes = BinaryPrimitives.ReadUInt16LittleEndian(sb.AsSpan(offset + 8));
+      if (memberBytes < bitmapOffset + 8) continue;
+      var index = 0;
+      for (var at = offset + 16; at + memberBytes <= offset + length; at += memberBytes, ++index) {
+        var mine = nodes.Where(n => n.Device == index).ToList();
+        if (mine.Count == 0) continue;
+        var shift = (int)sb[at + shiftOffset];
+        var bitmap = BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(at + bitmapOffset));
+        var end = mine.Max(n => n.Sector + NodeSectors);
+        while (end > 64L << shift) {
+          var wider = 0UL;
+          for (var bit = 0; bit < 64; ++bit)
+            if ((bitmap & (1UL << bit)) != 0) wider |= 1UL << (bit / 2);
+          bitmap = wider;
+          ++shift;
+        }
+        foreach (var node in mine)
+          for (var bit = node.Sector >> shift; bit << shift < node.Sector + NodeSectors; ++bit)
+            bitmap |= 1UL << (int)bit;
+        sb[at + shiftOffset] = (byte)shift;
+        BinaryPrimitives.WriteUInt64LittleEndian(sb.AsSpan(at + bitmapOffset), bitmap);
+      }
+    }
+  }
+
+  private static void StampMemberSequences(byte[] sb, ulong seq) {
+    const int seqOffset = 120;
+    foreach (var (type, offset, length) in Sections(sb)) {
+      if (type != FieldMembersV2 || length < 16) continue;
+      var memberBytes = BinaryPrimitives.ReadUInt16LittleEndian(sb.AsSpan(offset + 8));
+      if (memberBytes < seqOffset + 8) continue;
+      var members = new List<int>();
+      for (var at = offset + 16; at + memberBytes <= offset + length; at += memberBytes) members.Add(at);
+      if (members.All(at => BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(at + seqOffset)) == 0)) continue;
+      foreach (var at in members)
+        BinaryPrimitives.WriteUInt64LittleEndian(sb.AsSpan(at + seqOffset), seq);
+    }
+  }
+
+  /// <summary>Empties a member's journal and writes the one entry a clean shutdown leaves in its first bucket.</summary>
   internal static void WriteJournal(Stream image, BcacheFsAllocationBuilder.Geometry geometry, ulong magic,
-      BcacheFsMetadataCommit.Published published) {
+      BcacheFsMetadataCommit.Published published, IReadOnlyList<BcacheFsAllocationBuilder.ReplicaSet> replicas,
+      BcacheFsCrypt? crypt, ulong keyVersion, ulong journalSequence) {
     if (geometry.JournalBuckets.Count == 0)
       throw new InvalidDataException("bcachefs: the superblock names no journal buckets.");
     foreach (var (start, count) in geometry.JournalBuckets)
-      BcacheFsMetadataCommit.ZeroRange(image, start * BucketBytes, count * BucketBytes);
-    var entry = BcacheFsSuperblockComposer.JournalEntry(magic, published.Roots, published.Usage, published.Inodes);
-    image.Position = geometry.JournalBuckets[0].Start * BucketBytes;
+      BcacheFsMetadataCommit.ZeroRange(image, start * geometry.BucketSize * SectorSize, count * geometry.BucketSize * SectorSize);
+    var entry = BcacheFsSuperblockComposer.JournalEntry(magic, published.Roots, published.Usage, published.Inodes, replicas,
+      crypt == null && keyVersion == 0 && journalSequence == CleanJournalSeq
+        ? null
+        : new BcacheFsSuperblockComposer.Encryption([], false, keyVersion, crypt, journalSequence));
+    image.Position = geometry.JournalBuckets[0].Start * geometry.BucketSize * SectorSize;
     image.Write(entry);
   }
 

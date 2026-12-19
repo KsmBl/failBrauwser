@@ -358,11 +358,11 @@ pub fn transfer_journaled(ctx: &JobCtx, sources: &[PathBuf], dest_dir: &Path, mo
 
     let throttle = opts.smooth_writes && dest_class.is_slow();
     let src_class = sources.first().and_then(|s| s.parent()).map(classify).unwrap_or(DeviceClass::Fast);
-    let workers = if via_gio { 1 } else { opts.workers.unwrap_or_else(|| dest_class.workers().min(src_class.workers())).max(1) };
+    let workers = worker_count(via_gio, sources, dest_class, src_class, opts.workers);
     if src_class == DeviceClass::Rotational {
         // Reading in inode order keeps a spinning source from seeking back and forth.
         plan.files.sort_by_key(|f| f.ino);
-    } else {
+    } else if workers > 1 {
         // Spread the workers over different folders: creating files in one folder is
         // serialized by the filesystem, different folders proceed in parallel.
         interleave_by_folder(&mut plan.files);
@@ -900,6 +900,17 @@ fn gio_copier() -> io::Result<std::sync::mpsc::Sender<GioCopy>> {
     Ok(tx)
 }
 
+/// Parallel workers for the file-copy phase. Any Unix GVfs transfer — writing through GIO
+/// or reading from gvfsd-fuse (such as an MTP phone or tablet) — runs one file at a time so
+/// the single-threaded backend is not starved into EIO.
+fn worker_count(via_gio: bool, sources: &[PathBuf], dest_class: DeviceClass, src_class: DeviceClass, override_workers: Option<usize>) -> usize {
+    if via_gio || (cfg!(unix) && sources.iter().any(|s| is_gvfs_path(s))) {
+        1
+    } else {
+        override_workers.unwrap_or_else(|| dest_class.workers().min(src_class.workers())).max(1)
+    }
+}
+
 /// The name of `p` for messages.
 pub fn display_name(p: &Path) -> String {
     p.file_name().unwrap_or(OsStr::new("/")).to_string_lossy().into_owned()
@@ -907,9 +918,17 @@ pub fn display_name(p: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    // Every scenario here is a Windows one; the Unix ones live in tests/copy_engine.rs.
-    #[cfg(windows)]
     use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    fn gvfs_sources_run_with_one_worker() {
+        let mtp = super::super::gvfs::fuse_root().join("mtp:host=SAMSUNG/SD-Karte/Shows");
+        assert_eq!(worker_count(false, &[mtp], DeviceClass::Fast, DeviceClass::Fast, None), 1);
+        assert_eq!(worker_count(false, &[PathBuf::from("/tmp/a")], DeviceClass::Fast, DeviceClass::Fast, None), DeviceClass::Fast.workers());
+    }
+
+    // Every scenario below is a Windows one; the Unix ones live in tests/copy_engine.rs.
 
     #[test]
     #[cfg(windows)] // the attribute twin of the Unix mode-bit scenario in tests/copy_engine.rs

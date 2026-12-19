@@ -94,6 +94,21 @@ fn cancel_for(pane: &Rc<Pane>) {
     });
 }
 
+/// Cancels measurements started for an earlier folder of `pane` as soon as navigation begins.
+pub fn cancel_stale(pane: &Rc<Pane>) {
+    let generation = pane.generation();
+    STATES.with(|s| {
+        s.borrow_mut().retain(|st| {
+            let stale = st.pane.upgrade().is_some_and(|p| Rc::ptr_eq(&p, pane) && st.generation != generation);
+            let dead = st.pane.strong_count() == 0;
+            if stale || dead {
+                st.cancel.store(true, Ordering::Relaxed);
+            }
+            !(stale || dead)
+        })
+    });
+}
+
 /// Requests sizes for folders that do not have one yet (after loading, changes, or when
 /// the column is switched on).
 pub fn update(w: &Window, pane: &Rc<Pane>) {

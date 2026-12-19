@@ -1,10 +1,11 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Text;
 
 namespace FileSystem.Zfs;
 
 /// <summary>
-/// Adds and removes files in an existing pool of version 28 or 5000 (one device, a mirror or a RAID-Z), the way a
+/// Adds and removes files in an existing pool of version 28 or 5000 (devices, mirrors, RAID-Z, striped), the way a
 /// transaction group of OpenZFS would (<c>docs/ZFS-ON-DISK.md</c>, "Editing a pool"): every
 /// changed block is written anew elsewhere (copy-on-write) up to a new MOS, the blocks it
 /// replaces go back to the space maps, the dataset, directory and user accounting follow,
@@ -13,12 +14,14 @@ namespace FileSystem.Zfs;
 /// <remarks>
 /// The edit is planned completely in memory before a byte is written, so any refusal leaves the
 /// image untouched; new blocks are written first and the uberblocks last. Space freed by the edit
-/// is not reused by the same edit, so the previous uberblocks still name intact trees. Refused:
-/// active features the editor does not keep consistent (block cloning, device removal, …), degraded pools and several top-level vdevs, pool checkpoints, freeing a
-/// block that a snapshot still holds, gang and deduplicated blocks, an unreplayed intent log,
-/// normalised or case-insensitive filesystems, and datasets with a refreservation.
+/// is not reused by the same edit, so the previous uberblocks still name intact trees. A block a
+/// snapshot still holds goes to the deadlist, a gang block frees its whole tree and a deduplicated
+/// one gives up a reference in its dedup table. Snapshots are created and destroyed through
+/// <c>&lt;dataset&gt;/.zfs/snapshot/&lt;name&gt;</c> (<c>ZfsPoolEditor.Snapshots.cs</c>). Refused: active features the editor does not keep
+/// consistent (block cloning, device removal, …), degraded pools, pool checkpoints, an unreplayed
+/// intent log, normalised or case-insensitive filesystems, and datasets with a refreservation.
 /// </remarks>
-internal static class ZfsPoolEditor {
+internal static partial class ZfsPoolEditor {
   /// <summary>One file (or, with <c>Data</c> null, one directory) to add or replace.</summary>
   internal sealed record Addition(string Path, byte[]? Data, DateTime? Modified);
 
@@ -33,7 +36,7 @@ internal static class ZfsPoolEditor {
   private const byte OtZapMetadata = 0xC4;                        // DMU_OTN_ZAP_METADATA
   private const byte FlagUsedBytes = 1, FlagUserUsedAccounted = 2, FlagSpill = 4, FlagUserObjUsedAccounted = 8;
   private const ulong ZfsProjectFlag = 0x0000800000000000UL;   // ZFS_PROJID: the znode carries a project id
-  private const int UsedHead = 0, UsedChild = 2, UsedChildReserve = 3, UsedRefReservation = 4;
+  private const int UsedHead = 0, UsedSnap = 1, UsedChild = 2, UsedChildReserve = 3, UsedRefReservation = 4;
   private const int UserUsedAt = 0x400, GroupUsedAt = 0x600, ProjectUsedAt = 0x800;
 
   private static readonly string[] SaZnodeLayout = [
@@ -53,7 +56,16 @@ internal static class ZfsPoolEditor {
   /// Applies the edit to a pool spread over <paramref name="devices"/>: a single device, every
   /// device of a mirror, or every device of a RAID-Z (in any order; none may be missing).
   /// </summary>
-  public static void Edit(IReadOnlyList<Stream> devices, IReadOnlyList<Addition> additions, IReadOnlyList<string> removals) {
+  public static void Edit(IReadOnlyList<Stream> devices, IReadOnlyList<Addition> additions, IReadOnlyList<string> removals) =>
+    Edit(devices, additions, removals, null, null);
+
+  /// <summary>
+  /// As <see cref="Edit(IReadOnlyList{Stream}, IReadOnlyList{Addition}, IReadOnlyList{string})"/>, with key
+  /// material for natively encrypted datasets (<paramref name="keys"/> by encryption root, else
+  /// <paramref name="anyKey"/>): their new blocks are encrypted and authenticated as OpenZFS does.
+  /// </summary>
+  public static void Edit(IReadOnlyList<Stream> devices, IReadOnlyList<Addition> additions, IReadOnlyList<string> removals,
+      ZfsKeyMaterial? anyKey, IReadOnlyDictionary<string, ZfsKeyMaterial>? keys) {
     ArgumentNullException.ThrowIfNull(devices);
     ArgumentNullException.ThrowIfNull(additions);
     ArgumentNullException.ThrowIfNull(removals);
@@ -75,13 +87,16 @@ internal static class ZfsPoolEditor {
     IReadOnlyList<Stream> children;
     foreach (var device in devices) device.Position = 0;
     using (var pool = new ZfsPool(devices, leaveOpen: true)) {
+      if (pool.IsBigEndian)
+        throw new NotSupportedException("ZFS: pools a big-endian host wrote are read, not edited.");
       var state = new PoolState(pool, devices);
-      children = state.Children;
+      var keyring = new ZfsKeyring(pool.Mos, pool.Name ?? "pool", anyKey, keys);
+      children = state.Devices;
       var guess = new Dictionary<int, int>();
       for (var attempt = 0; ; ++attempt) {
         if (attempt == MaxAttempts)
           throw new InvalidOperationException("ZFS: the space maps of the edit did not settle.");
-        var plan = new Plan(state, guess, now);
+        var plan = new Plan(state, guess, now, keyring);
         plan.Apply(adds, removes);
         if (!plan.HasChanges) return;
         if (!plan.Settle(guess)) continue;
@@ -102,7 +117,12 @@ internal static class ZfsPoolEditor {
 
   private static bool IsEmbedded(ReadOnlySpan<byte> bp) => ((U64(bp, 0x30) >> 39) & 1) != 0;
   private static bool IsHole(ReadOnlySpan<byte> bp) => !IsEmbedded(bp) && U64(bp, 0) == 0 && U64(bp, 8) == 0;
-  private static ulong FillOf(ReadOnlySpan<byte> bp) => IsHole(bp) ? 0 : IsEmbedded(bp) ? 1 : U64(bp, 0x58);
+  private static ulong FillOf(ReadOnlySpan<byte> bp) => IsHole(bp) ? 0 : IsEmbedded(bp) ? 1
+    : IsEncryptedBlock(bp) ? U64(bp, 0x58) & 0xFFFFFFFF : U64(bp, 0x58);
+
+  /// <summary>An encrypted block's fill count keeps the IV's last 4 bytes in its upper half.</summary>
+  private static bool IsEncryptedBlock(ReadOnlySpan<byte> bp) =>
+    (U64(bp, 0x30) >> 61 & 1) != 0 && (U64(bp, 0x30) >> 56 & 0x1F) == 0 && ZfsCryptoBlocks.IsEncryptedType(bp[0x36]);
 
   private static bool IsMetadata(ZfsBlockPointer bp) {
     if (bp.Level > 0) return true;
@@ -116,33 +136,95 @@ internal static class ZfsPoolEditor {
 
   // ── pool state (read once, shared by every planning attempt) ──────────────────────────
 
+  /// <summary>One top-level vdev: its devices, layout, metaslabs and space maps.</summary>
+  private sealed class TopVdev {
+    public int Id;
+    public required Stream[] Children;
+    /// <summary>RAID-Z parity; 0 for a plain device or a mirror.</summary>
+    public int Parity;
+    public bool IsMirror;
+    /// <summary>Charge of one allocated 512-byte unit (512 unless RAID-Z).</summary>
+    public long DeflateRatio = 512;
+    public int Ashift, MetaslabShift, MetaslabCount;
+    /// <summary>Index of this vdev's first metaslab among all the pool's metaslabs.</summary>
+    public int Base;
+    public ulong MetaslabArray;
+    public ulong[] SpaceMaps = [];
+    public int[] SpaceMapBlockSize = [];
+    /// <summary>log_spacemap: per metaslab the txg from which on the logs hold its changes (0 = none), and the object holding them.</summary>
+    public ulong[] Unflushed = [];
+    public ulong UnflushedObject;
+    public required XdrNvList Tree;
+
+    public int SlotSize => 1 << Math.Clamp(this.Ashift, ZfsConstants.MinUberblockShift, ZfsConstants.MaxUberblockShift);
+
+    /// <summary>The dRAID layout of a dRAID top-level vdev (its parity is not RAID-Z's).</summary>
+    public ZfsDraidVdev? Draid;
+    /// <summary>Per dRAID child: its device among <see cref="Children"/> (-1: none in service) and the distributed spare standing in (-1: none).</summary>
+    public (int Device, int Spare)[]? DraidSlots;
+    /// <summary>Devices given for this vdev that are out of service and left untouched.</summary>
+    public int Ignored;
+    /// <summary>The dirty time logs of out-of-service devices: each txg written misses them.</summary>
+    public List<ulong> StaleDtls = [];
+
+    /// <summary>The devices (indices into <see cref="Children"/>) that hold dRAID child <paramref name="child"/>'s bytes at <paramref name="offset"/>.</summary>
+    public List<int> Targets(int child, long offset) {
+      var targets = new List<int>();
+      for (var guard = 0; guard < 8; ++guard) {
+        if (this.DraidSlots == null) {
+          targets.Add(child);
+          return targets;
+        }
+        var (device, spare) = this.DraidSlots[child];
+        if (device >= 0) targets.Add(device);
+        if (spare < 0) return targets;
+        // a distributed spare keeps its bytes on the child its permutation names, same offset
+        child = this.Draid!.SpareChild(spare, offset);
+      }
+      throw new InvalidDataException("ZFS: distributed spares nest too deeply.");
+    }
+
+    public long AllocatedSize(int size) =>
+      this.Draid != null ? this.Draid.AllocatedSize(size)
+      : this.Parity > 0 ? ZfsRaidzVdev.AllocatedSize(size, this.Children.Length, this.Parity, this.Ashift)
+      : Align(size, 1L << this.Ashift);
+
+    /// <summary>Where allocations may start: a dRAID allocates whole stripes, group-width aligned.</summary>
+    public long Alignment => this.Draid != null ? (long)this.Draid.GroupWidth << this.Ashift : 1L << this.Ashift;
+
+    /// <summary>A metaslab's range: a dRAID's starts at the next stripe boundary and keeps whole stripes.</summary>
+    public long MetaslabStart(int m) => Align((long)m << this.MetaslabShift, this.Alignment);
+
+    public long MetaslabEnd(int m) {
+      var start = (long)m << this.MetaslabShift;
+      var aligned = this.MetaslabStart(m);
+      return aligned + ((1L << this.MetaslabShift) - (aligned - start)) / this.Alignment * this.Alignment;
+    }
+
+    public long Charged(long allocated) => (allocated >> ZfsConstants.SectorShift) * this.DeflateRatio;
+  }
+
   private sealed class PoolState {
     public readonly ZfsPool Pool;
     public readonly ulong NewTxg;
-    public readonly int Ashift, MetaslabShift, MetaslabCount;
-    public readonly ulong MetaslabArray;
-    public readonly ulong[] SpaceMaps;
-    public readonly int[] SpaceMapBlockSize;
+    public readonly List<TopVdev> Tops = [];
+    /// <summary>Every device of every top-level vdev, in vdev order: the order commits address them in.</summary>
+    public readonly Stream[] Devices;
+    /// <summary>All metaslabs of the pool, numbered across the vdevs (vdev 0's first).</summary>
     public readonly ZfsRangeSet[] Allocated;
+    public readonly int[] MetaslabVdev;
+    public readonly int MetaslabTotal;
     public readonly byte[] Uberblock;
-    public readonly int SlotSize;
     public readonly byte[] MosRoot;
-    public readonly long DeviceLength;
-    public readonly int[] AllocationOrder;
-    /// <summary>The leaf devices in the order of the top-level vdev's children.</summary>
-    public readonly Stream[] Children;
-    /// <summary>RAID-Z parity; 0 for a plain device or a mirror.</summary>
-    public readonly int Parity;
-    public readonly bool IsMirror;
-    /// <summary>Charge of one allocated 512-byte unit (512 unless RAID-Z).</summary>
-    public readonly long DeflateRatio = 512;
-
-    public long AllocatedSize(int size) => this.Parity > 0
-      ? ZfsRaidzVdev.AllocatedSize(size, this.Children.Length, this.Parity, this.Ashift)
-      : Align(size, 1L << this.Ashift);
-
-    public long Charged(long allocated) => (allocated >> ZfsConstants.SectorShift) * this.DeflateRatio;
     public readonly List<(string Path, ulong Dir, ulong Head)> Datasets = [];
+
+    public (TopVdev Top, int Index) Metaslab(int global) {
+      var top = this.Tops[this.MetaslabVdev[global]];
+      return (top, global - top.Base);
+    }
+
+    /// <summary>The smallest sector of the pool: what compressed blocks are rounded up to.</summary>
+    public int MinAshift => this.Tops.Min(t => t.Ashift);
 
     // ── feature flags (version 5000) ─────────────────────────────
     /// <summary>Every enabled feature by guid: its reference count and whether it sits in the write list.</summary>
@@ -150,15 +232,14 @@ internal static class ZfsPoolEditor {
     public ulong FeaturesForRead, FeaturesForWrite;
     public bool IsEnabled(string guid) => this.Features.ContainsKey(guid);
     public bool IsActive(string guid) => this.Features.TryGetValue(guid, out var f) && f.Count > 0;
-    /// <summary>log_spacemap: the ZAP of log space maps (hex txg → object), the per-metaslab unflushed txgs and their object.</summary>
-    public ulong LogSpacemapZap, UnflushedObject;
-    public ulong[] Unflushed = [];
+    /// <summary>log_spacemap: the ZAP of log space maps (hex txg → object).</summary>
+    public ulong LogSpacemapZap;
     public readonly SortedDictionary<ulong, ulong> LogSpacemaps = [];
 
     /// <summary>Features whose activity changes how blocks may be freed or space maps written; refused while active.</summary>
     private static readonly HashSet<string> RefusedWhenActive = new(StringComparer.Ordinal) {
-      "com.fudosecurity:block_cloning", "com.delphix:device_removal", "com.delphix:obsolete_counts",
-      "com.delphix:zpool_checkpoint", "org.openzfs:draid", "com.delphix:async_destroy",
+      "com.delphix:device_removal", "com.delphix:obsolete_counts",
+      "com.delphix:zpool_checkpoint", "com.delphix:async_destroy",
       "org.zfsonlinux:allocation_classes", "com.delphix:livelist", "org.openzfs:raidz_expansion",
       "com.delphix:redacted_datasets",
     };
@@ -173,6 +254,7 @@ internal static class ZfsPoolEditor {
       "com.delphix:head_errlog", "com.delphix:bookmarks", "com.datto:bookmark_v2", "com.delphix:bookmark_written",
       "com.delphix:redaction_bookmarks", "org.openzfs:zilsaxattr", "com.joyent:filesystem_limits",
       "com.joyent:multi_vdev_crash_dump", "org.openzfs:device_rebuild", "com.datto:resilver_defer", "com.datto:encryption",
+      "com.fudosecurity:block_cloning", "org.openzfs:draid",
     };
 
     private void LoadFeatures() {
@@ -200,28 +282,27 @@ internal static class ZfsPoolEditor {
     }
 
     /// <summary>The per-metaslab txgs from which on the log space maps hold a metaslab's changes (0 = none).</summary>
-    private void LoadUnflushed(XdrNvList tree) {
-      this.Unflushed = new ulong[this.MetaslabCount];
-      // the labels do not carry the per-vdev ZAPs; the MOS config does
-      var topZap = tree.UInt64("com.delphix:vdev_zap_top") ?? this.MosConfigTopVdev()?.UInt64("com.delphix:vdev_zap_top") ?? 0;
+    private void LoadUnflushed(TopVdev top) {
+      top.Unflushed = new ulong[top.MetaslabCount];
+      var topZap = top.Tree.UInt64("com.delphix:vdev_zap_top") ?? 0;
       if (topZap == 0) return;
       var entry = this.Pool.Mos.Zap(topZap, "top vdev ZAP").FirstOrDefault(e => e.Name == "com.delphix:ms_unflushed_phys_txgs");
       if (entry == null) return;
-      this.UnflushedObject = entry.Value;
-      var dnode = this.Pool.Mos.RequireDnode(this.UnflushedObject, "unflushed txgs");
-      for (var m = 0; m < this.MetaslabCount; ++m) {
+      top.UnflushedObject = entry.Value;
+      var dnode = this.Pool.Mos.RequireDnode(top.UnflushedObject, "unflushed txgs");
+      for (var m = 0; m < top.MetaslabCount; ++m) {
         var at = (long)m * 8;
         var blockId = (ulong)(at / dnode.DataBlockSize);
         if (blockId > dnode.MaxBlockId) break;
-        this.Unflushed[m] = U64(this.Pool.Mos.ReadBlock(dnode, blockId), (int)(at % dnode.DataBlockSize));
+        top.Unflushed[m] = U64(this.Pool.Mos.ReadBlock(dnode, blockId), (int)(at % dnode.DataBlockSize));
       }
     }
 
-    /// <summary>The top-level vdev as the MOS <c>config</c> object (a packed nvlist) describes it.</summary>
-    private XdrNvList? MosConfigTopVdev() {
+    /// <summary>The pool's vdev tree as the MOS <c>config</c> object (a packed nvlist) describes it: the top-level vdevs.</summary>
+    private XdrNvList[] MosConfigTops() {
       var mos = this.Pool.Mos;
-      var configObject = mos.Zap(1, "MOS object directory").FirstOrDefault(e => e.Name == "config")?.Value ?? 0;
-      if (configObject == 0) return null;
+      var configObject = mos.Zap(1, "MOS object directory").FirstOrDefault(e => e.Name == "config")?.Value
+        ?? throw new InvalidDataException("ZFS: the MOS has no config.");
       var dnode = mos.RequireDnode(configObject, "MOS config");
       var size = (int)U64(dnode.Bonus, 0);
       var bytes = new byte[size];
@@ -229,28 +310,31 @@ internal static class ZfsPoolEditor {
         var block = mos.ReadBlock(dnode, (ulong)(at / dnode.DataBlockSize));
         block.AsSpan(0, Math.Min(block.Length, size - at)).CopyTo(bytes.AsSpan(at));
       }
-      return XdrNvList.Decode(bytes).List("vdev_tree")?.Lists("children").FirstOrDefault();
+      return XdrNvList.Decode(bytes).List("vdev_tree")?.Lists("children") ?? [];
     }
 
     /// <summary>Applies the log space maps to the metaslabs whose changes they still hold, oldest first.</summary>
     private void ReplayLogs() {
       foreach (var (txg, obj) in this.LogSpacemaps)
-        this.ReplayMap(obj, 0, long.MaxValue, ZfsConstants.SectorShift, (offset, run, alloc) => {
-          var m = (int)(offset >> this.MetaslabShift);
-          if (m < 0 || m >= this.MetaslabCount || (offset + run - 1) >> this.MetaslabShift != m)
+        this.ReplayMap(obj, 0, long.MaxValue, ZfsConstants.SectorShift, (vdev, offset, run, alloc) => {
+          if (vdev >= this.Tops.Count) throw new InvalidDataException("ZFS: a log space map entry names a vdev the pool does not have.");
+          var top = this.Tops[vdev];
+          var m = (int)(offset >> top.MetaslabShift);
+          if (m < 0 || m >= top.MetaslabCount || (offset + run - 1) >> top.MetaslabShift != m)
             throw new InvalidDataException("ZFS: a log space map entry lies outside the metaslabs.");
-          if (txg < this.Unflushed[m]) return;
-          if (alloc) this.Allocated[m].Add(offset, offset + run);
-          else this.Allocated[m].Remove(offset, offset + run);
+          if (txg < top.Unflushed[m]) return;
+          var set = this.Allocated[top.Base + m];
+          if (alloc) set.Add(offset, offset + run);
+          else set.Remove(offset, offset + run);
         });
     }
 
     /// <summary>
-    /// Walks a space map's entries: one-word entries, two-word entries (spacemap_v2; vdev 0 or
-    /// none), debug entries skipped; offsets and runs in units of <c>2^shift</c> from <paramref name="start"/>.
+    /// Walks a space map's entries: one-word entries, two-word entries (spacemap_v2, naming a vdev),
+    /// debug entries skipped; offsets and runs in units of <c>2^shift</c> from <paramref name="start"/>.
     /// Returns the bytes the map's header says are allocated.
     /// </summary>
-    private long ReplayMap(ulong obj, long start, long limit, int shift, Action<long, long, bool> apply) {
+    public long ReplayMap(ulong obj, long start, long limit, int shift, Action<int, long, long, bool> apply) {
       var mos = this.Pool.Mos;
       var map = mos.RequireDnode(obj, "space map");
       if (map.Bonus.Length < 24) throw new InvalidDataException("ZFS: space map header truncated.");
@@ -270,13 +354,12 @@ internal static class ZfsPoolEditor {
         var word = Word(at);
         long offset, run;
         bool alloc;
+        var vdev = 0;
         if (word >> 62 == 3) {
           if (at + 16 > length) throw new InvalidDataException("ZFS: a two-word space map entry is cut off.");
           var second = Word(at + 8);
           at += 8;
-          // vdev field (24 bits): the top-level vdev in a log space map; "none" in a metaslab's map encodes as 0 too
-          if ((word & 0xFFFFFF) != 0)
-            throw new NotSupportedException("ZFS: a space map entry names another vdev.");
+          vdev = (int)(word & 0xFFFFFF);                               // "none" in a metaslab's own map encodes as 0
           run = (long)(((word >> 24) & ((1UL << 36) - 1)) + 1) << shift;
           offset = start + ((long)(second & ((1UL << 63) - 1)) << shift);
           alloc = (second >> 63) == 0;
@@ -289,7 +372,7 @@ internal static class ZfsPoolEditor {
         }
         if (offset < start || offset + run > limit)
           throw new InvalidDataException("ZFS: a space map entry lies outside its range.");
-        apply(offset, run, alloc);
+        apply(vdev, offset, run, alloc);
       }
       return (long)U64(map.Bonus, 16);
     }
@@ -300,57 +383,56 @@ internal static class ZfsPoolEditor {
         throw new NotSupportedException($"ZFS: pool versions 28 and 5000 are edited; this pool is version {pool.Version}.");
       if (pool.NewestUberblockTxg != pool.Txg)
         throw new NotSupportedException("ZFS: the newest uberblock does not lead to a readable pool; it is not edited.");
-      if (pool.VdevChildren != 1 || pool.TopLevelVdevs.Count != 1)
-        throw new NotSupportedException("ZFS: pools of several top-level vdevs are not edited.");
       var config = pool.Config;
-      var tree = config.List("vdev_tree") ?? throw new InvalidDataException("ZFS: the label has no vdev tree.");
-      this.Children = MapChildren(tree, devices);
-      this.IsMirror = tree.String("type") == "mirror";
-      if (tree.String("type") == "raidz") {
-        this.Parity = (int)(tree.UInt64("nparity") ?? 1);
-        this.DeflateRatio = ZfsRaidzVdev.DeflateRatio(this.Children.Length, this.Parity, (int)(tree.UInt64("ashift") ?? 9));
-      }
       if (pool.Version < 5000 && (config.List("features_for_read")?.Pairs.Count ?? 0) > 0)
         throw new NotSupportedException("ZFS: a version 28 pool that names features is not edited.");
-
       this.NewTxg = pool.Txg + 1;
-      this.Ashift = (int)(tree.UInt64("ashift") ?? throw new InvalidDataException("ZFS: the vdev has no ashift."));
-      this.MetaslabShift = (int)(tree.UInt64("metaslab_shift") ?? throw new InvalidDataException("ZFS: the vdev has no metaslab_shift."));
-      this.MetaslabArray = tree.UInt64("metaslab_array") ?? throw new InvalidDataException("ZFS: the vdev has no metaslab array.");
-      var asize = (long)(tree.UInt64("asize") ?? throw new InvalidDataException("ZFS: the vdev has no asize."));
-      if (this.Ashift is < 9 or > 16 || this.MetaslabShift is < 16 or > 40)
-        throw new InvalidDataException("ZFS: the vdev geometry is implausible.");
-      this.MetaslabCount = (int)(asize >> this.MetaslabShift);
-      this.DeviceLength = this.Children.Min(c => c.Length);
-      var perDevice = ((long)this.MetaslabCount << this.MetaslabShift) / (this.Parity > 0 ? this.Children.Length : 1);
-      if (ZfsConstants.DataStart + perDevice > this.DeviceLength)
-        throw new InvalidDataException("ZFS: the metaslabs run past the devices.");
+
+      // the top-level vdevs, from the MOS config (the labels describe only their own)
+      var trees = this.MosConfigTops();
+      if (trees.Length == 0 || trees.Length != pool.VdevChildren)
+        throw new InvalidDataException("ZFS: the MOS config does not list the pool's top-level vdevs.");
+      var byGuid = DevicesByGuid(devices);
+      var used = 0;
+      foreach (var tree in trees.OrderBy(t => t.UInt64("id") ?? 0)) {
+        var top = BuildTop(tree, byGuid, this.Tops.Count);
+        used += top.Children.Length + top.Ignored;
+        top.Base = this.Tops.Sum(t => t.MetaslabCount);
+        this.Tops.Add(top);
+      }
+      if (used != devices.Count)
+        throw new ArgumentException("ZFS: a device was given that the pool does not have.");
+      this.Devices = this.Tops.SelectMany(t => t.Children).ToArray();
 
       // the active uberblock, as bytes, and the MOS it names
-      this.SlotSize = 1 << Math.Clamp(this.Ashift, ZfsConstants.MinUberblockShift, ZfsConstants.MaxUberblockShift);
-      this.Uberblock = FindUberblock(this.Children[0], pool.Txg, this.SlotSize)
+      var first = this.Tops[0];
+      this.Uberblock = FindUberblock(first.Children[0], pool.Txg, first.SlotSize)
         ?? throw new InvalidDataException("ZFS: the active uberblock was not found again.");
       if (this.Uberblock.Length >= 0xD0 && U64(this.Uberblock, 0xC8) != 0)
         throw new NotSupportedException("ZFS: the pool has a checkpoint; it is not edited.");
       this.MosRoot = this.Uberblock.AsSpan(0x28, Bp).ToArray();
       if (pool.Version >= 5000) this.LoadFeatures();
-      this.LoadUnflushed(tree);
 
-      // the metaslab array and every space map, replayed, then the log space maps on top
+      // every metaslab array and space map, replayed, then the log space maps on top
+      this.MetaslabTotal = this.Tops.Sum(t => t.MetaslabCount);
+      this.Allocated = new ZfsRangeSet[this.MetaslabTotal];
+      this.MetaslabVdev = new int[this.MetaslabTotal];
       var mos = pool.Mos;
-      var array = mos.RequireDnode(this.MetaslabArray, "metaslab array");
-      this.SpaceMaps = new ulong[this.MetaslabCount];
-      this.SpaceMapBlockSize = new int[this.MetaslabCount];
-      this.Allocated = new ZfsRangeSet[this.MetaslabCount];
-      for (var m = 0; m < this.MetaslabCount; ++m) {
-        var at = (long)m * 8;
-        var block = mos.ReadBlock(array, (ulong)(at / array.DataBlockSize));
-        this.SpaceMaps[m] = U64(block, (int)(at % array.DataBlockSize));
-        this.Allocated[m] = new ZfsRangeSet();
-        if (this.SpaceMaps[m] != 0) this.Replay(m);
+      foreach (var top in this.Tops) {
+        this.LoadUnflushed(top);
+        var array = mos.RequireDnode(top.MetaslabArray, "metaslab array");
+        top.SpaceMaps = new ulong[top.MetaslabCount];
+        top.SpaceMapBlockSize = new int[top.MetaslabCount];
+        for (var m = 0; m < top.MetaslabCount; ++m) {
+          var at = (long)m * 8;
+          var block = mos.ReadBlock(array, (ulong)(at / array.DataBlockSize));
+          top.SpaceMaps[m] = U64(block, (int)(at % array.DataBlockSize));
+          this.Allocated[top.Base + m] = new ZfsRangeSet();
+          this.MetaslabVdev[top.Base + m] = top.Id;
+          if (top.SpaceMaps[m] != 0) this.Replay(top, m);
+        }
       }
       this.ReplayLogs();
-      this.AllocationOrder = Enumerable.Range(0, this.MetaslabCount).OrderBy(m => this.SpaceMaps[m] == 0 ? 1 : 0).ThenBy(m => m).ToArray();
 
       // the filesystems, by the path the reader lists them under
       var directory = mos.Zap(1, "MOS object directory");
@@ -359,19 +441,105 @@ internal static class ZfsPoolEditor {
       this.AddDatasets(root.Value, "", 0);
     }
 
-    private void Replay(int m) {
-      var map = this.Pool.Mos.RequireDnode(this.SpaceMaps[m], "space map");
+    private static TopVdev BuildTop(XdrNvList tree, Dictionary<ulong, Stream> byGuid, int id) {
+      if ((int)(tree.UInt64("id") ?? 0) != id)
+        throw new InvalidDataException("ZFS: the top-level vdev ids are not 0, 1, 2, ….");
+      var type = tree.String("type");
+      Stream[] children;
+      (int Device, int Spare)[]? slots = null;
+      var ignored = 0;
+      var staleDtls = new List<ulong>();
+      if (type is "disk" or "file") {
+        children = [Device(byGuid, tree, $"device {id}")];
+      } else if (type == "draid") {
+        // each child a device, or a spare vdev: the device it stands in for (left alone once out of
+        // service) and the distributed spare that took over
+        var leaves = tree.Lists("children");
+        var list = new List<Stream>();
+        slots = new (int, int)[leaves.Length];
+        for (var i = 0; i < leaves.Length; ++i) {
+          var leaf = leaves[i];
+          var leafType = leaf.String("type");
+          if (leafType is "disk" or "file") {
+            list.Add(Device(byGuid, leaf, $"device {i} of vdev {id} (draid)"));
+            slots[i] = (list.Count - 1, -1);
+            continue;
+          }
+          var (original, dspare) = DraidSpareSlot(leaf, i);
+          var device = -1;
+          if (ZfsVdev.IsOutOfService(original)) {
+            if (byGuid.ContainsKey(original.UInt64("guid") ?? 0)) ++ignored;            // given, but not written
+            if (original.UInt64("DTL") is { } dtl and not 0) staleDtls.Add(dtl);
+          } else {
+            list.Add(Device(byGuid, original, $"device {i} of vdev {id} (draid)"));
+            device = list.Count - 1;
+          }
+          slots[i] = (device, (int)(dspare.UInt64("spareid") ?? 0));
+        }
+        children = [.. list];
+      } else if (type is "mirror" or "raidz") {
+        var leaves = tree.Lists("children");
+        if (leaves.Any(c => c.String("type") is not ("disk" or "file")))
+          throw new NotSupportedException($"ZFS: a {type} with nested, replacing or spare children is not edited.");
+        children = leaves.Select((leaf, i) => Device(byGuid, leaf, $"device {i} of vdev {id} ({type})")).ToArray();
+      } else {
+        throw new NotSupportedException($"ZFS: a '{type}' top-level vdev is not edited; plain devices, mirrors, RAID-Z and dRAID are.");
+      }
+      var top = new TopVdev {
+        Id = id, Children = children, Tree = tree, IsMirror = type == "mirror", DraidSlots = slots, Ignored = ignored, StaleDtls = staleDtls,
+        Ashift = (int)(tree.UInt64("ashift") ?? throw new InvalidDataException("ZFS: a vdev has no ashift.")),
+        MetaslabShift = (int)(tree.UInt64("metaslab_shift") ?? throw new InvalidDataException("ZFS: a vdev has no metaslab_shift.")),
+        MetaslabArray = tree.UInt64("metaslab_array") ?? throw new InvalidDataException("ZFS: a vdev has no metaslab array."),
+      };
+      if (type == "raidz") {
+        top.Parity = (int)(tree.UInt64("nparity") ?? 1);
+        top.DeflateRatio = ZfsRaidzVdev.DeflateRatio(children.Length, top.Parity, top.Ashift);
+      } else if (type == "draid") {
+        // the layout alone: mapping needs no reads
+        top.Draid = new ZfsDraidVdev([.. slots!.Select(_ => (ZfsVdev)new ZfsMissingVdev("draid child"))],
+          (int)(tree.UInt64("draid_ndata") ?? 0), (int)(tree.UInt64("nparity") ?? 0),
+          (int)(tree.UInt64("draid_nspares") ?? 0), (int)(tree.UInt64("draid_ngroups") ?? 0), top.Ashift);
+        top.DeflateRatio = (1L << 17) / (top.Draid.AllocatedSize(1L << 17) >> ZfsConstants.SectorShift);
+      }
+      var asize = (long)(tree.UInt64("asize") ?? throw new InvalidDataException("ZFS: a vdev has no asize."));
+      if (top.Ashift is < 9 or > 16 || top.MetaslabShift is < 16 or > 40)
+        throw new InvalidDataException("ZFS: a vdev's geometry is implausible.");
+      top.MetaslabCount = (int)(asize >> top.MetaslabShift);
+      var perDevice = ((long)top.MetaslabCount << top.MetaslabShift) / (top.Draid != null ? top.Draid.Disks : top.Parity > 0 ? children.Length : 1);
+      if (ZfsConstants.DataStart + perDevice > children.Min(c => c.Length))
+        throw new InvalidDataException("ZFS: the metaslabs run past the devices.");
+      return top;
+    }
+
+    private static Stream Device(Dictionary<ulong, Stream> byGuid, XdrNvList leaf, string what) =>
+      byGuid.TryGetValue(leaf.UInt64("guid") ?? 0, out var s) ? s
+        : throw new NotSupportedException($"ZFS: {what} is missing; a degraded or partial pool is not edited.");
+
+    /// <summary>The supplied devices by the <c>guid</c> in each device's own label.</summary>
+    private static Dictionary<ulong, Stream> DevicesByGuid(IReadOnlyList<Stream> devices) {
+      var byGuid = new Dictionary<ulong, Stream>();
+      foreach (var device in devices) {
+        var label = new byte[ZfsConstants.NvListSize];
+        device.Position = ZfsConstants.NvListOffset;
+        device.ReadExactly(label);
+        var guid = XdrNvList.Decode(label).UInt64("guid") ?? throw new InvalidDataException("ZFS: a device label has no guid.");
+        if (!byGuid.TryAdd(guid, device)) throw new ArgumentException("ZFS: the same device was given twice.");
+      }
+      return byGuid;
+    }
+
+    private void Replay(TopVdev top, int m) {
+      var map = this.Pool.Mos.RequireDnode(top.SpaceMaps[m], "space map");
       if (map.Bonus.Length is not (24 or 320))
         throw new InvalidDataException("ZFS: a space map header of unexpected size.");
-      this.SpaceMapBlockSize[m] = map.DataBlockSize;
-      var start = (long)m << this.MetaslabShift;
-      var set = this.Allocated[m];
-      var expected = this.ReplayMap(this.SpaceMaps[m], start, start + (1L << this.MetaslabShift), this.Ashift, (offset, run, alloc) => {
+      top.SpaceMapBlockSize[m] = map.DataBlockSize;
+      var set = this.Allocated[top.Base + m];
+      var expected = this.ReplayMap(top.SpaceMaps[m], top.MetaslabStart(m), top.MetaslabEnd(m), top.Ashift, (_, offset, run, alloc) => {
         if (alloc) set.Add(offset, offset + run);
         else set.Remove(offset, offset + run);
       });
       if (set.Total != expected)
-        throw new InvalidDataException($"ZFS: metaslab {m} replays to {set.Total} allocated bytes, its space map says {expected}.");
+        throw new InvalidDataException($"ZFS: metaslab {m} of vdev {top.Id} replays to {set.Total} allocated bytes, its space map says {expected}.");
     }
 
     private void AddDatasets(ulong dirObject, string path, int depth) {
@@ -386,39 +554,6 @@ internal static class ZfsPoolEditor {
         if (child.Name.StartsWith('$') || child.Name.Contains('%')) continue;
         this.AddDatasets(child.Value, path.Length == 0 ? child.Name : path + "/" + child.Name, depth + 1);
       }
-    }
-
-    /// <summary>
-    /// The supplied devices in the order of the top-level vdev's children, matched by the
-    /// <c>guid</c> in each device's own label: a plain device, or every child of a mirror or RAID-Z.
-    /// </summary>
-    private static Stream[] MapChildren(XdrNvList tree, IReadOnlyList<Stream> devices) {
-      var type = tree.String("type");
-      var byGuid = new Dictionary<ulong, Stream>();
-      foreach (var device in devices) {
-        var label = new byte[ZfsConstants.NvListSize];
-        device.Position = ZfsConstants.NvListOffset;
-        device.ReadExactly(label);
-        var guid = XdrNvList.Decode(label).UInt64("guid") ?? throw new InvalidDataException("ZFS: a device label has no guid.");
-        if (!byGuid.TryAdd(guid, device)) throw new ArgumentException("ZFS: the same device was given twice.");
-      }
-      if (type is "disk" or "file") {
-        if (tree.Lists("children").Length > 0 || devices.Count != 1)
-          throw new NotSupportedException("ZFS: a single-device pool is edited through its one device.");
-        return [devices[0]];
-      }
-      if (type is not ("mirror" or "raidz"))
-        throw new NotSupportedException($"ZFS: a '{type}' top-level vdev is not edited; plain devices, mirrors and RAID-Z are.");
-      var children = tree.Lists("children");
-      if (children.Any(c => c.String("type") is not ("disk" or "file")))
-        throw new NotSupportedException("ZFS: a mirror or RAID-Z with nested or replacing children is not edited.");
-      var ordered = new Stream[children.Length];
-      for (var i = 0; i < children.Length; ++i)
-        ordered[i] = byGuid.TryGetValue(children[i].UInt64("guid") ?? 0, out var s) ? s
-          : throw new NotSupportedException($"ZFS: device {i} of the {type} is missing; a degraded pool is not edited.");
-      if (devices.Count != children.Length)
-        throw new ArgumentException("ZFS: a device was given that the pool does not have.");
-      return ordered;
     }
 
     private static byte[]? FindUberblock(Stream device, ulong txg, int slotSize) {
@@ -445,6 +580,7 @@ internal static class ZfsPoolEditor {
 
   /// <summary>A block this edit writes: where, how big, and (once sealed) its bytes and pointer.</summary>
   private sealed class NewBlock {
+    public int Vdev;
     public long Offset;
     public int Size;
     public int LogicalSize;
@@ -456,6 +592,9 @@ internal static class ZfsPoolEditor {
     public byte[]? Data;
     public TreeNode[]? Children;
     public byte[]? Pointer;
+    /// <summary>The dataset key when the block belongs to an encrypted object set.</summary>
+    public ZfsDatasetKey? Key;
+    public byte[]? Salt;
   }
 
   /// <summary>A block-pointer slot: kept as it was, a block of this edit, or an indirect block still to be placed.</summary>
@@ -530,6 +669,12 @@ internal static class ZfsPoolEditor {
     public required byte[] Block;
     public required byte[] OldRoot;
     public ulong PrevSnapTxg;
+    /// <summary>The dataset key of an encrypted object set, and the salt this edit encrypts with.</summary>
+    public ZfsDatasetKey? Key;
+    public byte[]? Salt;
+    /// <summary>Blocks the previous snapshot still holds that the edit no longer references: they go to the deadlist.</summary>
+    public readonly List<byte[]> Held = [];
+    public long HeldUsed, HeldCompressed, HeldUncompressed;
     public required Dnode Meta;
     public readonly Dictionary<ulong, Dnode> Loaded = [];
     public readonly SortedSet<ulong> Dirty = [];
@@ -538,6 +683,8 @@ internal static class ZfsPoolEditor {
     public readonly Dictionary<ulong, NewBlock?> DnodeBlocks = [];
     public readonly Dictionary<ulong, bool[]> OldOccupancy = [];
     public long Used, Compressed, Uncompressed;
+    /// <summary>Every block the edit stops referencing (birth and charge), kept while a bookmark counts them.</summary>
+    public List<(ulong Birth, long Used, long Compressed, long Uncompressed)>? Kills;
     public NewBlock Root = null!;
     public ulong NextScan = 1;
     public int PerBlock => this.OldMeta.DataBlockSize / Slot;
@@ -557,6 +704,9 @@ internal static class ZfsPoolEditor {
     public bool ObjectAccounting;
     public bool ProjectAccounting;
     public int ZstdLevel = 3;
+    /// <summary>Bookmarks at or after the previous snapshot that count what the head frees (HAS_FBN).</summary>
+    public List<ZfsZapEntry> CountingBookmarks = [];
+    public ulong BookmarksObject;
     public byte Compression = ZfsConstants.CompressOff;
     public readonly Dictionary<ulong, Znode> Znodes = [];
   }
@@ -574,6 +724,23 @@ internal static class ZfsPoolEditor {
     public bool EntriesChanged;
     public bool LinksChanged;
     public bool Freed;
+  }
+
+  /// <summary>
+  /// A dRAID child that is not a plain device: a fully rebuilt <c>spare</c> of the original device
+  /// and the distributed spare standing in for it. Anything else, or a spare still being rebuilt
+  /// (<c>resilver_txg</c>/<c>rebuild_txg</c>), is refused.
+  /// </summary>
+  internal static (XdrNvList Original, XdrNvList Spare) DraidSpareSlot(XdrNvList leaf, int index) {
+    var type = leaf.String("type");
+    var parts = type == "spare" ? leaf.Lists("children") : [];
+    var dspare = parts.FirstOrDefault(c => c.String("type") == "dspare");
+    var original = parts.FirstOrDefault(c => c.String("type") is "disk" or "file");
+    if (dspare == null || original == null || parts.Length != 2)
+      throw new NotSupportedException($"ZFS: child {index} of the dRAID is a '{type}' this editor does not edit.");
+    if (parts.Append(leaf).Any(c => c.UInt64("resilver_txg") != null || c.UInt64("rebuild_txg") != null))
+      throw new NotSupportedException("ZFS: a distributed spare is still being rebuilt; the pool is not edited.");
+    return (original, dspare);
   }
 
   private sealed class MapPlan {
@@ -603,7 +770,7 @@ internal static class ZfsPoolEditor {
 
   // ── one planning attempt ──────────────────────────────────────────────────────────────
 
-  private sealed class Plan {
+  private sealed partial class Plan {
     private readonly PoolState _s;
     private readonly Dictionary<int, int> _guess;
     private readonly DateTime _now;
@@ -614,10 +781,13 @@ internal static class ZfsPoolEditor {
     private readonly Os _mos;
     private readonly List<Fs> _filesystems = [];
     private readonly Dictionary<int, MapPlan> _maps = [];
-    private ulong[]? _newArray;
-    private NewBlock[]? _arrayBlocks;
+    private readonly Dictionary<int, ulong[]> _newArrays = [];
+    private readonly Dictionary<int, NewBlock[]> _arrayBlocks = [];
 
-    public Plan(PoolState state, Dictionary<int, int> guess, DateTime now) {
+    private readonly ZfsKeyring _keyring;
+
+    public Plan(PoolState state, Dictionary<int, int> guess, DateTime now, ZfsKeyring keyring) {
+      this._keyring = keyring;
       this._s = state;
       this._guess = guess;
       this._now = now;
@@ -630,70 +800,122 @@ internal static class ZfsPoolEditor {
 
     // ── space ──────────────────────────────────────────────────────────────
 
-    private long Allocate(long size) {
-      foreach (var m in this._s.AllocationOrder) {
-        var start = (long)m << this._s.MetaslabShift;
-        var gap = this._busy[m].FindGap(start, start + (1L << this._s.MetaslabShift), size, 1L << this._s.Ashift);
-        if (gap is not { } at) continue;
-        this._busy[m].Add(at, at + size);
-        this._allocated[m].Add(at, at + size);
-        this._touched.Add(m);
-        return at;
+    private int _rotor;
+
+    /// <summary>
+    /// Space for a block of <paramref name="size"/> physical bytes: the top-level vdevs take turns
+    /// (so a striped pool's blocks spread over them), within one the first metaslab with room, those
+    /// that already have a space map first.
+    /// </summary>
+    private (int Vdev, long Offset, long Allocated) Allocate(int size) {
+      var tops = this._s.Tops;
+      for (var k = 0; k < tops.Count; ++k) {
+        var top = tops[(this._rotor + k) % tops.Count];
+        var allocated = top.AllocatedSize(size);
+        foreach (var m in Enumerable.Range(0, top.MetaslabCount).OrderBy(m => top.SpaceMaps[m] == 0 ? 1 : 0).ThenBy(m => m)) {
+          var g = top.Base + m;
+          var gap = this._busy[g].FindGap(top.MetaslabStart(m), top.MetaslabEnd(m), allocated, top.Alignment);
+          if (gap is not { } at) continue;
+          this._busy[g].Add(at, at + allocated);
+          this._allocated[g].Add(at, at + allocated);
+          this._touched.Add(g);
+          this._rotor = (top.Id + 1) % tops.Count;
+          return (top.Id, at, allocated);
+        }
       }
       throw new IOException("ZFS: the pool has no free space left for this edit.");
     }
 
-    private void Free(long offset, long size) {
-      var m = (int)(offset >> this._s.MetaslabShift);
-      if (m < 0 || m >= this._s.MetaslabCount || (offset + size - 1) >> this._s.MetaslabShift != m)
-        throw new InvalidDataException($"ZFS: a block at {offset:X} lies outside the metaslabs.");
-      this._allocated[m].Remove(offset, offset + size);
-      this._touched.Add(m);
+    private void Free(int vdev, long offset, long size) {
+      if (vdev >= this._s.Tops.Count) throw new InvalidDataException("ZFS: a block names a vdev the pool does not have.");
+      var top = this._s.Tops[vdev];
+      var m = (int)(offset >> top.MetaslabShift);
+      if (m < 0 || m >= top.MetaslabCount || (offset + size - 1) >> top.MetaslabShift != m)
+        throw new InvalidDataException($"ZFS: a block at {vdev}:{offset:X} lies outside the metaslabs.");
+      this._allocated[top.Base + m].Remove(offset, offset + size);
+      this._touched.Add(top.Base + m);
     }
 
     private NewBlock AllocBlock(Os os, Dnode? d, int size, byte type, int level, int logicalSize = 0, byte compression = ZfsConstants.CompressOff) {
-      var allocated = this._s.AllocatedSize(size);
+      var (vdev, offset, allocated) = this.Allocate(size);
+      var charged = this._s.Tops[vdev].Charged(allocated);
       var logical = logicalSize == 0 ? size : logicalSize;
       var block = new NewBlock {
-        Offset = this.Allocate(allocated), Size = size, LogicalSize = logical, Compression = compression,
-        Allocated = allocated, Type = type, Level = level,
+        Vdev = vdev, Offset = offset, Size = size, LogicalSize = logical, Compression = compression,
+        Allocated = allocated, Type = type, Level = level, Key = os.Key, Salt = os.Salt,
       };
       this._blocks.Add(block);
       var metadata = level > 0 || type != OtPlainFile;
-      os.Used += this._s.Charged(allocated);
+      os.Used += charged;
       os.Compressed += size;
       os.Uncompressed += metadata ? size : logical;
-      if (d != null) d.Used += this._s.Charged(allocated);
+      if (d != null) d.Used += charged;
       return block;
     }
 
+    /// <summary>What a block is charged: allocated (deflated) bytes of all its DVAs, physical bytes, and logical bytes for data.</summary>
+    private (long Used, long Compressed, long Uncompressed) ChargeOf(ZfsBlockPointer bp) {
+      if (bp.IsEmbedded) return (0, 0, IsMetadata(bp) ? 0 : bp.LogicalSize);
+      long used = 0;
+      foreach (var dva in bp.Dvas)
+        if (!dva.IsEmpty) used += this._s.Tops[(int)dva.Vdev].Charged((long)dva.AllocatedSectors << ZfsConstants.SectorShift);
+      return (used, bp.PhysicalSize, IsMetadata(bp) ? bp.PhysicalSize : bp.LogicalSize);
+    }
+
+    /// <summary>
+    /// A block the edit no longer references: freed, or — when born at or before the previous
+    /// snapshot, which still holds it — kept and put on the dataset's deadlist.
+    /// </summary>
     private void FreePointer(Os os, Dnode? d, byte[] raw) {
       if (IsHole(raw)) return;
       var bp = ZfsBlockPointer.Read(raw);
-      if (bp.IsEmbedded) {
-        // nothing allocated; only its logical size was charged
-        if (bp.LogicalBirth <= os.PrevSnapTxg)
-          throw new NotSupportedException("ZFS: a snapshot still holds a block the edit would free; it is not edited.");
-        if (!IsMetadata(bp)) os.Uncompressed -= bp.LogicalSize;
+      var (used, compressed, uncompressed) = this.ChargeOf(bp);
+      if (d != null) d.Used -= used;
+      os.Kills?.Add((bp.LogicalBirth, used, compressed, uncompressed));
+      if (bp.LogicalBirth <= os.PrevSnapTxg) {
+        os.Held.Add(raw);
+        os.HeldUsed += used;
+        os.HeldCompressed += compressed;
+        os.HeldUncompressed += uncompressed;
         return;
       }
-      if (((U64(raw, 0x30) >> 62) & 1) != 0)
-        throw new NotSupportedException("ZFS: freeing a deduplicated block is not supported.");
-      if (bp.LogicalBirth <= os.PrevSnapTxg)
-        throw new NotSupportedException("ZFS: a snapshot still holds a block the edit would free; it is not edited.");
-      long total = 0;
+      os.Used -= used;
+      os.Compressed -= compressed;
+      os.Uncompressed -= uncompressed;
+      if (bp.IsEmbedded) return;                                    // nothing allocated
+      if (((U64(raw, 0x30) >> 62) & 1) != 0) {
+        // the dedup table owns the space: one reference fewer, freed when none is left
+        this._dedupFrees.Add(raw);
+        return;
+      }
+      if (this.BrtKeeps(bp)) return;                                // a clone still references it
+      this.FreeSpace(bp, 0);
+    }
+
+    /// <summary>
+    /// Returns a block's space to the metaslabs: every DVA, and for a gang DVA its header and,
+    /// through it, every child block (themselves possibly gang blocks).
+    /// </summary>
+    private void FreeSpace(ZfsBlockPointer bp, int depth) {
+      if (depth > 16) throw new InvalidDataException("ZFS: gang blocks nest too deeply.");
+      byte[]? header = null;
       foreach (var dva in bp.Dvas) {
         if (dva.IsEmpty) continue;
-        if (dva.Gang) throw new NotSupportedException("ZFS: freeing a gang block is not supported.");
-        if (dva.Vdev != 0) throw new InvalidDataException("ZFS: a block names a vdev the pool does not have.");
-        var size = (long)dva.AllocatedSectors << ZfsConstants.SectorShift;
-        this.Free(dva.Offset, size);
-        total += this._s.Charged(size);
+        var top = this._s.Tops[(int)dva.Vdev];
+        if (!dva.Gang) {
+          this.Free((int)dva.Vdev, dva.Offset, (long)dva.AllocatedSectors << ZfsConstants.SectorShift);
+          continue;
+        }
+        // a gang DVA's size counts header and children; the metaslab gave each copy of the header alone
+        this.Free((int)dva.Vdev, dva.Offset, top.AllocatedSize(ZfsConstants.GangHeaderSize));
+        header ??= this._s.Pool.TopLevelVdevs[dva.Vdev].Read(dva.Offset, ZfsConstants.GangHeaderSize);
       }
-      os.Used -= total;
-      os.Compressed -= bp.PhysicalSize;
-      os.Uncompressed -= IsMetadata(bp) ? bp.PhysicalSize : bp.LogicalSize;
-      if (d != null) d.Used -= total;
+      if (header == null) return;
+      // every copy of the header names the same children, which carry their own copies
+      for (var i = 0; i < 3; ++i) {
+        var child = ZfsBlockPointer.Read(header.AsSpan(i * Bp));
+        if (!child.IsHole) this.FreeSpace(child, depth + 1);
+      }
     }
 
     // ── trees ──────────────────────────────────────────────────────────────
@@ -719,8 +941,7 @@ internal static class ZfsPoolEditor {
       if (IsHole(raw)) return;
       var bp = ZfsBlockPointer.Read(raw);
       if (!bp.IsEmbedded && bp.Level > 0) {
-        if (bp.Dvas.Any(v => v.Gang)) throw new NotSupportedException("ZFS: freeing a gang block is not supported.");
-        var data = this._s.Pool.ReadBlock(bp, cache: false);
+        var data = this._s.Pool.ReadBlock(bp, false, os.Key);
         for (var at = 0; at + Bp <= data.Length; at += Bp)
           this.FreeSubtree(os, d, new TreeNode { Raw = data.AsSpan(at, Bp).ToArray() });
       }
@@ -778,7 +999,7 @@ internal static class ZfsPoolEditor {
         throw new InvalidOperationException("ZFS: an indirect block was rewritten twice in one edit.");
       } else if (!IsHole(node.Raw)) {
         var bp = ZfsBlockPointer.Read(node.Raw);
-        var data = this._s.Pool.ReadBlock(bp, cache: false);
+        var data = this._s.Pool.ReadBlock(bp, false, os.Key);
         if (data.Length != 1 << d.IndShift)
           throw new InvalidDataException("ZFS: an indirect block's size does not match its dnode.");
         children = new TreeNode[data.Length / Bp];
@@ -809,7 +1030,7 @@ internal static class ZfsPoolEditor {
         if (contents[i] is not { } content) continue;
         var logical = new byte[blockSize];
         content.AsSpan(0, Math.Min(content.Length, blockSize)).CopyTo(logical);
-        var (algorithm, physical, _) = ZfsCompression.CompressBlock(compression, logical, this._s.Ashift, zstdLevel);
+        var (algorithm, physical, _) = ZfsCompression.CompressBlock(compression, logical, this._s.MinAshift, zstdLevel);
         if (physical == null) {
           changes[(ulong)i] = null;                                 // zeros: a hole, still within the object
           continue;
@@ -824,17 +1045,18 @@ internal static class ZfsPoolEditor {
 
     // ── object sets ────────────────────────────────────────────────────────
 
-    private Os OpenObjset(byte[] rootRaw, ulong prevSnapTxg) {
+    private Os OpenObjset(byte[] rootRaw, ulong prevSnapTxg, ZfsDatasetKey? key = null) {
       var bp = ZfsBlockPointer.Read(rootRaw);
-      if (bp.IsEncrypted) throw new NotSupportedException("ZFS: encrypted datasets are not edited.");
-      var block = this._s.Pool.ReadBlock(bp, cache: false).ToArray();
+      if (bp.IsEncrypted && key == null) throw new NotSupportedException("ZFS: encrypted datasets are not edited without their key.");
+      var block = this._s.Pool.ReadBlock(bp, false, key).ToArray();
       if (block.Length < 1024) throw new InvalidDataException("ZFS: object set block too small.");
-      var old = this._s.Pool.ReadObjectSet(bp);
+      var old = this._s.Pool.ReadObjectSet(bp, key);
       var oldMeta = ZfsDnode.Read(block) ?? throw new InvalidDataException("ZFS: object set has no meta-dnode.");
       if (oldMeta.DataBlockSize < Slot) throw new InvalidDataException("ZFS: meta-dnode block size invalid.");
       return new Os {
         Old = old, OldMeta = oldMeta, Block = block, OldRoot = rootRaw, PrevSnapTxg = prevSnapTxg,
         Meta = Dnode.From(block.AsSpan(0, Slot).ToArray()),
+        Key = key, Salt = key == null ? null : System.Security.Cryptography.RandomNumberGenerator.GetBytes(ZfsDatasetKey.SaltLength),
       };
     }
 
@@ -950,11 +1172,10 @@ internal static class ZfsPoolEditor {
         var content = b.Data ?? throw new InvalidOperationException("ZFS: a block was never given its contents.");
         content.AsSpan(0, Math.Min(content.Length, data.Length)).CopyTo(data);
       }
-      b.Data = data;
       var p = new byte[Bp];
       var sectors = (ulong)(b.Size >> ZfsConstants.SectorShift);
       var logical = (ulong)(b.LogicalSize >> ZfsConstants.SectorShift);
-      W64(p, 0x00, (ulong)(b.Allocated >> ZfsConstants.SectorShift));         // DVA 0: asize, vdev 0
+      W64(p, 0x00, (ulong)b.Vdev << 32 | (ulong)(b.Allocated >> ZfsConstants.SectorShift));   // DVA 0: vdev, asize
       W64(p, 0x08, (ulong)b.Offset >> ZfsConstants.SectorShift);              // offset, not ganged
       W64(p, 0x30, (logical - 1) | (sectors - 1) << 16
         | (ulong)b.Compression << 32 | (ulong)ZfsConstants.ChecksumFletcher4 << 40
@@ -962,8 +1183,45 @@ internal static class ZfsPoolEditor {
       W64(p, 0x48, this.Txg);
       W64(p, 0x50, this.Txg);
       W64(p, 0x58, b.Fill);
+      byte[]? mac = null;
+      if (b.Key is { } key) (data, mac) = Protect(b, key, data, p);
+      b.Data = data;
       ZfsChecksum.Fletcher4(data, p.AsSpan(0x60, 32));
+      if (mac != null) {
+        // a protected block keeps two checksum words (Fletcher folds the other two in) and its MAC
+        ZfsChecksum.Truncate(ZfsConstants.ChecksumFletcher4, p.AsSpan(0x60, 32));
+        mac.CopyTo(p, 0x70);
+      }
       return b.Pointer = p;
+    }
+
+    /// <summary>
+    /// Native encryption of a block of an encrypted object set (<c>docs/ZFS-ON-DISK.md</c>, "Native
+    /// encryption"): sets the crypt bit and returns the bytes to store with their MAC — none for an
+    /// object set block, whose two MACs go into the block itself.
+    /// </summary>
+    private static (byte[] Stored, byte[]? Mac) Protect(NewBlock b, ZfsDatasetKey key, byte[] data, byte[] p) {
+      W64(p, 0x30, U64(p, 0x30) | 1UL << 61);
+      if (b.Level > 0) return (data, ZfsCryptoBlocks.IndirectMac(data, key.Version));
+      if (b.Type == ZfsCryptoBlocks.TypeObjset) {
+        var (portable, local) = ZfsCryptoBlocks.ObjsetMacs(key, data);
+        portable.CopyTo(data, 0x2D0);
+        local.CopyTo(data, 0x2F0);
+        return (data, null);
+      }
+      if (b.Type != ZfsCryptoBlocks.TypeDnode && !ZfsCryptoBlocks.IsEncryptedType(b.Type))
+        return (data, key.Hmac(data)[..ZfsDatasetKey.MacLength]);
+      var salt = b.Salt ?? throw new InvalidOperationException("ZFS: an encrypted block without a salt.");
+      var iv = System.Security.Cryptography.RandomNumberGenerator.GetBytes(ZfsDatasetKey.IvLength);
+      // salt and IV: DVA[2], and the IV's last four bytes in the fill count's upper half
+      salt.CopyTo(p, 0x20);
+      iv.AsSpan(0, 8).CopyTo(p.AsSpan(0x28));
+      W64(p, 0x58, U64(p, 0x58) & 0xFFFFFFFF | (ulong)BinaryPrimitives.ReadUInt32LittleEndian(iv.AsSpan(8)) << 32);
+      if (b.Type == ZfsCryptoBlocks.TypeDnode) return ZfsCryptoBlocks.EncryptDnodeBlock(key, data, salt, iv);
+      var cipher = new byte[data.Length];
+      var tag = new byte[ZfsDatasetKey.MacLength];
+      ZfsDatasetKey.Encrypt(key.Crypt, key.BlockKey(salt), iv, data, cipher, tag, []);
+      return (cipher, tag);
     }
 
     private void SealDnode(Dnode d) {
@@ -1010,6 +1268,24 @@ internal static class ZfsPoolEditor {
     // ── the edit ───────────────────────────────────────────────────────────
 
     public void Apply(IReadOnlyList<Addition> additions, IReadOnlyList<string> removals) {
+      var snapshotOps = new List<SnapshotOp>();
+      var fileRemovals = new List<string>();
+      foreach (var path in removals) {
+        if (this.SnapshotTarget(path, create: false) is { } op) snapshotOps.Add(op);
+        else fileRemovals.Add(path);
+      }
+      var fileAdditions = new List<Addition>();
+      foreach (var addition in additions) {
+        if (this.SnapshotTarget(addition.Path, create: true) is not { } op) {
+          fileAdditions.Add(addition);
+          continue;
+        }
+        if (addition.Data != null) throw new NotSupportedException($"ZFS: '{addition.Path}' is in a snapshot; snapshots are read-only and created whole, as a directory.");
+        if (op.Name.Length > 0) snapshotOps.Add(op);
+      }
+      removals = fileRemovals;
+      additions = fileAdditions;
+
       foreach (var path in removals) {
         var (fs, rel) = this.Locate(path);
         if (rel.Length == 0) throw new NotSupportedException($"ZFS: '{path}' is a dataset, not a file or directory; datasets are not removed.");
@@ -1026,7 +1302,8 @@ internal static class ZfsPoolEditor {
       foreach (var fs in this._filesystems)
         this.Flush(fs);
       this._filesystems.RemoveAll(fs => fs.Os.Dirty.Count == 0 && fs.Os.Freed.Count == 0 && fs.Os.Special.Count == 0);
-      if (this._filesystems.Count == 0) return;
+      this.AcceptSnapshotOps(snapshotOps);
+      if (this._filesystems.Count == 0 && this._snapshotOps.Count == 0) return;
       this.HasChanges = true;
       this.PlanMos();
     }
@@ -1060,7 +1337,12 @@ internal static class ZfsPoolEditor {
         throw new NotSupportedException("ZFS: datasets with a refreservation are not edited.");
       var root = head.Bonus.AsSpan(128, Bp).ToArray();
       if (IsHole(root)) throw new NotSupportedException($"ZFS: dataset '{path}' has no object set.");
-      var os = this.OpenObjset(root, U64(head.Bonus, 16));
+      ZfsDatasetKey? key = null;
+      if (ZfsBlockPointer.Read(root).IsEncrypted) {
+        var (found, refusal) = this._keyring.For(dirObject);
+        key = found ?? throw new NotSupportedException($"ZFS: dataset '{path}' is not edited: {refusal}.");
+      }
+      var os = this.OpenObjset(root, U64(head.Bonus, 16), key);
       if (os.Old.Type != ZfsConstants.OstZfs) throw new NotSupportedException($"ZFS: dataset '{path}' is not a filesystem.");
       // A clean export leaves the next log block allocated but unwritten; a written one holds records still to replay.
       if (U64(os.Block, 0x200) != 0 || this.LogBlockWritten(os.Block.AsSpan(0x210, Bp).ToArray()))
@@ -1085,6 +1367,7 @@ internal static class ZfsPoolEditor {
       fs.Accounting = os.Block.Length >= 2048 && os.Block[UserUsedAt] != 0 && os.Block[GroupUsedAt] != 0;
       // userobj_accounting counts objects ("obj-<id>"), project_quota charges by project as well
       fs.ObjectAccounting = fs.Accounting && this._s.IsEnabled("org.zfsonlinux:userobj_accounting");
+      this.TrackBookmarks(fs, U64(head.Bonus, 16));
       fs.ProjectAccounting = fs.Accounting && this._s.IsEnabled("org.zfsonlinux:project_quota")
         && os.Block.Length >= ProjectUsedAt + Slot && os.Block[ProjectUsedAt] != 0;
       (fs.Compression, fs.ZstdLevel) = this.EffectiveCompression(dirObject, headObject);
@@ -1100,8 +1383,9 @@ internal static class ZfsPoolEditor {
       if (IsHole(raw)) return false;
       if (IsEmbedded(raw)) return true;
       var bp = ZfsBlockPointer.Read(raw);
-      if (bp.Dvas[0].Gang || bp.Dvas[0].Vdev != 0) return true;
-      var data = this._s.Pool.TopLevelVdevs[0].Read(bp.Dvas[0].Offset, bp.PhysicalSize);
+      if (bp.Dvas[0].Gang) return true;
+      if (!this._s.Pool.TopLevelVdevs.TryGetValue(bp.Dvas[0].Vdev, out var vdev)) return true;
+      var data = vdev.Read(bp.Dvas[0].Offset, bp.PhysicalSize);
       int eck, size;
       switch (bp.Checksum) {
         case ZfsConstants.ChecksumZilog2:
@@ -1125,7 +1409,10 @@ internal static class ZfsPoolEditor {
       var actual = new byte[32];
       if (bp.Checksum == ZfsConstants.ChecksumZilog2) ZfsChecksum.Fletcher4(data.AsSpan(0, size), actual);
       else ZfsChecksum.Fletcher2(data.AsSpan(0, size), actual);
-      return actual.AsSpan().SequenceEqual(stored);
+      if (!bp.IsEncrypted) return actual.AsSpan().SequenceEqual(stored);
+      // an encrypted log block's checksum keeps two words, its MAC the other two
+      ZfsChecksum.Truncate(ZfsConstants.ChecksumFletcher4, actual);
+      return actual.AsSpan(0, 16).SequenceEqual(stored.AsSpan(0, 16));
     }
 
     // ── ZPL ────────────────────────────────────────────────────────────────
@@ -1148,7 +1435,7 @@ internal static class ZfsPoolEditor {
         var values = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         fs.Sa.Parse(d.Bonus, values);
         if ((d.Flags & FlagSpill) != 0)
-          fs.Sa.Parse(this._s.Pool.ReadBlock(ZfsBlockPointer.Read(d.Raw.AsSpan(d.Raw.Length - Bp))), values);
+          fs.Sa.Parse(this._s.Pool.ReadBlock(ZfsBlockPointer.Read(d.Raw.AsSpan(d.Raw.Length - Bp)), true, fs.Os.Key), values);
         ulong Value(string name) => values.TryGetValue(name, out var v) && v.Length >= 8 ? U64(v, 0) : 0;
         mode = Value("ZPL_MODE");
         z.Links = Value("ZPL_LINKS");
@@ -1455,43 +1742,57 @@ internal static class ZfsPoolEditor {
         this.Load(mos, fs.HeadObject);
         mos.Dirty.Add(fs.HeadObject);
         this.TouchDirChain(fs.DirObject);
+        if (fs.Os.Held.Count > 0) this.PlanDeadlist(fs);
+        if (fs.Os.Kills is { Count: > 0 }) this.PlanBookmarkKills(fs);
       }
+      foreach (var op in this._snapshotOps)
+        if (op.Create) this.PlanCreateSnapshot(op);
+        else this.PlanDestroySnapshot(op);
+      if (this._dedupFrees.Count > 0) this.PlanDedup();
+      this.PlanBrt();
+      this.FlushBpobjAppends();
+      if (this._emptyBpobjDelta != 0) this.AdjustEmptyBpobj();
       this.TouchDirChain(this.MosDirectory());
+      this.PlanStaleDtls();
 
       // space maps: every metaslab the guess names is rewritten whole
-      foreach (var (m, count) in this._guess.OrderBy(g => g.Key)) {
+      foreach (var (g, count) in this._guess.OrderBy(g => g.Key)) {
+        var (top, m) = this._s.Metaslab(g);
         Dnode d;
         ulong obj;
-        if (this._s.SpaceMaps[m] != 0) {
-          obj = this._s.SpaceMaps[m];
+        if (top.SpaceMaps[m] != 0) {
+          obj = top.SpaceMaps[m];
           d = this.Load(mos, obj);
           mos.Dirty.Add(obj);
           this.FreeTree(mos, d, spill: false);
         } else {
           d = this.NewSpaceMap(NewSpaceMapBlock);
           obj = this.NewObject(mos, d);
-          this._newArray ??= (ulong[])this._s.SpaceMaps.Clone();
-          this._newArray[m] = obj;
+          if (!this._newArrays.TryGetValue(top.Id, out var array))
+            this._newArrays[top.Id] = array = (ulong[])top.SpaceMaps.Clone();
+          array[m] = obj;
         }
         var blocks = new NewBlock[count];
         var changes = new Dictionary<ulong, NewBlock?>();
         for (var i = 0; i < count; ++i)
           changes[(ulong)i] = blocks[i] = this.AllocBlock(mos, d, d.DataBlockSize, OtSpaceMap, 0);
         this.SetBlocks(mos, d, changes);
-        this._maps[m] = new MapPlan { Object = obj, Dnode = d, Blocks = blocks };
+        this._maps[g] = new MapPlan { Object = obj, Dnode = d, Blocks = blocks };
       }
 
-      if (this._newArray != null) {
-        var d = this.Load(mos, this._s.MetaslabArray);
-        mos.Dirty.Add(this._s.MetaslabArray);
+      foreach (var (vdev, _) in this._newArrays.OrderBy(a => a.Key)) {
+        var top = this._s.Tops[vdev];
+        var d = this.Load(mos, top.MetaslabArray);
+        mos.Dirty.Add(top.MetaslabArray);
         this.FreeTree(mos, d, spill: false);
         var blockSize = d.DataBlockSize;
-        var count = (int)((this._s.MetaslabCount * 8L + blockSize - 1) / blockSize);
-        this._arrayBlocks = new NewBlock[count];
+        var count = (int)((top.MetaslabCount * 8L + blockSize - 1) / blockSize);
+        var arrayBlocks = new NewBlock[count];
         var changes = new Dictionary<ulong, NewBlock?>();
         for (var i = 0; i < count; ++i)
-          changes[(ulong)i] = this._arrayBlocks[i] = this.AllocBlock(mos, d, blockSize, OtObjectArray, 0);
+          changes[(ulong)i] = arrayBlocks[i] = this.AllocBlock(mos, d, blockSize, OtObjectArray, 0);
         this.SetBlocks(mos, d, changes);
+        this._arrayBlocks[vdev] = arrayBlocks;
       }
 
       if (this._s.LogSpacemapZap != 0) this.PlanLogSpacemap();
@@ -1504,10 +1805,364 @@ internal static class ZfsPoolEditor {
         });
       }
 
+      this.FlushZapEdits();
       this.CommitObjset(mos);
     }
 
     private int _newMaps;
+
+    /// <summary>A dirty time log rewritten: its txg ranges as words (a debug entry first) and how many txgs they cover.</summary>
+    private readonly List<(ulong Object, Dnode Dnode, NewBlock[] Blocks, List<ulong> Words, long Total)> _dtls = [];
+
+    /// <summary>
+    /// An out-of-service device misses every txg written past it: its dirty time log (a space map
+    /// of txgs, unit 1, from 0) gains this txg, so a resilver that brings it back covers it too.
+    /// </summary>
+    private void PlanStaleDtls() {
+      var mos = this._mos;
+      foreach (var obj in this._s.Tops.SelectMany(t => t.StaleDtls)) {
+        var ranges = new SortedDictionary<long, long>();
+        this._s.ReplayMap(obj, 0, long.MaxValue, 0, (_, from, run, alloc) => {
+          if (!alloc) throw new NotSupportedException("ZFS: a dirty time log that frees ranges is not edited.");
+          ranges[from] = Math.Max(ranges.GetValueOrDefault(from), from + run);
+        });
+        ranges[(long)this.Txg] = Math.Max(ranges.GetValueOrDefault((long)this.Txg), (long)this.Txg + 1);
+        var merged = new List<(long From, long To)>();
+        foreach (var (from, to) in ranges)
+          if (merged.Count > 0 && from <= merged[^1].To) merged[^1] = (merged[^1].From, Math.Max(merged[^1].To, to));
+          else merged.Add((from, to));
+        var words = new List<ulong> { 2UL << 62 | 1UL << 50 | this.Txg };      // debug: ALLOC, pass 1, txg
+        foreach (var (from, to) in merged)
+          for (var at = from; at < to;) {
+            var run = Math.Min(to - at, SmRunMax);
+            words.Add((ulong)at << 16 | (ulong)(run - 1));
+            at += run;
+          }
+        var d = this.Load(mos, obj);
+        mos.Dirty.Add(obj);
+        this.FreeTree(mos, d, spill: false);
+        var count = Math.Max(1, (int)((words.Count * 8L + d.DataBlockSize - 1) / d.DataBlockSize));
+        var blocks = new NewBlock[count];
+        var changes = new Dictionary<ulong, NewBlock?>();
+        for (var i = 0; i < count; ++i)
+          changes[(ulong)i] = blocks[i] = this.AllocBlock(mos, d, d.DataBlockSize, OtSpaceMap, 0);
+        this.SetBlocks(mos, d, changes);
+        this._dtls.Add((obj, d, blocks, words, merged.Sum(r => r.To - r.From)));
+      }
+    }
+
+    private const byte OtBpobj = 5, OtBpobjHeader = 6;
+    private const int BpobjBlock = 128 * 1024;
+
+    /// <summary>
+    /// The blocks a snapshot still holds go on the head dataset's deadlist: each into the bpobj of the
+    /// deadlist entry with the largest minimum txg below its birth (an entry still on the shared empty
+    /// bpobj gets a bpobj of its own). The previous snapshot's unique bytes grow by what only it
+    /// references now (<c>docs/ZFS-ON-DISK.md</c>, "Snapshots and deadlists").
+    /// </summary>
+    private void PlanDeadlist(Fs fs) {
+      var mos = this._mos;
+      var head = this.Load(mos, fs.HeadObject).Bonus;
+      var deadlistObject = U64(head, 64);
+      var prevObject = U64(head, 8);
+      var entries = mos.Old.Zap(deadlistObject, "deadlist").Select(e => (MinTxg: Convert.ToUInt64(e.Name, 16), Bpobj: e.Value))
+        .OrderBy(e => e.MinTxg).ToList();
+      var emptyBpobj = mos.Old.Zap(1, "MOS object directory").FirstOrDefault(e => e.Name == "empty_bpobj")?.Value ?? 0;
+
+      var prev = this.Load(mos, prevObject);
+      mos.Dirty.Add(prevObject);
+      var prevBonus = prev.Bonus;
+      var prevChildOfHead = U64(prevBonus, 24) == fs.HeadObject;
+      var prevPrevTxg = U64(prevBonus, 16);
+
+      var groups = new SortedDictionary<int, List<byte[]>>();
+      foreach (var raw in fs.Os.Held) {
+        var birth = ZfsBlockPointer.Read(raw).LogicalBirth;
+        var index = entries.FindLastIndex(e => e.MinTxg < birth);
+        if (index < 0) throw new InvalidDataException("ZFS: a held block is older than every deadlist entry.");
+        if (!groups.TryGetValue(index, out var list)) groups[index] = list = [];
+        list.Add(raw);
+        if (prevChildOfHead && birth > prevPrevTxg) Add64(prevBonus, 96, this.ChargeOf(ZfsBlockPointer.Read(raw)).Used);
+      }
+
+      var replaced = new Dictionary<ulong, ulong>();
+      long used = 0, compressed = 0, uncompressed = 0;
+      foreach (var (index, list) in groups) {
+        var bpobj = entries[index].Bpobj;
+        Dnode d;
+        if (bpobj == emptyBpobj) {
+          d = Dnode.Create(OtBpobj, OtBpobjHeader, 48, BpobjBlock, 17, 1, FlagUsedBytes);
+          var fresh = this.NewObject(mos, d);
+          replaced[entries[index].MinTxg] = fresh;
+          --this._emptyBpobjDelta;
+          bpobj = fresh;
+        } else {
+          d = this.Load(mos, bpobj);
+          mos.Dirty.Add(bpobj);
+        }
+        long u = 0, c = 0, x = 0;
+        foreach (var raw in list) {
+          var charge = this.ChargeOf(ZfsBlockPointer.Read(raw));
+          u += charge.Used;
+          c += charge.Compressed;
+          x += charge.Uncompressed;
+        }
+        this.AppendToBpobj(bpobj, d, list.Select(StoredPointer).ToList(), u, c, x);
+        used += u;
+        compressed += c;
+        uncompressed += x;
+      }
+
+      // the deadlist's header totals, and entries moved off the empty bpobj
+      var deadlist = this.Load(mos, deadlistObject);
+      mos.Dirty.Add(deadlistObject);
+      Add64(deadlist.Bonus, 0, used);
+      Add64(deadlist.Bonus, 8, compressed);
+      Add64(deadlist.Bonus, 16, uncompressed);
+      if (replaced.Count > 0)
+        this.RewriteZap(mos, deadlistObject, list => {
+          for (var i = 0; i < list.Count; ++i)
+            if (replaced.TryGetValue(Convert.ToUInt64(list[i].Name, 16), out var obj)) list[i] = (list[i].Name, obj);
+        });
+    }
+
+    /// <summary>A block pointer as a bpobj stores it: no fill (free flag clear), no checksum unless deduplicated, an embedded one without its payload.</summary>
+    private static byte[] StoredPointer(byte[] raw) {
+      var stored = raw.ToArray();
+      if (IsEmbedded(raw)) {
+        stored.AsSpan().Clear();
+        W64(stored, 0x30, U64(raw, 0x30));
+        W64(stored, 0x50, U64(raw, 0x50));
+        return stored;
+      }
+      if (((U64(raw, 0x30) >> 62) & 1) == 0) stored.AsSpan(0x60, 32).Clear();
+      W64(stored, 0x58, 0);
+      return stored;
+    }
+
+    // ── dedup tables ───────────────────────────────────────────────────────
+
+    private readonly List<byte[]> _dedupFrees = [];
+
+    /// <summary>zio_checksum names by checksum id, as the dedup tables' object names spell them.</summary>
+    private static readonly string[] ChecksumNames = [
+      "inherit", "on", "off", "label", "gang_header", "zilog", "fletcher2", "fletcher4", "sha256",
+      "zilog2", "noparity", "sha512", "skein", "edonr", "blake3",
+    ];
+    private static readonly string[] DdtClasses = ["ditto", "duplicate", "unique"];
+    private const int DdtClassDuplicate = 1, DdtClassUnique = 2;
+    private const int DdtPhysSize = 64, DdtPhysTypes = 4, DdtPhysBytes = DdtPhysSize * DdtPhysTypes;
+    private const int DdtStatWords = 8, DdtHistogramWords = 64 * DdtStatWords;
+    private const byte DdtLittleEndian = 0x80, DdtFunctionMask = 0x7F;
+
+    private sealed class DdtEntry {
+      public required ulong[] Key;
+      public required byte[] Phys;
+      public int Class;
+      public required int OldClass;
+      public ulong[]? OldStat;
+      public byte[]? Sample;
+    }
+
+    /// <summary>
+    /// Deduplicated blocks the edit drops: each takes one reference off its dedup-table entry, which
+    /// moves to the unique class at one reference, frees its space and leaves the table at none.
+    /// Each class's histogram follows its entries, and a checksum's tables go when they are empty
+    /// (<c>docs/ZFS-ON-DISK.md</c>, "Dedup tables").
+    /// </summary>
+    private void PlanDedup() {
+      var mos = this._mos;
+      var directory = mos.Old.Zap(1, "MOS object directory").ToDictionary(e => e.Name, e => e.Value, StringComparer.Ordinal);
+      if (!directory.TryGetValue("DDT-statistics", out var statisticsObject))
+        throw new InvalidDataException("ZFS: a deduplicated block, but the pool keeps no dedup statistics.");
+      var statistics = mos.Old.Zap(statisticsObject, "DDT statistics").ToDictionary(e => e.Name, e => e.Values, StringComparer.Ordinal);
+      var directoryRemovals = new HashSet<string>(StringComparer.Ordinal);
+      var directoryAdditions = new List<(string Name, ulong Value)>();
+      var statisticsUpdates = new Dictionary<string, ulong[]?>(StringComparer.Ordinal);
+
+      foreach (var group in this._dedupFrees.GroupBy(raw => (int)((U64(raw, 0x30) >> 40) & 0xFF))) {
+        if (group.Key >= ChecksumNames.Length) throw new InvalidDataException($"ZFS: a deduplicated block with checksum {group.Key}.");
+        var names = DdtClasses.Select(c => $"DDT-{ChecksumNames[group.Key]}-zap-{c}").ToArray();
+        var objects = names.Select(n => directory.GetValueOrDefault(n)).ToArray();
+        var table = new Dictionary<string, DdtEntry>(StringComparer.Ordinal);
+        ulong flags = 0;
+        byte type = 0;
+        for (var c = 0; c < DdtClasses.Length; ++c) {
+          if (objects[c] == 0) continue;
+          var dnode = mos.Old.RequireDnode(objects[c], "dedup table");
+          flags = ZfsZap.FlagsOf(mos.Old.ReadBlock(dnode, 0));
+          type = dnode.Type;
+          foreach (var e in mos.Old.Zap(dnode))
+            table[e.Name] = new DdtEntry {
+              Key = e.Key ?? throw new InvalidDataException("ZFS: a dedup table not keyed by integers."),
+              Phys = DecodeDdtPhys(e), Class = c, OldClass = c,
+            };
+        }
+
+        foreach (var raw in group) {
+          var key = DdtKey(raw);
+          if (!table.TryGetValue(string.Join(':', key.Select(k => k.ToString("x16"))), out var entry))
+            throw new InvalidDataException("ZFS: a deduplicated block is missing from its dedup table.");
+          entry.OldStat ??= this.DdtStat(entry);
+          entry.Sample = raw;
+          var p = SelectDdtPhys(entry.Phys, raw);
+          var refcnt = U64(entry.Phys, p * DdtPhysSize + 48);
+          if (refcnt == 0) throw new InvalidDataException("ZFS: a dedup table entry has fewer references than blocks point at it.");
+          W64(entry.Phys, p * DdtPhysSize + 48, refcnt - 1);
+        }
+
+        // as a sync would leave the touched entries: unreferenced copies freed, the class following the count
+        var histograms = names.Select(n => statistics.TryGetValue(n, out var h) && h.Length == DdtHistogramWords ? h.ToArray() : new ulong[DdtHistogramWords]).ToArray();
+        var changed = new HashSet<int>();
+        foreach (var entry in table.Values.Where(e => e.OldStat != null)) {
+          ulong total = 0;
+          for (var p = 0; p < DdtPhysTypes; ++p) {
+            var phys = entry.Phys.AsSpan(p * DdtPhysSize, DdtPhysSize);
+            if (U64(phys, 56) == 0) continue;
+            // a ditto copy (no longer made) goes whenever its entry is synced
+            if (p == 0 || U64(phys, 48) == 0) {
+              this.FreeDdtPhys(entry.Sample!, phys);
+              phys.Clear();
+              continue;
+            }
+            total += U64(phys, 48);
+          }
+          AddDdtStat(histograms[entry.OldClass], entry.OldStat!, negate: true);
+          changed.Add(entry.OldClass);
+          entry.Class = total == 0 ? -1 : total > 1 ? DdtClassDuplicate : DdtClassUnique;
+          if (entry.Class < 0) continue;
+          AddDdtStat(histograms[entry.Class], this.DdtStat(entry), negate: false);
+          changed.Add(entry.Class);
+        }
+
+        var anyLeft = table.Values.Any(e => e.Class >= 0);
+        for (var c = 0; c < DdtClasses.Length; ++c) {
+          if (!anyLeft) {
+            // the last entry of this checksum gone: its tables and their histograms go
+            if (objects[c] == 0) continue;
+            directoryRemovals.Add(names[c]);
+            statisticsUpdates[names[c]] = null;
+            this.FreeObject(mos, objects[c]);
+            continue;
+          }
+          if (!changed.Contains(c)) continue;
+          var members = table.Values.Where(e => e.Class == c).Select(DdtZapEntry).ToList();
+          if (objects[c] != 0) {
+            statisticsUpdates[names[c]] = histograms[c];
+            this.EditZap(mos, objects[c], list => {
+              list.Clear();
+              list.AddRange(members);
+            });
+          } else if (members.Count > 0) {
+            var d = Dnode.Create(type, 0, 0, ZfsWriter.FatZapBlock, 15, 3, FlagUsedBytes);
+            var obj = this.NewObject(mos, d);
+            var (blockSize, blocks) = ZfsWriter.BuildZap(members, fat: true, flags);
+            this.WriteContents(mos, d, blocks, blockSize);
+            directoryAdditions.Add((names[c], obj));
+            statisticsUpdates[names[c]] = histograms[c];
+          }
+        }
+      }
+
+      if (directoryRemovals.Count > 0 || directoryAdditions.Count > 0)
+        this.RewriteZap(mos, 1, entries => {
+          entries.RemoveAll(e => directoryRemovals.Contains(e.Name));
+          entries.AddRange(directoryAdditions);
+        });
+      if (statisticsUpdates.Count > 0)
+        this.EditZap(mos, statisticsObject, entries => {
+          entries.RemoveAll(e => statisticsUpdates.ContainsKey(e.Name));
+          foreach (var (name, histogram) in statisticsUpdates)
+            if (histogram != null) entries.Add(new ZfsZapEntry(name, 8, histogram));
+        });
+    }
+
+    /// <summary>A dedup-table key: the block's checksum, then its sizes and compression (the crypt bit stays clear).</summary>
+    private static ulong[] DdtKey(byte[] raw) =>
+      [U64(raw, 0x60), U64(raw, 0x68), U64(raw, 0x70), U64(raw, 0x78), U64(raw, 0x30) & ((1UL << 39) - 1)];
+
+    /// <summary>The copy (single, double, triple or ditto) that holds this block: same first DVA, same physical birth.</summary>
+    private static int SelectDdtPhys(byte[] phys, byte[] raw) {
+      var birth = U64(raw, 0x48) != 0 ? U64(raw, 0x48) : U64(raw, 0x50);
+      for (var p = 0; p < DdtPhysTypes; ++p) {
+        var at = p * DdtPhysSize;
+        if (U64(phys, at) == U64(raw, 0) && U64(phys, at + 8) == U64(raw, 8) && U64(phys, at + 56) == birth) return p;
+      }
+      throw new InvalidDataException("ZFS: no copy in its dedup table entry matches a deduplicated block.");
+    }
+
+    /// <summary>A dedup table value: a version byte (function, byte order), then the four copies, zero-length encoded when that is shorter.</summary>
+    private static byte[] DecodeDdtPhys(ZfsZapEntry e) {
+      if (e.IntegerLength != 1 || e.Values.Length < 1) throw new InvalidDataException("ZFS: a dedup table value is not a byte array.");
+      var stored = e.Values.Select(v => (byte)v).ToArray();
+      var phys = new byte[DdtPhysBytes];
+      var function = stored[0] & DdtFunctionMask;
+      if (function == ZfsConstants.CompressZle)
+        Compression.Core.Transforms.ZleEncoding.Decode(stored.AsSpan(1), phys);
+      else if (function is ZfsConstants.CompressOff or ZfsConstants.CompressInherit && stored.Length - 1 >= DdtPhysBytes)
+        stored.AsSpan(1, DdtPhysBytes).CopyTo(phys);
+      else
+        throw new InvalidDataException($"ZFS: a dedup table value compressed with {function}.");
+      if ((stored[0] & DdtLittleEndian) == 0)
+        for (var i = 0; i < DdtPhysBytes; i += 8) phys.AsSpan(i, 8).Reverse();
+      return phys;
+    }
+
+    private static ZfsZapEntry DdtZapEntry(DdtEntry entry) {
+      var encoded = Compression.Core.Transforms.ZleEncoding.Encode(entry.Phys);
+      byte[] stored = encoded.Length < DdtPhysBytes
+        ? [(byte)(ZfsConstants.CompressZle | DdtLittleEndian), .. encoded]
+        : [(byte)(ZfsConstants.CompressOff | DdtLittleEndian), .. entry.Phys];
+      return new ZfsZapEntry(string.Join(':', entry.Key.Select(k => k.ToString("x16"))), 1, stored.Select(b => (ulong)b).ToArray()) { Key = entry.Key };
+    }
+
+    /// <summary>
+    /// ddt_stat of one entry: per copy present, one block of the key's sizes and its deflated
+    /// allocation, and as many referenced blocks as its count.
+    /// </summary>
+    private ulong[] DdtStat(DdtEntry entry) {
+      var stat = new ulong[DdtStatWords];
+      var lsize = ((entry.Key[4] & 0xFFFF) + 1) << ZfsConstants.SectorShift;
+      var psize = (((entry.Key[4] >> 16) & 0xFFFF) + 1) << ZfsConstants.SectorShift;
+      for (var p = 0; p < DdtPhysTypes; ++p) {
+        var at = p * DdtPhysSize;
+        if (U64(entry.Phys, at + 56) == 0) continue;
+        ulong dsize = 0;
+        for (var d = 0; d < 3; ++d) {
+          var word = U64(entry.Phys, at + d * 16);
+          var asize = (long)(word & 0xFFFFFF) << ZfsConstants.SectorShift;
+          var vdev = (int)(word >> 32);
+          if (asize != 0 && vdev < this._s.Tops.Count) dsize += (ulong)this._s.Tops[vdev].Charged(asize);
+        }
+        var refcnt = U64(entry.Phys, at + 48);
+        stat[0] += 1;
+        stat[1] += lsize;
+        stat[2] += psize;
+        stat[3] += dsize;
+        stat[4] += refcnt;
+        stat[5] += lsize * refcnt;
+        stat[6] += psize * refcnt;
+        stat[7] += dsize * refcnt;
+      }
+      return stat;
+    }
+
+    /// <summary>Adds (or takes away) an entry's stat in the histogram bucket of its referenced-block count's highest bit.</summary>
+    private static void AddDdtStat(ulong[] histogram, ulong[] stat, bool negate) {
+      if (stat[4] == 0) return;
+      var bucket = 63 - BitOperations.LeadingZeroCount(stat[4]);
+      for (var i = 0; i < DdtStatWords; ++i)
+        histogram[bucket * DdtStatWords + i] = negate
+          ? unchecked(histogram[bucket * DdtStatWords + i] - stat[i])
+          : unchecked(histogram[bucket * DdtStatWords + i] + stat[i]);
+    }
+
+    /// <summary>Frees one copy's DVAs: <paramref name="sample"/> is a block pointer of the entry, standing in for everything but the DVAs.</summary>
+    private void FreeDdtPhys(byte[] sample, ReadOnlySpan<byte> phys) {
+      var raw = sample.ToArray();
+      phys[..48].CopyTo(raw);
+      this.FreeSpace(ZfsBlockPointer.Read(raw), 0);
+    }
 
     /// <summary>A new space map object: with spacemap_histogram one block pointer and the 320-byte header, else three and 24 bytes.</summary>
     private Dnode NewSpaceMap(int blockSize) {
@@ -1528,31 +2183,68 @@ internal static class ZfsPoolEditor {
       this._logSpacemapObject = this.NewObject(mos, log);
       this.RewriteZap(mos, this._s.LogSpacemapZap, entries => entries.Add((this.Txg.ToString("x"), this._logSpacemapObject)));
 
-      if (this._s.UnflushedObject == 0)
-        throw new NotSupportedException("ZFS: log_spacemap is active but the vdev keeps no unflushed txgs.");
-      var d = this.Load(mos, this._s.UnflushedObject);
-      mos.Dirty.Add(this._s.UnflushedObject);
-      var blockSize = d.DataBlockSize;
-      var count = (int)((this._s.MetaslabCount * 8L + blockSize - 1) / blockSize);
-      var bytes = new byte[count * blockSize];
-      for (var m = 0; m < this._s.MetaslabCount; ++m)
-        W64(bytes, m * 8, this._guess.ContainsKey(m) ? this.Txg : this._s.Unflushed[m]);
-      this.FreeTree(mos, d, spill: false);
-      this.WriteContents(mos, d, Enumerable.Range(0, count).Select(i => (byte[]?)bytes.AsSpan(i * blockSize, blockSize).ToArray()).ToList(), blockSize);
+      foreach (var top in this._s.Tops) {
+        if (!Enumerable.Range(top.Base, top.MetaslabCount).Any(this._guess.ContainsKey)) continue;
+        if (top.UnflushedObject == 0)
+          throw new NotSupportedException("ZFS: log_spacemap is active but a vdev keeps no unflushed txgs.");
+        var d = this.Load(mos, top.UnflushedObject);
+        mos.Dirty.Add(top.UnflushedObject);
+        var blockSize = d.DataBlockSize;
+        var count = (int)((top.MetaslabCount * 8L + blockSize - 1) / blockSize);
+        var bytes = new byte[count * blockSize];
+        for (var m = 0; m < top.MetaslabCount; ++m)
+          W64(bytes, m * 8, this._guess.ContainsKey(top.Base + m) ? this.Txg : top.Unflushed[m]);
+        this.FreeTree(mos, d, spill: false);
+        this.WriteContents(mos, d, Enumerable.Range(0, count).Select(i => (byte[]?)bytes.AsSpan(i * blockSize, blockSize).ToArray()).ToList(), blockSize);
+      }
     }
 
     private Dnode? _logSpacemap;
     private ulong _logSpacemapObject;
 
-    /// <summary>Rewrites a MOS ZAP of single-integer entries after <paramref name="change"/> edits its entries.</summary>
-    private void RewriteZap(Os os, ulong obj, Action<List<(string Name, ulong Value)>> change) {
-      var entries = os.Old.Zap(obj, "ZAP").Select(e => (e.Name, e.Value)).ToList();
-      change(entries);
-      var d = this.Load(os, obj);
-      os.Dirty.Add(obj);
-      this.FreeTree(os, d, spill: false);
-      var (blockSize, blocks) = ZfsWriter.BuildZap(entries);
-      this.WriteContents(os, d, blocks, blockSize);
+    /// <summary>
+    /// Rewrites a MOS ZAP after <paramref name="change"/> edits its single-integer entries; entries
+    /// holding other values (arrays, strings) are kept as they are.
+    /// </summary>
+    private void RewriteZap(Os os, ulong obj, Action<List<(string Name, ulong Value)>> change) =>
+      this.EditZap(os, obj, all => {
+        static bool Simple(ZfsZapEntry e) => e.IntegerLength == 8 && e.Values.Length == 1 && e.Key == null;
+        var simple = all.Where(Simple).Select(e => (e.Name, e.Value)).ToList();
+        var others = all.Where(e => !Simple(e)).ToList();
+        change(simple);
+        all.Clear();
+        all.AddRange(others);
+        all.AddRange(simple.Select(e => new ZfsZapEntry(e.Name, 8, [e.Value])));
+      });
+
+    private readonly SortedDictionary<ulong, List<Action<List<ZfsZapEntry>>>> _zapEdits = [];
+
+    /// <summary>
+    /// Queues a change to a MOS ZAP's entries. Every change to one object is applied together by
+    /// <see cref="FlushZapEdits"/>, so two parts of the plan editing the same ZAP both land.
+    /// </summary>
+    private void EditZap(Os os, ulong obj, Action<List<ZfsZapEntry>> change) {
+      if (os != this._mos) throw new InvalidOperationException("ZFS: only MOS ZAPs are queued.");
+      if (!this._zapEdits.TryGetValue(obj, out var list)) this._zapEdits[obj] = list = [];
+      list.Add(change);
+    }
+
+    /// <summary>Rewrites every queued ZAP whole; a fat ZAP stays fat and keeps its flags.</summary>
+    private void FlushZapEdits() {
+      var mos = this._mos;
+      foreach (var (obj, changes) in this._zapEdits) {
+        var dnode = mos.Old.RequireDnode(obj, "ZAP");
+        var entries = mos.Old.Zap(dnode);
+        var first = mos.Old.ReadBlock(dnode, 0);
+        var fat = U64(first, 0) == ZfsConstants.ZbtHeader;
+        foreach (var change in changes) change(entries);
+        var d = this.Load(mos, obj);
+        mos.Dirty.Add(obj);
+        this.FreeTree(mos, d, spill: false);
+        var (blockSize, blocks) = ZfsWriter.BuildZap(entries, fat, ZfsZap.FlagsOf(first));
+        this.WriteContents(mos, d, blocks, blockSize);
+      }
+      this._zapEdits.Clear();
     }
 
     /// <summary>
@@ -1615,26 +2307,28 @@ internal static class ZfsPoolEditor {
     /// </summary>
     public bool Settle(Dictionary<int, int> guess) {
       var settled = true;
-      foreach (var m in this._touched.Concat(guess.Keys).Distinct().Order().ToList()) {
-        var blockSize = this._maps.TryGetValue(m, out var plan) ? plan.Dnode.DataBlockSize
-          : this._s.SpaceMaps[m] != 0 ? this._s.SpaceMapBlockSize[m] : NewSpaceMapBlock;
-        var words = this.Words(m).Count;
+      foreach (var g in this._touched.Concat(guess.Keys).Distinct().Order().ToList()) {
+        var (top, m) = this._s.Metaslab(g);
+        var blockSize = this._maps.TryGetValue(g, out var plan) ? plan.Dnode.DataBlockSize
+          : top.SpaceMaps[m] != 0 ? top.SpaceMapBlockSize[m] : NewSpaceMapBlock;
+        var words = this.Words(g).Count;
         var need = Math.Max(1, (int)((words * 8L + blockSize - 1) / blockSize));
-        if (guess.TryGetValue(m, out var have) && have >= need) continue;
-        guess[m] = Math.Max(need, have);
+        if (guess.TryGetValue(g, out var have) && have >= need) continue;
+        guess[g] = Math.Max(need, have);
         settled = false;
       }
       return settled;
     }
 
-    private List<ulong> Words(int m) {
-      var start = (long)m << this._s.MetaslabShift;
+    private List<ulong> Words(int g) {
+      var (top, m) = this._s.Metaslab(g);
+      var start = top.MetaslabStart(m);
       var words = new List<ulong> { 2UL << 62 | 1UL << 50 | this.Txg };      // debug: ALLOC, pass 1, txg
-      var maxRun = (long)SmRunMax << this._s.Ashift;
-      foreach (var (from, to) in this._allocated[m].Ranges)
+      var maxRun = (long)SmRunMax << top.Ashift;
+      foreach (var (from, to) in this._allocated[g].Ranges)
         for (var at = from; at < to;) {
           var run = Math.Min(to - at, maxRun);
-          words.Add((ulong)((at - start) >> this._s.Ashift) << 16 | (ulong)((run >> this._s.Ashift) - 1));
+          words.Add((ulong)((at - start) >> top.Ashift) << 16 | (ulong)((run >> top.Ashift) - 1));
           at += run;
         }
       return words;
@@ -1645,16 +2339,30 @@ internal static class ZfsPoolEditor {
       foreach (var fs in this._filesystems) {
         var root = this.SealObjset(fs.Os);
         var head = this.Load(mos, fs.HeadObject).Bonus;
-        Add64(head, 72, fs.Os.Used);
-        Add64(head, 80, fs.Os.Compressed);
-        Add64(head, 88, fs.Os.Uncompressed);
+        // held blocks leave what the head references, not what it uniquely holds or its directory uses
+        Add64(head, 72, fs.Os.Used - fs.Os.HeldUsed);
+        Add64(head, 80, fs.Os.Compressed - fs.Os.HeldCompressed);
+        Add64(head, 88, fs.Os.Uncompressed - fs.Os.HeldUncompressed);
         Add64(head, 96, fs.Os.Used);
         root.CopyTo(head[128..]);
         this.Transfer(fs.DirObject, fs.Os.Used, fs.Os.Compressed, fs.Os.Uncompressed, fs.Os.Used, UsedRefReservation, UsedHead);
+        if (fs.Os.HeldUsed != 0) {
+          // they are now charged to the directory's snapshots — those born after its origin (a
+          // clone's older blocks were never charged to it)
+          var dir = this.Load(mos, fs.DirObject).Bonus;
+          var origin = U64(dir, 24);
+          var originTxg = origin == 0 ? 0 : U64(mos.Old.RequireDnode(origin, "origin snapshot").Bonus, 56);
+          var moved = fs.Os.Held.Select(raw => ZfsBlockPointer.Read(raw)).Where(bp => bp.LogicalBirth > originTxg).Sum(bp => this.ChargeOf(bp).Used);
+          if ((U64(dir, 96) & 1) != 0 && moved != 0) {
+            Add64(dir, 104 + UsedHead * 8, -moved);
+            Add64(dir, 104 + UsedSnap * 8, moved);
+          }
+        }
       }
 
-      foreach (var (m, plan) in this._maps) {
-        var words = this.Words(m);
+      foreach (var (g, plan) in this._maps) {
+        var (top, m) = this._s.Metaslab(g);
+        var words = this.Words(g);
         var blockSize = plan.Dnode.DataBlockSize;
         var bytes = new byte[plan.Blocks.Length * blockSize];
         if (words.Count * 8 > bytes.Length) throw new InvalidOperationException("ZFS: a space map outgrew its planned blocks.");
@@ -1664,23 +2372,33 @@ internal static class ZfsPoolEditor {
         var bonus = plan.Dnode.Bonus;
         W64(bonus, 0, plan.Object);
         W64(bonus, 8, (ulong)(words.Count * 8));
-        W64(bonus, 16, (ulong)this._allocated[m].Total);
+        W64(bonus, 16, (ulong)this._allocated[g].Total);
         if (bonus.Length >= 320) {
-          var start = (long)m << this._s.MetaslabShift;
-          ZfsWriter.SpaceMapHistogram(bonus[64..], start, start + (1L << this._s.MetaslabShift), this._allocated[m].Ranges, this._s.Ashift);
+          ZfsWriter.SpaceMapHistogram(bonus[64..], top.MetaslabStart(m), top.MetaslabEnd(m), this._allocated[g].Ranges, top.Ashift);
         }
+      }
+      foreach (var (obj, d, blocks, words, total) in this._dtls) {
+        var blockSize = d.DataBlockSize;
+        var bytes = new byte[blocks.Length * blockSize];
+        for (var i = 0; i < words.Count; ++i) W64(bytes, i * 8, words[i]);
+        for (var i = 0; i < blocks.Length; ++i)
+          blocks[i].Data = bytes.AsSpan(i * blockSize, blockSize).ToArray();
+        W64(d.Bonus, 0, obj);
+        W64(d.Bonus, 8, (ulong)(words.Count * 8));
+        W64(d.Bonus, 16, (ulong)total);
       }
       if (this._logSpacemap is { } log) {
         var bonus = log.Bonus;
         bonus.Clear();
         W64(bonus, 0, this._logSpacemapObject);                    // empty: nothing is unflushed in this txg
       }
-      if (this._newArray != null) {
-        var blockSize = this._arrayBlocks![0].Size;
-        var bytes = new byte[this._arrayBlocks.Length * blockSize];
-        for (var m = 0; m < this._newArray.Length; ++m) W64(bytes, m * 8, this._newArray[m]);
-        for (var i = 0; i < this._arrayBlocks.Length; ++i)
-          this._arrayBlocks[i].Data = bytes.AsSpan(i * blockSize, blockSize).ToArray();
+      foreach (var (vdev, array) in this._newArrays) {
+        var arrayBlocks = this._arrayBlocks[vdev];
+        var blockSize = arrayBlocks[0].Size;
+        var bytes = new byte[arrayBlocks.Length * blockSize];
+        for (var m = 0; m < array.Length; ++m) W64(bytes, m * 8, array[m]);
+        for (var i = 0; i < arrayBlocks.Length; ++i)
+          arrayBlocks[i].Data = bytes.AsSpan(i * blockSize, blockSize).ToArray();
       }
 
       // the MOS's own blocks are charged to $MOS; its accounting is final once it is planned
@@ -1688,33 +2406,57 @@ internal static class ZfsPoolEditor {
       var mosRoot = this.SealObjset(mos);
 
       var commit = new Commit();
-      var devices = this._s.Children.Length;
+      // device numbers: every vdev's children in order, as PoolState.Devices lists them
+      var first = new int[this._s.Tops.Count];
+      for (var t = 1; t < first.Length; ++t) first[t] = first[t - 1] + this._s.Tops[t - 1].Children.Length;
       foreach (var block in this._blocks) {
         if (block.Pointer == null) throw new InvalidOperationException("ZFS: a block was planned but never placed in a tree.");
-        if (this._s.Parity > 0) {
+        var top = this._s.Tops[block.Vdev];
+        if (top.Draid is { } draid) {
+          // dRAID: each row's columns, every one written to the parity column's length (the
+          // short data columns end in zero sectors the parity covers)
+          var at = 0;
+          foreach (var row in draid.Map(block.Offset, block.Size)) {
+            var columns = row.Select(c => new ZfsRaidzVdev.Column(c.Child, c.Offset, c.Size, c.IsData)).ToArray();
+            var rowData = columns.Where(c => c.IsData).Sum(c => c.Size);
+            var slice = block.Data!.AsSpan(at, Math.Min(rowData, block.Data!.Length - at)).ToArray();
+            at += rowData;
+            var encoded = ZfsRaidzVdev.Encode(slice, columns, draid.Parity);
+            var width = columns[0].Size;
+            for (var c = 0; c < columns.Length; ++c) {
+              var stripe = new byte[width];
+              encoded[c].CopyTo(stripe, 0);
+              foreach (var target in top.Targets(columns[c].Child, columns[c].Offset))
+                commit.Blocks.Add((first[block.Vdev] + target, ZfsConstants.DataStart + columns[c].Offset, stripe));
+            }
+          }
+        } else if (top.Parity > 0) {
           // RAID-Z: the block's data and parity columns, each on its device
-          var columns = ZfsRaidzVdev.Map(block.Offset, block.Size, devices, this._s.Parity, this._s.Ashift);
-          var encoded = ZfsRaidzVdev.Encode(block.Data!, columns, this._s.Parity);
+          var columns = ZfsRaidzVdev.Map(block.Offset, block.Size, top.Children.Length, top.Parity, top.Ashift);
+          var encoded = ZfsRaidzVdev.Encode(block.Data!, columns, top.Parity);
           for (var c = 0; c < columns.Length; ++c)
             if (columns[c].Size > 0)
-              commit.Blocks.Add((columns[c].Child, ZfsConstants.DataStart + columns[c].Offset, encoded[c]));
+              commit.Blocks.Add((first[block.Vdev] + columns[c].Child, ZfsConstants.DataStart + columns[c].Offset, encoded[c]));
         } else {
           // a plain device, or every side of a mirror
-          for (var d = 0; d < devices; ++d)
-            commit.Blocks.Add((d, ZfsConstants.DataStart + block.Offset, block.Data!));
+          for (var d = 0; d < top.Children.Length; ++d)
+            commit.Blocks.Add((first[block.Vdev] + d, ZfsConstants.DataStart + block.Offset, block.Data!));
         }
       }
-      var slots = ZfsConstants.UberblockRingSize / this._s.SlotSize;
-      for (var d = 0; d < devices; ++d) {
-        var aligned = this._s.Children[d].Length / ZfsConstants.LabelSize * ZfsConstants.LabelSize;
-        foreach (var labelAt in PoolState.LabelOffsets(aligned)) {
-          var ub = this._s.Uberblock.ToArray();
-          W64(ub, 0x10, this.Txg);
-          W64(ub, 0x20, (ulong)new DateTimeOffset(this._now).ToUnixTimeSeconds());
-          mosRoot.CopyTo(ub, 0x28);
-          var at = labelAt + ZfsConstants.UberblockRingOffset + (long)(this.Txg % (ulong)slots) * this._s.SlotSize;
-          ZfsWriter.Seal(ub, at);
-          commit.Uberblocks.Add((d, at, ub));
+      foreach (var top in this._s.Tops) {
+        var slots = ZfsConstants.UberblockRingSize / top.SlotSize;
+        for (var d = 0; d < top.Children.Length; ++d) {
+          var aligned = top.Children[d].Length / ZfsConstants.LabelSize * ZfsConstants.LabelSize;
+          foreach (var labelAt in PoolState.LabelOffsets(aligned)) {
+            var ub = new byte[top.SlotSize];
+            this._s.Uberblock.AsSpan(0, Math.Min(ub.Length, this._s.Uberblock.Length) - 40).CopyTo(ub);
+            W64(ub, 0x10, this.Txg);
+            W64(ub, 0x20, (ulong)new DateTimeOffset(this._now).ToUnixTimeSeconds());
+            mosRoot.CopyTo(ub, 0x28);
+            var at = labelAt + ZfsConstants.UberblockRingOffset + (long)(this.Txg % (ulong)slots) * top.SlotSize;
+            ZfsWriter.Seal(ub, at);
+            commit.Uberblocks.Add((first[top.Id] + d, at, ub));
+          }
         }
       }
       return commit;

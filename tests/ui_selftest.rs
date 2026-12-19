@@ -383,9 +383,12 @@ fn file_chooser_for_other_applications() {
     run("portal.fbt", |t| {
         std::fs::create_dir_all(t.join("pics/sub")).unwrap();
         std::fs::create_dir_all(t.join("docs")).unwrap();
-        for n in ["pics/a.png", "pics/b.png", "pics/notes.txt", "docs/old.txt"] {
+        std::fs::create_dir_all(t.join("custom/sub")).unwrap();
+        for n in ["pics/a.png", "pics/b.png", "pics/notes.txt", "docs/old.txt", "custom/game.sfc", "custom/upper.SFC", "custom/other.bin"] {
             std::fs::write(t.join(n), "x").unwrap();
         }
+        // Minimal empty ZIP so backend::enter_as_folder would browse into it outside chooser mode.
+        std::fs::write(t.join("custom/pack.zip"), b"PK\x05\x06\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0").unwrap();
     });
 }
 

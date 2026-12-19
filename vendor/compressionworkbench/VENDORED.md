@@ -17,12 +17,11 @@ failBrauwser builds on its own:
 | `FileFormats/FileFormat.Ani`, `FileFormats/FileFormat.Ico` | Windows cursors and icons (read through `Hawkynt.FileFormats.Images`) |
 | `Hawkynt.Algorithms.Checksums`, `.Hashing` | checksums and hashes |
 
-Upstream: https://github.com/Hawkynt/CompressionWorkbench, commit `ab61c59f` of 2026-11-13
-("Integrate verified feature pools, archive codecs, ISO and writable mounts": StuffIt classic
-encryption and resource forks, UHARC 0.4, ISO Rock Ridge writing, ZFS pool edits), applied on
-top of `b9c490df` ("Integrate multi-device ZFS edits and StuffIt 5 encryption"). Until then failBrauwser carried
-a copy of upstream `17200a6d` (2026-09-28) with the changes listed below; that copy was merged
-into the new one, and where both had changed a file, upstream's version was taken.
+Upstream: https://github.com/Hawkynt/CompressionWorkbench, commit `0d6557941` of 2026-12-17
+(replacing `ab61c59f` of 2026-11-13: adds Tux3 in-place edits, bcachefs multi-device and v1.39 edits,
+ReFS directory edits, StuffIt X encryption, DAR OpenPGP, Zopfli DEFLATE, CCITT G3/G4 fax coding,
+Amiga LhF, EXE unpackers, managed AES/Triple DES, and checksum speedups). Local failBrauwser
+changes still needed are listed below.
 
 License: LGPL-3.0-or-later (`LICENSE` here); third-party notices in
 `THIRD-PARTY-NOTICES.md`. The NuGet package `Hawkynt.FileFormats.Images` (also by Hawkynt)
@@ -37,6 +36,10 @@ Still local (candidates for upstream pull requests):
   removing one removed both
 - (fix) NTFS, FAT and ext remove each entry once when a folder and entries inside it are both
   named; the second removal failed with "not found"
+- (fix) ALZip split-set detection (`AlZipVolumes.JoinSiblings`) checks the open `.alz` stream
+  itself before reading sibling `.aNN` volumes instead of re-opening the `.alz` path with
+  `File.ReadAllBytes`: editing a single-volume `.alz` holds the file open exclusively and failed
+  with a sharing violation on rebuild
 - (fix) ReiserFS in-place add takes a file's data blocks from the free-space bitmap
   (`ReiserFsInPlaceAdder.AppendDataBlocks`, first-fit as reiserfscore's allocator) and appends
   blocks past the end only once the volume is full: before, every file past a leaf's tail grew the
@@ -56,18 +59,7 @@ Still local (candidates for upstream pull requests):
   3.11.0: the 5.3 analyzers do not load on the .NET 10.0.10x SDK compiler (CS9057), which the
   Windows build uses
 
-Taken from upstream ahead of the next re-vendoring (this copy carries them on top of `ab61c59f`):
-
-- (feat) AES and Triple DES of the library's own, upstream pull request #946, in upstream's main since
-  batch #956 (`fdd37080`): `Compression.Core/Crypto/AesBlockCipher.cs` (AES-NI where the processor
-  has it, tables otherwise), `ManagedAes.cs`, a drop-in `Aes`, and `TripleDes.cs`, all converted
-  from Bouncy Castle C# (MIT — `THIRD-PARTY-NOTICE.BouncyCastle.txt`). Every `Aes.Create()` of this
-  copy takes `ManagedAes`, and `TcBlockCipher` runs AES and Triple DES on them directly. Before,
-  both came from the operating system, and Wine's refuses ECB, so no TrueCrypt/VeraCrypt volume
-  opened in the Windows build there. Pinned by `helper/FbArchive.Tests/ManagedAesTests.cs` and
-  `TripleDesTests.cs`.
-
-Earlier changes, all taken over upstream by 2026-11-13 (in its own words and code):
+Earlier changes, all taken over upstream:
 
 - `39965dfa` (test) rebuild edit semantics: exact names, folders, case, times
 - `950b150e` (fix) tar keeps times and executable bits, lists times as UTC

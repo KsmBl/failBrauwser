@@ -119,7 +119,7 @@ public sealed class ApfsFormatDescriptor : IFormatDescriptor, IArchiveFormatOper
   /// Lists the entries in the supplied container.
   /// </summary>
   public List<ArchiveEntryInfo> List(Stream stream, string? password) {
-    var r = new ApfsReader(stream, leaveOpen: true);
+    var r = new ApfsReader(stream, password, leaveOpen: true);
     var entries = r.Entries.Select((e, i) => new ArchiveEntryInfo(
       i, e.Name, e.Size, e.Size, "Stored", e.IsDirectory, false, e.LastModified,
       Kind: null, IsSymlink: e.IsSymlink, LinkTarget: e.LinkTarget
@@ -131,7 +131,7 @@ public sealed class ApfsFormatDescriptor : IFormatDescriptor, IArchiveFormatOper
   /// Decodes the supplied input.
   /// </summary>
   public void Extract(Stream stream, string outputDir, string? password, string[]? files) {
-    var r = new ApfsReader(stream, leaveOpen: true);
+    var r = new ApfsReader(stream, password, leaveOpen: true);
     foreach (var e in r.Entries) {
       if (e.IsDirectory) continue;
       if (files != null && !MatchesFilter(e.Name, files)) continue;
@@ -153,7 +153,7 @@ public sealed class ApfsFormatDescriptor : IFormatDescriptor, IArchiveFormatOper
     ArgumentNullException.ThrowIfNull(archive);
     ArgumentNullException.ThrowIfNull(entryName);
     if (archive.CanSeek) archive.Position = 0;
-    var r = new ApfsReader(archive, leaveOpen: true);
+    var r = new ApfsReader(archive, password, leaveOpen: true);
     foreach (var e in r.Entries) {
       if (e.IsDirectory) continue;
       if (!string.Equals(e.Name, entryName, StringComparison.OrdinalIgnoreCase)) continue;
@@ -174,9 +174,22 @@ public sealed class ApfsFormatDescriptor : IFormatDescriptor, IArchiveFormatOper
   }
 
   /// <summary>
+  /// A password asks for an encrypted (FileVault) volume, which is not written: the only
+  /// structural checker outside macOS, apfsprogs' <c>apfsck</c>, stops at "Software encryption:
+  /// not supported", and apfs-fuse / libfsapfs only read. Refused rather than silently written
+  /// unencrypted.
+  /// </summary>
+  private static void RefuseEncryption(FormatCreateOptions? options) {
+    if (!string.IsNullOrEmpty(options?.Password))
+      throw new NotSupportedException(
+        "APFS: encrypted volumes are not created; no checker outside macOS validates them (apfsck: software encryption not supported).");
+  }
+
+  /// <summary>
   /// Performs the create operation.
   /// </summary>
   public void Create(Stream output, IReadOnlyList<ArchiveInputInfo> inputs, FormatCreateOptions options) {
+    RefuseEncryption(options);
     var w = new ApfsWriter();
     var label = options?.GetOption("VolumeLabel", "") ?? "";
     if (!string.IsNullOrEmpty(label)) w.SetVolumeName(label);
@@ -210,6 +223,7 @@ public sealed class ApfsFormatDescriptor : IFormatDescriptor, IArchiveFormatOper
     ArgumentNullException.ThrowIfNull(inputs);
     if (!output.CanSeek)
       throw new ArgumentException("APFS streaming creation requires a seekable output.", nameof(output));
+    RefuseEncryption(options);
 
     var w = new ApfsWriter();
     var label = options?.GetOption("VolumeLabel", "") ?? "";

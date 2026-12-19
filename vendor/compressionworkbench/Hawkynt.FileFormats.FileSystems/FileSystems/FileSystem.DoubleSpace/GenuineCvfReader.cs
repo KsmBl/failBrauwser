@@ -56,8 +56,8 @@ public sealed class GenuineCvfReader : IDisposable {
   private ushort U16(int off) => BinaryPrimitives.ReadUInt16LittleEndian(this._data.AsSpan(off));
 
   private void Parse() {
-    if (this._data.Length < Ss || Encoding.ASCII.GetString(this._data, 3, 8) != "MSDBL6.0")
-      throw new InvalidDataException("DoubleSpace (genuine): missing MSDBL6.0 signature.");
+    if (this._data.Length < Ss || !GenuineCvfVolume.IsV2Oem(this._data))
+      throw new InvalidDataException("DoubleSpace (genuine): missing MSDSP6.0 / MSDBL6.0 signature.");
 
     this._spc = this._data[0x0D];
     var resv = this.U16(0x0E);
@@ -142,8 +142,11 @@ public sealed class GenuineCvfReader : IDisposable {
             Array.Copy(this._data, srcOff, payload, 0, inLen);
             if (payload.Length >= 2 && payload[0] == (byte)'S' && payload[1] == (byte)'Q')
               throw new NotSupportedException($"DoubleSpace (genuine): cluster {cluster} of '{entry.Name}' holds an SQ-0-0 payload, which only DriveSpace 3 volumes carry.");
-            var full = Compression.Core.FileSystems.Cvf.CvfLzCodec.Decompress(payload, inLen, clusterBytes);
-            Array.Copy(full, 0, output, written, want);
+            // A file's last cluster is compressed only as far as its data reaches: decode the sectors the
+            // entry's decoded-size field (bits 26..29) names, the rest of the cluster reads as zero.
+            var decoded = Math.Min(clusterBytes, (int)(((res >> 26) & 0xF) + 1) * Ss);
+            var full = Compression.Core.FileSystems.Cvf.CvfLzCodec.Decompress(payload, inLen, decoded);
+            Array.Copy(full, 0, output, written, Math.Min(want, decoded));
           }
         }
         written += want;

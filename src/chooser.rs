@@ -6,38 +6,170 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use std::path::PathBuf;
 
-/// One entry of the "files of type" list: name patterns (`*.png`) and content types
-/// (`image/*`). Without either it matches no file (a folder chooser shows folders only).
+/// One entry of the "files of type" list: name patterns (`*.png`, `*.[mM][kK][vV]`) and
+/// content types (`image/*`). An empty application-supplied filter (such as GTK's
+/// custom-callback `GtkFileFilter`, which serializes with no rules) lets all files through;
+/// `folders_only` hides all files so a folder chooser shows folders only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Filter {
     pub name: String,
     pub globs: Vec<String>,
     pub types: Vec<String>,
+    pub folders_only: bool,
 }
 
 impl Filter {
+    /// A filter that hides all regular files, leaving folders visible.
+    pub fn folders_only() -> Self {
+        Self { name: "Folders".into(), globs: Vec::new(), types: Vec::new(), folders_only: true }
+    }
+
+    /// Label for the chooser's filter dropdown, falling back to its patterns when unnamed.
+    pub fn display_name(&self) -> String {
+        let name = self.name.trim();
+        if !name.is_empty() {
+            return name.to_string();
+        }
+        if self.folders_only {
+            return "Folders".into();
+        }
+        let mut parts: Vec<&str> = self.globs.iter().map(String::as_str).chain(self.types.iter().map(String::as_str)).collect();
+        if parts.is_empty() {
+            return "All files".into();
+        }
+        if parts.len() > 4 {
+            parts.truncate(4);
+            format!("{}, …", parts.join(", "))
+        } else {
+            parts.join(", ")
+        }
+    }
+
+    /// Whether this filter already lets every file through.
+    pub fn matches_all(&self) -> bool {
+        if self.folders_only {
+            return false;
+        }
+        (self.globs.is_empty() && self.types.is_empty())
+            || self.globs.iter().any(|g| matches!(g.as_str(), "*" | "**"))
+            || self.types.iter().any(|t| matches!(t.as_str(), "*" | "*/*"))
+    }
+
     /// Whether a file with this name and content type is shown.
     pub fn matches(&self, name: &str, content_type: &str) -> bool {
+        if self.folders_only {
+            return false;
+        }
+        if self.globs.is_empty() && self.types.is_empty() {
+            return true;
+        }
         let lower = name.to_lowercase();
         self.globs.iter().any(|g| glob(&g.to_lowercase(), &lower))
             || self.types.iter().any(|t| {
-                t == content_type || t.strip_suffix("/*").is_some_and(|major| content_type.split('/').next() == Some(major)) || gio::content_type_is_a(content_type, t)
+                t == "*"
+                    || t == "*/*"
+                    || t.eq_ignore_ascii_case(content_type)
+                    || t.strip_suffix("/*").is_some_and(|major| content_type.split('/').next().is_some_and(|m| m.eq_ignore_ascii_case(major)))
+                    || (!content_type.is_empty() && gio::content_type_is_a(content_type, t))
             })
     }
 }
 
-/// Shell-style `*` and `?` matching.
+/// Matches a bracket character class `[...]` starting at `p[start] == '['` against `ch`,
+/// returning `(matched, next_pattern_index)` or `None` if unclosed.
+fn match_class(p: &[char], start: usize, ch: char) -> Option<(bool, usize)> {
+    let mut i = start + 1;
+    if i >= p.len() {
+        return None;
+    }
+    let negate = if p[i] == '!' || p[i] == '^' {
+        i += 1;
+        true
+    } else {
+        false
+    };
+    let first = i;
+    let mut hit = false;
+    while i < p.len() {
+        if p[i] == ']' && i > first {
+            return Some((if negate { !hit } else { hit }, i + 1));
+        }
+        let c = if p[i] == '\\' && i + 1 < p.len() {
+            i += 1;
+            p[i]
+        } else {
+            p[i]
+        };
+        i += 1;
+        if i + 1 < p.len() && p[i] == '-' && p[i + 1] != ']' {
+            i += 1;
+            let end = if p[i] == '\\' && i + 1 < p.len() {
+                i += 1;
+                p[i]
+            } else {
+                p[i]
+            };
+            i += 1;
+            let (lo, hi) = if c <= end { (c, end) } else { (end, c) };
+            if ch >= lo && ch <= hi {
+                hit = true;
+            }
+        } else if ch == c {
+            hit = true;
+        }
+    }
+    None
+}
+
+/// Shell-style `*`, `?`, `[...]` and `\` matching (POSIX fnmatch rules, as desktop portals
+/// emit for case-insensitive extensions like `*.[mM][kK][vV]`).
 fn glob(pattern: &str, name: &str) -> bool {
     let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
     let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
     while ni < n.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
-            pi += 1;
-            ni += 1;
-        } else if pi < p.len() && p[pi] == '*' {
+        if pi < p.len() && p[pi] == '*' {
             star = Some(pi);
             mark = ni;
             pi += 1;
+        } else if pi < p.len() && p[pi] == '?' {
+            pi += 1;
+            ni += 1;
+        } else if pi < p.len() && p[pi] == '[' {
+            if let Some((matched, next)) = match_class(&p, pi, n[ni]) {
+                if matched {
+                    pi = next;
+                    ni += 1;
+                } else if let Some(s) = star {
+                    pi = s + 1;
+                    mark += 1;
+                    ni = mark;
+                } else {
+                    return false;
+                }
+            } else if n[ni] == '[' {
+                pi += 1;
+                ni += 1;
+            } else if let Some(s) = star {
+                pi = s + 1;
+                mark += 1;
+                ni = mark;
+            } else {
+                return false;
+            }
+        } else if pi < p.len() && p[pi] == '\\' && pi + 1 < p.len() {
+            if p[pi + 1] == n[ni] {
+                pi += 2;
+                ni += 1;
+            } else if let Some(s) = star {
+                pi = s + 1;
+                mark += 1;
+                ni = mark;
+            } else {
+                return false;
+            }
+        } else if pi < p.len() && p[pi] == n[ni] {
+            pi += 1;
+            ni += 1;
         } else if let Some(s) = star {
             pi = s + 1;
             mark += 1;
@@ -96,7 +228,7 @@ fn filter_of(v: &glib::Variant) -> Option<Filter> {
         let (kind, pattern): (u32, String) = (e.child_value(0).get()?, e.child_value(1).get()?);
         if kind == 0 { globs.push(pattern) } else { types.push(pattern) }
     }
-    Some(Filter { name, globs, types })
+    Some(Filter { name, globs, types, folders_only: false })
 }
 
 /// The filter as the portal writes it: `(sa(us))`.
@@ -185,7 +317,7 @@ mod tests {
         let r = parse("OpenFile", "Folder", &opts("{'directory': <true>}"));
         assert_eq!(r.mode, Mode::Open { multiple: false, directory: true });
         assert!(r.filters.is_empty() && r.current_filter.is_none());
-        let images = Filter { name: "Images".into(), globs: vec![], types: vec!["image/*".into()] };
+        let images = Filter { name: "Images".into(), globs: vec![], types: vec!["image/*".into()], folders_only: false };
         assert!(images.matches("x.webp", "image/webp") && !images.matches("x.txt", "text/plain"));
     }
 
@@ -204,7 +336,10 @@ mod tests {
         let r = parse("SaveFiles", "Save all", &opts("{'files': <[b'a.png', b'b.png']>}"));
         assert_eq!(r.mode, Mode::SaveFiles { names: vec!["a.png".into(), "b.png".into()] });
 
-        let answer = reply(Some((&[PathBuf::from("/tmp/a b.txt")], Some(&r.filters.first().cloned().unwrap_or(Filter { name: "Text".into(), globs: vec!["*.txt".into()], types: vec![] })))));
+        let answer = reply(Some((
+            &[PathBuf::from("/tmp/a b.txt")],
+            Some(&r.filters.first().cloned().unwrap_or(Filter { name: "Text".into(), globs: vec!["*.txt".into()], types: vec![], folders_only: false })),
+        )));
         assert_eq!(answer.type_().as_str(), "(ua{sv})");
         assert_eq!(answer.child_value(0).get::<u32>(), Some(0));
         let dict = glib::VariantDict::new(Some(&answer.child_value(1)));
@@ -212,5 +347,50 @@ mod tests {
         assert!(dict.lookup_value("current_filter", None).is_some());
         assert_eq!(reply(None).child_value(0).get::<u32>(), Some(1));
         assert!(glob("*.tar.gz", "x.tar.gz") && glob("img_??.jpg", "img_01.jpg") && !glob("*.png", "a.jpg"));
+    }
+
+    #[test]
+    fn custom_extension_globs_and_filter_edge_cases() {
+        // Qt, Chromium/Electron, Firefox and GTK 4 send case-insensitive extensions as
+        // bracketed character classes like `*.[sS][fF][cC]`.
+        let o = opts("{'filters': <[('SNES ROMs', [(uint32 0, '*.[sS][fF][cC]'), (uint32 0, '*.[sS][mM][cC]')])] >}");
+        let r = parse("OpenFile", "Load ROM", &o);
+        let roms = &r.filters[0];
+        assert!(roms.matches("chronotrigger.sfc", "application/octet-stream"));
+        assert!(roms.matches("Super.Metroid.SFC", "application/octet-stream"));
+        assert!(roms.matches("backup.old.Smc", "application/octet-stream"));
+        assert!(!roms.matches("readme.txt", "text/plain"));
+        assert!(!roms.matches("almost.sf", "application/octet-stream"));
+        assert!(!roms.matches_all());
+
+        // Character ranges, negation, leading literal ']', trailing '-', escapes, unclosed '['.
+        assert!(glob("track_[0-9][0-9].flac", "track_04.flac"));
+        assert!(!glob("track_[0-9][0-9].flac", "track_ab.flac"));
+        assert!(glob("*.[!~]", "notes.a") && !glob("*.[!~]", "notes.~"));
+        assert!(glob("*.[^0-9]", "notes.x") && !glob("*.[^0-9]", "notes.7"));
+        assert!(glob("a[]b].txt", "a].txt") && glob("a[]b].txt", "ab.txt"));
+        assert!(glob("a[x-].txt", "a-.txt") && glob("a[x-].txt", "ax.txt"));
+        assert!(glob("a\\[1\\].txt", "a[1].txt") && !glob("a\\[1\\].txt", "a1.txt"));
+        assert!(glob("a[unclosed.txt", "a[unclosed.txt"));
+
+        // An empty application-supplied filter (e.g. gtk_file_filter_add_custom) lets files
+        // through, whereas Filter::folders_only() hides every regular file.
+        let custom = Filter { name: "Custom".into(), globs: vec![], types: vec![], folders_only: false };
+        assert!(custom.matches("anything.xyz", "application/octet-stream"));
+        assert!(custom.matches_all());
+        let dirs = Filter::folders_only();
+        assert!(!dirs.matches("anything.xyz", "application/octet-stream"));
+        assert!(!dirs.matches_all());
+
+        // Unnamed filters get a readable fallback label in the dropdown.
+        let unnamed = Filter { name: "".into(), globs: vec!["*.nfo".into(), "*.xml".into()], types: vec![], folders_only: false };
+        assert_eq!(unnamed.display_name(), "*.nfo, *.xml");
+        let empty_unnamed = Filter { name: "  ".into(), globs: vec![], types: vec![], folders_only: false };
+        assert_eq!(empty_unnamed.display_name(), "All files");
+
+        // Wildcard MIME types and case-insensitive MIME matching.
+        let all_mime = Filter { name: "Any".into(), globs: vec![], types: vec!["*/*".into()], folders_only: false };
+        assert!(all_mime.matches("foo.custom", ""));
+        assert!(all_mime.matches_all());
     }
 }

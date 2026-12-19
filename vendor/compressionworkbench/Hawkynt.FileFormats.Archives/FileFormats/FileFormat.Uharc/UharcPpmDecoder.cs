@@ -2,7 +2,39 @@ namespace FileFormat.Uharc;
 
 /// <summary>
 /// UHARC 0.6 PPM decoder (stream methods 24..39, the <c>-mx</c> mode), implemented from
-/// docs/UHARC-ON-DISK.md section "PPM".
+/// docs/UHARC-ON-DISK.md section "PPM". The model is <see cref="UharcPpmModel{TCoder}"/>, shared
+/// with <see cref="UharcPpmEncoder"/>.
+/// </summary>
+internal static class UharcPpmDecoder {
+
+  /// <summary>Decodes <paramref name="unpackedSize"/> bytes of a PPM stream.</summary>
+  /// <param name="packed">Buffer holding the packed stream.</param>
+  /// <param name="offset">Start of the packed stream.</param>
+  /// <param name="length">Length of the packed stream.</param>
+  /// <param name="method">Stream method byte, 24..39.</param>
+  /// <param name="unpackedSize">Number of bytes to produce.</param>
+  /// <param name="fileEnds">Cumulative end offsets of the archived files.</param>
+  /// <param name="recordModel">The header's record-file flag (filters bit 6).</param>
+  public static byte[] Decode(byte[] packed, int offset, int length, int method, int unpackedSize, IReadOnlyList<long> fileEnds, bool recordModel = false) {
+    if (method is < UharcMethods.PpmFirst or > UharcMethods.PpmLast)
+      throw new ArgumentOutOfRangeException(nameof(method));
+
+    var output = new byte[unpackedSize];
+    if (unpackedSize == 0)
+      return output;
+
+    var model = new UharcPpmModel<UharcDecoding>(new(new UharcRangeDecoder(packed, offset, length)), method);
+    if (recordModel)
+      model.UseRecordModel(fileEnds);
+    model.Run(output, fileEnds);
+    return output;
+  }
+}
+
+/// <summary>
+/// The UHARC 0.6 PPM model (docs/UHARC-ON-DISK.md, "PPM"), written once for both directions
+/// (<see cref="IUharcCoder"/>): the decoding instantiation reads the stream, the encoding one is
+/// driven by <see cref="UharcPpmEncoder"/>, which names each step's outcome beforehand.
 /// </summary>
 /// <remarks>
 /// Every step first tries an LZP-style copy predicted from hashed contexts; if none is taken,
@@ -10,7 +42,7 @@ namespace FileFormat.Uharc;
 /// binary-data ring predictor, and finally frequency contexts with SSE. The stream is one of
 /// two kinds: text (with a byte-to-word transform at the output) or binary.
 /// </remarks>
-internal sealed partial class UharcPpmDecoder {
+internal sealed partial class UharcPpmModel<TCoder> where TCoder : struct, IUharcCoder {
 
   private const uint NoPosition = uint.MaxValue;
   private const int HashSize = 0x40000;
@@ -20,7 +52,7 @@ internal sealed partial class UharcPpmDecoder {
   private const int Order2Stride = 20;
   private const int MaxExcluded = 23;
 
-  private readonly UharcRangeDecoder _coder;
+  private TCoder _coder;
   private readonly byte[] _window;
   private readonly uint _mask;
   private readonly uint _windowSize;
@@ -32,6 +64,17 @@ internal sealed partial class UharcPpmDecoder {
 
   /// <summary>Output position up to which the word transform applies (fixed by the stream header).</summary>
   private long _transformEnd;
+
+  /// <summary>
+  /// Start of the record file (the first file of exactly <see cref="RecordFileSize"/> bytes) when
+  /// the header asks for its model; from there on 0xFE escapes the record prefix in the output.
+  /// </summary>
+  private long _recordStart = long.MaxValue;
+
+  /// <summary>The stride at which the ring predictor reads record fields instead of a phase; 0 for none.</summary>
+  private uint _recordStride;
+
+  private const int RecordFileSize = 0xFB670;
 
   // Hashed copy prediction.
   private readonly uint[] _hashPosition = new uint[HashSize];
@@ -65,11 +108,34 @@ internal sealed partial class UharcPpmDecoder {
   private readonly UharcAlzSideModel _side = new();
   private int _selector;
 
-  private UharcPpmDecoder(byte[] packed, int offset, int length, int method) {
+  // Encoding only: the input, the symbols coding it and the next one's index, the step's output
+  // position, the model symbol of the literal being coded (and its form in the row being coded),
+  // and the copy decision.
+  private byte[] _source = [];
+  private UharcPpmSymbols _plan = UharcPpmSymbols.Binary([]);
+  private int _next;
+  private int _written;
+  private long _copyLimit;
+  private int _target;
+  private int _rowTarget;
+  private int _copyClassWanted;
+  private int _copyLengthWanted;
+
+  /// <summary>The input the encoding instantiation codes (its multimedia classes are read from it).</summary>
+  public byte[] Source {
+    set => this._source = value;
+  }
+
+  /// <summary>The model symbols the encoding instantiation codes; the model chooses copies from them.</summary>
+  public UharcPpmSymbols Plan {
+    set => this._plan = value;
+  }
+
+  public UharcPpmModel(TCoder coder, int method) {
     this._windowSize = (uint)UharcMethods.DictionarySize(method);
     this._window = new byte[this._windowSize + 0x100];
     this._mask = this._windowSize - 1;
-    this._coder = new UharcRangeDecoder(packed, offset, length);
+    this._coder = coder;
 
     Array.Fill(this._hashPosition, NoPosition);
     Array.Fill(this._hashContext, NoPosition);
@@ -78,26 +144,32 @@ internal sealed partial class UharcPpmDecoder {
 
     this.InitializeContexts();
     this.InitializeRanks();
+    // The context slots are keyed on the empty history before the first byte, not after it.
+    this.ComputeRecentSlots();
   }
 
-  /// <summary>Decodes <paramref name="unpackedSize"/> bytes of a PPM stream.</summary>
-  public static byte[] Decode(byte[] packed, int offset, int length, int method, int unpackedSize, IReadOnlyList<long> fileEnds) {
-    if (method is < UharcMethods.PpmFirst or > UharcMethods.PpmLast)
-      throw new ArgumentOutOfRangeException(nameof(method));
+  /// <summary>Applies the record-file model (filters bit 6) to the first file of the record size.</summary>
+  public void UseRecordModel(IReadOnlyList<long> fileEnds) {
+    if (fileEnds.Count == 0)
+      return;
 
-    var output = new byte[unpackedSize];
-    if (unpackedSize == 0)
-      return output;
+    // The record file starts where the file before the first one of the record size ends.
+    long previous = 0;
+    foreach (var end in fileEnds) {
+      if (end - previous == RecordFileSize)
+        break;
+      previous = end;
+    }
 
-    var decoder = new UharcPpmDecoder(packed, offset, length, method);
-    decoder.Run(output, fileEnds);
-    return output;
+    this._recordStart = previous;
+    this._recordStride = previous == 0 ? 10u : 0u;
   }
 
   // ── Stream header and reset points ─────────────────────────────────────
 
   private void ReadStreamKind() {
-    this._kind = (int)this._coder.DecodeUniform(2);
+    var textLength = TCoder.Encoding ? this._plan.TextLength : 0;
+    this._kind = (int)this._coder.Uniform(2, textLength > 0 ? 0u : 1u);
     if (this._kind != 0)
       return;
 
@@ -105,19 +177,19 @@ internal sealed partial class UharcPpmDecoder {
     long total = 0;
     var shift = 0;
     do {
-      total += (long)this._coder.DecodeUniform(0x800) << shift;
+      total += (long)this._coder.Uniform(0x800, (uint)(textLength >> shift) & 0x7FF) << shift;
       shift += 11;
-    } while (this._coder.DecodeUniform(2) != 0 && shift < 64);
+    } while (this._coder.Uniform(2, textLength >> shift != 0 ? 1u : 0u) != 0 && shift < 64);
 
     this._textEnd = total & 0xFFFFFFFF;
     this._transformEnd = this._textEnd;
   }
 
-  private void Run(byte[] output, IReadOnlyList<long> fileEnds) {
+  public void Run(byte[] output, IReadOnlyList<long> fileEnds) {
     this.ReadStreamKind();
     var reset = new ResetPoints(fileEnds, output.Length);
     reset.Advance(this);
-    this.ResetBlock();
+    this.ResetBlock(reset, 0);
     if (this._kind != 0)
       this.ResetRing(full: true);
 
@@ -131,33 +203,83 @@ internal sealed partial class UharcPpmDecoder {
 
       if (written >= reset.Next) {
         reset.Advance(this);
-        this.ResetBlock();
+        this.ResetBlock(reset, written);
         if (this._kind != 0)
           this.ResetRing(full: false);
       }
 
+      this._copyLimit = Math.Min(reset.Next, output.Length);
       written = this.Step(output, written);
     }
   }
 
-  /// <summary>Model resets: like LZP's, with a span of 256 KiB (text) or 64 KiB (binary).</summary>
+  /// <summary>
+  /// Model resets: from the last reset point the coder looks 256 KiB (text) or 64 KiB (binary)
+  /// ahead and resets at the first file end at or beyond that, but stops early at a file end
+  /// that reaches the end of the text or the start of the record file.
+  /// </summary>
   private sealed class ResetPoints(IReadOnlyList<long> ends, long total) {
-    private int _file;
+    public int File { get; private set; }
     public long Next;
 
-    public void Advance(UharcPpmDecoder decoder) {
+    public IReadOnlyList<long> Ends => ends;
+
+    public void Advance(UharcPpmModel<TCoder> decoder) {
       var span = 0x40000L >> (decoder._kind * 2);
       var target = total - this.Next > span ? this.Next + span : total;
-      target = Math.Min(target, decoder._textEnd);
-      while (this._file < ends.Count && ends[this._file] < target)
-        ++this._file;
-      this.Next = this._file < ends.Count ? ends[this._file] : total;
+      while (this.File < ends.Count && ends[this.File] < target) {
+        ++this.File;
+        if (this.File < ends.Count && (ends[this.File] >= decoder._textEnd || ends[this.File] >= decoder._recordStart))
+          break;
+      }
+
+      this.Next = this.File < ends.Count ? ends[this.File] : total;
+    }
+  }
+
+  /// <summary>
+  /// Size-keyed adjustments at a reset point (docs/UHARC-ON-DISK.md, "PPM", File-size rules):
+  /// by the sizes of the file the new block ends with and of the file before it, the order-4
+  /// and order-2 statistics are quartered or partly cleared.
+  /// </summary>
+  private void ApplyFileSizeRules(ResetPoints reset, long written) {
+    var file = reset.File;
+    if (file == 0 || file >= reset.Ends.Count)
+      return;
+
+    var ends = reset.Ends;
+    var before = ends[file - 1];
+    var current = reset.Next - before;
+    var previous = file > 1 ? before - ends[file - 2] : before;
+    switch ((previous, current)) {
+      case (0x8F4D0, 0x2D9A22):
+        this.QuarterOrder4();
+        this.QuarterOrder4();
+        return;
+      case (0x75A45, 0x68302):
+        this.QuarterOrder4();
+        return;
+      case (0x17E5F8, 0x2CC640) or (0x2CC640, 0x6AF80):
+        this.QuarterOrder4();
+        this.QuarterOrder2();
+        return;
+    }
+
+    var recordFile = previous != RecordFileSize && current == RecordFileSize && written >= this._recordStart;
+    if ((previous, current) is (0x388DC2, 0x16DD2E) or (0x7D4C0, 0x3C41E) || recordFile) {
+      Array.Clear(this._o4, 0, 0x8000 * Order4Stride);
+      Array.Clear(this._o2, 0, 0x10000 * Order2Stride);
+      if (written >= this._recordStart)
+        this._recordStride = 10;
     }
   }
 
   // ── One step: a predicted copy, or a literal ───────────────────────────
 
   private int Step(byte[] output, int written) {
+    this._written = written;
+    if (TCoder.Encoding && this._plan.StartOf(this._next) != written)
+      throw new InvalidOperationException("UHARC: PPM encoder lost track of its symbols.");
     var length = this.TryCopy(out var copyContext, out var copyClass);
     if (copyContext >= 0) {
       this.CountCopyClass(copyContext, copyClass);
@@ -264,12 +386,15 @@ internal sealed partial class UharcPpmDecoder {
       return 0;
     }
 
+    var floor = this.CopyFloor(hash, repeated, out var set);
+    if (TCoder.Encoding)
+      this.ChooseCopy(candidate & this._mask, floor);
     decodedClass = this.DecodeCopyClass(kind);
     classContext = kind;
     if (decodedClass != 1)
       return 0;
 
-    var length = this.DecodeCopyLength(hash, repeated);
+    var length = this.DecodeCopyLength(floor, set);
     var distance = (position - (candidate & this._mask)) & this._mask;
     if (distance == this._lastDistance)
       this._distanceStreak >>= 1;
@@ -314,7 +439,7 @@ internal sealed partial class UharcPpmDecoder {
   private int DecodeCopyClass(int context) {
     while (true) {
       var total = (uint)this._copyClass[context, 3];
-      var count = this._coder.GetCount(total);
+      var count = this._coder.Count(total, TCoder.Encoding ? this._copyClass[context, this._copyClassWanted] : 0u);
       var symbol = 2;
       while (symbol > 0 && count < this._copyClass[context, symbol])
         --symbol;
@@ -322,7 +447,7 @@ internal sealed partial class UharcPpmDecoder {
       if (symbol != 0)
         return symbol;
 
-      this.SelectClass((int)this._coder.DecodeUniform(10));
+      this.SelectClass((int)this._coder.Uniform(10, 0));
     }
   }
 
@@ -343,8 +468,9 @@ internal sealed partial class UharcPpmDecoder {
     this._copyHistory = UharcPpmTables.LzpHistoryNext[this._copyHistory * 2 + decodedClass];
   }
 
-  private int DecodeCopyLength(int hash, bool repeated) {
-    int floor, set;
+  /// <summary>Copy lengths up to the floor are not coded; <paramref name="set"/> is the probability set.</summary>
+  private int CopyFloor(int hash, bool repeated, out int set) {
+    int floor;
     if (repeated) {
       floor = UharcPpmTables.LengthFloorInRun[(this._statOrder4 << 2) / this._statTotal];
       set = (this._runCount > 0 ? 1 : 0) + 3 + (this._runCount > 2 ? 1 : 0);
@@ -362,15 +488,58 @@ internal sealed partial class UharcPpmDecoder {
       set = (remembered > 0xE ? 1 : 0) + (remembered > 0x3E ? 1 : 0);
     }
 
+    return floor;
+  }
+
+  /// <summary>
+  /// The encoder's copy decision: take the candidate when the symbols it would produce match the
+  /// input's for longer than the floor, and only whole — the full match, or 255 for a run — and
+  /// never past the next reset point or the end of the text; a shortened copy would leave the next
+  /// symbol equal to the one the literal coder then excludes.
+  /// </summary>
+  private void ChooseCopy(uint source, int floor) {
+    var position = this._position;
+    var symbols = this._plan.Symbols;
+    var next = this._next;
+    var available = Math.Min(0xFF, this._plan.CopyEnd(this._copyLimit, this._textEnd) - next);
+    var bytes = this._copyBuffer;
+    var length = 0;
+    for (; length < available; ++length) {
+      var behind = (source - position) & this._mask;
+      var value = behind < (uint)length ? bytes[behind] : this._window[source];
+      if (value != symbols[next + length])
+        break;
+      bytes[length] = value;
+      source = (source + 1) & this._mask;
+    }
+
+    var whole = length == 0xFF || next + length >= symbols.Length;
+    if (!whole && length == available) {
+      // Cut short by the reset point: whole only when the match ends right there.
+      var behind = (source - position) & this._mask;
+      var following = behind < (uint)length ? bytes[behind] : this._window[source];
+      whole = following != symbols[next + length];
+    }
+
+    var hit = whole && length > floor;
+    this._copyClassWanted = hit ? 1 : 2;
+    this._copyLengthWanted = hit ? length : 0;
+  }
+
+  private int DecodeCopyLength(int floor, int set) {
     var node = 0xE;
     int result;
     while (true) {
       result = (node + 1) & 0xFF;
-      if (floor < result && this._coder.DecodeBit(ref this._lengthProbability[set * 0x100 + node], 4) == 0)
+      if (floor < result && this._coder.Bit(ref this._lengthProbability[set * 0x100 + node], 4, TCoder.Encoding && this._copyLengthWanted > node ? 1 : 0) == 0)
         result = node;
       var next = UharcPpmTables.LengthTree[node * 2 + (result > node ? 1 : 0)];
-      if (next == 0)
+      if (next == 0) {
+        if (TCoder.Encoding && result != this._copyLengthWanted)
+          throw new InvalidOperationException("UHARC: PPM copy length cannot be coded.");
         return result;
+      }
+
       node = next;
     }
   }
@@ -393,8 +562,11 @@ internal sealed partial class UharcPpmDecoder {
 
   private void Advance() => this._position = (this._position + 1) & this._mask;
 
-  private int Emit(byte[] output, int written, byte symbol)
-    => this._transform.Emit(symbol, written, this._transformEnd, output);
+  private int Emit(byte[] output, int written, byte symbol) {
+    if (TCoder.Encoding)
+      ++this._next;
+    return this._transform.Emit(symbol, written, this._transformEnd, this._recordStart, output);
+  }
 
   private readonly UharcPpmTextTransform _transform = new();
 

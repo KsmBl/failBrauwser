@@ -5,7 +5,6 @@
 
 use super::clipboard::ClipSource;
 use super::fileops;
-use super::model;
 use super::pane::Pane;
 use super::window::Window;
 use failbrauwser::clipformat::uri_to_path;
@@ -225,14 +224,8 @@ fn drop_target(view: &gtk::Widget, pane: &Pane, x: i32, y: i32) -> (Location, Op
         None
     };
     if let Some(path) = path {
-        if let Some(iter) = pane.store.iter(&path) {
-            let is_dir: bool = pane.store.value(&iter, model::COL_IS_DIR as i32).get().unwrap_or(false);
-            let name: String = pane.store.value(&iter, model::COL_NAME as i32).get().unwrap_or_default();
-            if is_dir {
-                if let Some(loc) = pane.location().child(&name) {
-                    return (loc, Some(path));
-                }
-            }
+        if let Some(loc) = pane.item_at(&path).and_then(|i| i.folder_location(&pane.location())) {
+            return (loc, Some(path));
         }
     }
     (pane.location(), None)

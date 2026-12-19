@@ -33,7 +33,7 @@ internal sealed class ZfsWriter {
   private const int MaxDataBlock = 128 * 1024;
   private const int MicroZapEntry = 64;
   private const int MicroZapNameMax = 49;
-  private const int FatZapBlock = 16 * 1024;
+  internal const int FatZapBlock = 16 * 1024;
   private const int ConfigBlock = 16 * 1024;
   private const long MinimumDevice = 64L * 1024 * 1024;
   private const int MetaslabShift = 24;
@@ -94,7 +94,7 @@ internal sealed class ZfsWriter {
   private bool Features => this._version >= 5000;
 
   /// <summary>The features a version 5000 pool is written with: guid, description, read (vs. write) list, needed to open the MOS.</summary>
-  private static readonly (string Guid, string Description, bool ForRead, bool Mos)[] FeatureTable = [
+  private static readonly (string Guid, string Description, bool ForRead, bool Mos)[] BaseFeatures = [
     ("com.delphix:enabled_txg", "Record txg at which a feature is enabled", false, false),
     ("com.delphix:hole_birth", "Retain hole birth txg for more precise zfs send", true, true),
     ("com.delphix:embedded_data", "Blocks which compress very well use even less space.", true, true),
@@ -104,6 +104,12 @@ internal sealed class ZfsWriter {
     ("com.delphix:extensible_dataset", "Enhanced dataset functionality, used by other features.", true, false),
     ("org.freebsd:zstd_compress", "zstd compression algorithm support.", true, false),
   ];
+
+  /// <summary>dRAID's feature, enabled (and active) only in a dRAID pool.</summary>
+  private static readonly (string Guid, string Description, bool ForRead, bool Mos) DraidFeature =
+    ("org.openzfs:draid", "Support for distributed spare RAID", true, true);
+
+  private (string Guid, string Description, bool ForRead, bool Mos)[] FeatureTable => this._draid == null ? BaseFeatures : [.. BaseFeatures, DraidFeature];
 
   /// <summary>The <c>compression</c> property value: the algorithm id, for zstd with its level in the bits above the 7 id bits.</summary>
   private ulong CompressionProperty =>
@@ -152,6 +158,7 @@ internal sealed class ZfsWriter {
     public int Size;                 // physical = allocated size, a multiple of 512
     public int LogicalSize;          // the size before compression
     public long Allocated;           // the space on the vdev: Size, or Size with RAID-Z parity and padding
+    public int Vdev;                 // the top-level vdev (a striped pool has several)
     public byte Compression = ZfsConstants.CompressOff;
     public bool Embedded;            // data carried in the block pointer itself, nothing allocated
     public byte Type;
@@ -177,7 +184,15 @@ internal sealed class ZfsWriter {
     public long UsedBytes;
   }
 
-  private long _next;
+  private long[] _nexts = [0];
+  private int _rotor;
+  private bool _stripe;
+
+  /// <summary>Several devices as a striped pool: each its own top-level vdev, blocks taking turns between them.</summary>
+  public bool Stripe {
+    get => this._stripe;
+    set => this._stripe = value;
+  }
   private int _devices = 1;
   private int _parity;                                   // 0: one device or a mirror; 1-3: RAID-Z
 
@@ -187,23 +202,57 @@ internal sealed class ZfsWriter {
     set => this._parity = value is >= 0 and <= 3 ? value : throw new ArgumentOutOfRangeException(nameof(value), "ZFS: RAID-Z parity is 1, 2 or 3.");
   }
 
+  private (int Data, int Parity)? _draidLayout;
+  private ZfsDraidVdev? _draid;
+
+  /// <summary>
+  /// Writes a dRAID instead (data and parity columns per redundancy group, every device a child,
+  /// <see cref="DraidSpares"/> distributed spares); needs <see cref="Version"/> 5000.
+  /// </summary>
+  public (int Data, int Parity)? Draid {
+    get => this._draidLayout;
+    set => this._draidLayout = value is null or { Data: >= 1, Parity: >= 1 and <= 3 } ? value
+      : throw new ArgumentOutOfRangeException(nameof(value), "ZFS: dRAID takes 1-3 parity and at least one data column.");
+  }
+
+  private int _draidSpares;
+
+  /// <summary>Distributed spares of a <see cref="Draid"/>: each child keeps that many rows per slice free for them.</summary>
+  public int DraidSpares {
+    get => this._draidSpares;
+    set => this._draidSpares = value is >= 0 and <= 100 ? value
+      : throw new ArgumentOutOfRangeException(nameof(value), "ZFS: a dRAID takes 0-100 distributed spares.");
+  }
+
   private long AllocatedSize(int size) =>
-    this._parity == 0 ? size : ZfsRaidzVdev.AllocatedSize(size, this._devices, this._parity, Ashift);
+    this._draid != null ? this._draid.AllocatedSize(size)
+    : this._parity == 0 ? size : ZfsRaidzVdev.AllocatedSize(size, this._devices, this._parity, Ashift);
+
+  /// <summary>Allocation alignment: a dRAID allocates whole stripes, group-width aligned.</summary>
+  private long Alignment => this._draid != null ? (long)this._draid.GroupWidth << Ashift : Sector;
 
   /// <summary>What a block's allocation is charged to datasets (<c>dsize</c>: RAID-Z charges by its deflate ratio).</summary>
   private ulong Charged(Block b) =>
-    this._parity == 0 ? (ulong)b.Allocated
+    this._draid != null ? (ulong)((b.Allocated >> ZfsConstants.SectorShift) * ((1L << 17) / (this._draid.AllocatedSize(1L << 17) >> ZfsConstants.SectorShift)))
+    : this._parity == 0 ? (ulong)b.Allocated
       : (ulong)((b.Allocated >> ZfsConstants.SectorShift) * ZfsRaidzVdev.DeflateRatio(this._devices, this._parity, Ashift));
   private readonly List<Block> _blocks = [];
+
+  private static long AlignUp(long value, long alignment) => (value + alignment - 1) / alignment * alignment;
 
   private Block Allocate(int size, byte type, int level) {
     size = (size + Sector - 1) & ~(Sector - 1);
     // a block never straddles a metaslab: metaslabs are at least 16 MiB and start on multiples of it
     var allocated = this.AllocatedSize(size);
-    if (this._next >> MetaslabShift != (this._next + allocated - 1) >> MetaslabShift)
-      this._next = (this._next >> MetaslabShift) + 1 << MetaslabShift;
-    var block = new Block { Offset = this._next, Size = size, LogicalSize = size, Allocated = allocated, Type = type, Level = level, Data = new byte[size] };
-    this._next += allocated;
+    // a striped pool's top-level vdevs take turns
+    var vdev = this._rotor;
+    this._rotor = (this._rotor + 1) % this._nexts.Length;
+    ref var next = ref this._nexts[vdev];
+    next = AlignUp(next, this.Alignment);
+    if (next >> MetaslabShift != (next + allocated - 1) >> MetaslabShift)
+      next = AlignUp((next >> MetaslabShift) + 1 << MetaslabShift, this.Alignment);
+    var block = new Block { Offset = next, Vdev = vdev, Size = size, LogicalSize = size, Allocated = allocated, Type = type, Level = level, Data = new byte[size] };
+    next += allocated;
     this._blocks.Add(block);
     return block;
   }
@@ -302,7 +351,7 @@ internal sealed class ZfsWriter {
     }
     var sectors = (ulong)(b.Size / Sector);
     var logical = (ulong)(b.LogicalSize / Sector);
-    BinaryPrimitives.WriteUInt64LittleEndian(dst, (ulong)(b.Allocated / Sector));          // DVA 0: asize, vdev 0
+    BinaryPrimitives.WriteUInt64LittleEndian(dst, (ulong)b.Vdev << 32 | (ulong)(b.Allocated / Sector));   // DVA 0: vdev, asize
     BinaryPrimitives.WriteUInt64LittleEndian(dst[8..], (ulong)b.Offset >> Ashift);          // offset, not ganged
     var prop = (logical - 1)                                                                 // logical size
       | (sectors - 1) << 16                                                                  // physical size
@@ -470,6 +519,57 @@ internal sealed class ZfsWriter {
     }).ToList()));
   }
 
+  /// <summary>
+  /// A ZAP whose entries may hold integer arrays of any width (as read back): a micro ZAP when
+  /// every entry is one 8-byte integer under a short name and <paramref name="fat"/> is not asked
+  /// for, else a fat ZAP.
+  /// </summary>
+  internal static (int BlockSize, List<byte[]?> Blocks) BuildZap(IReadOnlyList<ZfsZapEntry> entries, bool fat, ulong flags = 0) {
+    if ((flags & ZfsZap.FlagUint64Key) != 0)
+      return (FatZapBlock, BuildKeyedZap(entries, flags));
+    var simple = entries.All(e => e.IntegerLength == 8 && e.Values.Length == 1);
+    if (simple && !fat)
+      return BuildZap(entries.Select(e => (e.Name, e.Value)).ToList());
+    return (FatZapBlock, BuildFatZap(entries.Select(e => (e.Name, e.IntegerLength, ValueBytes(e))).ToList()));
+  }
+
+  /// <summary>An entry's integers as a leaf array stores them: each most significant byte first.</summary>
+  private static byte[] ValueBytes(ZfsZapEntry e) {
+    var bytes = new byte[e.Values.Length * e.IntegerLength];
+    for (var v = 0; v < e.Values.Length; ++v)
+      for (var k = 0; k < e.IntegerLength; ++k)
+        bytes[v * e.IntegerLength + k] = (byte)(e.Values[v] >> (8 * (e.IntegerLength - 1 - k)));
+    return bytes;
+  }
+
+  /// <summary>
+  /// A fat ZAP keyed by arrays of 64-bit integers (<see cref="ZfsZapEntry.Key"/>), as the dedup tables
+  /// are: the hash is the first key word when the keys are pre-hashed, else CRC-64 over the key
+  /// words' bytes from the salt; <paramref name="flags"/> go into the header.
+  /// </summary>
+  internal static List<byte[]?> BuildKeyedZap(IReadOnlyList<ZfsZapEntry> entries, ulong flags) {
+    var salt = NewSalt();
+    var bits = (flags & ZfsZap.FlagHash64) != 0 ? 48 : ZapHashBits;
+    var mask = ~((1UL << (64 - bits)) - 1);
+    return BuildFatZap(entries.Select(e => {
+      var key = e.Key ?? throw new InvalidOperationException("ZFS: an integer-keyed ZAP entry without a key.");
+      var name = new byte[key.Length * 8];
+      for (var k = 0; k < key.Length; ++k) BinaryPrimitives.WriteUInt64BigEndian(name.AsSpan(k * 8), key[k]);
+      ulong hash;
+      if ((flags & ZfsZap.FlagPreHashedKey) != 0)
+        hash = key[0];
+      else {
+        hash = salt;
+        foreach (var word in key)
+          for (var b = 0; b < 8; ++b)
+            hash = (hash >> 8) ^ Crc64Table[(hash ^ (word >> (8 * b))) & 0xFF];
+      }
+      return new ZapRecord(name, key.Length, e.IntegerLength, ValueBytes(e), hash & mask);
+    }).ToList(), salt, flags);
+  }
+
+  private readonly record struct ZapRecord(byte[] Name, int NameInts, int IntLength, byte[] Value, ulong Hash);
+
   private static ulong NewSalt() => (BinaryPrimitives.ReadUInt64LittleEndian(RandomNumberGenerator.GetBytes(8)) | 1) & 0x0000_0000_FFFF_FFFFUL;
 
   private static ulong ZapHash(ulong salt, ReadOnlySpan<byte> name) {
@@ -485,19 +585,24 @@ internal sealed class ZfsWriter {
   /// array of integers of <c>IntLength</c> bytes, given (and stored) most significant byte first.
   /// </summary>
   internal static List<byte[]?> BuildFatZap(IReadOnlyList<(string Name, int IntLength, byte[] Value)> entries) {
+    var salt = NewSalt();
+    return BuildFatZap(entries.Select(e => {
+      var name = Encoding.UTF8.GetBytes(e.Name);
+      // the name, NUL included, as 1-byte integers
+      return new ZapRecord([.. name, 0], name.Length + 1, e.IntLength, e.Value, ZapHash(salt, name));
+    }).ToList(), salt, 0);
+  }
+
+  private static List<byte[]?> BuildFatZap(List<ZapRecord> records, ulong salt, ulong flags) {
     const int leafHashShift = 14 - 5;                                // 2^(bs-5) hash buckets
     const int chunkBytes = 24;
     const int leafHeader = 48;
     const int chunkArea = FatZapBlock - leafHeader - (2 << leafHashShift);
     const int chunksPerLeaf = chunkArea / chunkBytes;
     const int tableShift = 10;                                       // (16 KiB / 2) / 8 pointers
-    var salt = NewSalt();
 
-    var hashed = entries.Select(e => {
-      var name = Encoding.UTF8.GetBytes(e.Name);
-      return (Name: name, e.IntLength, e.Value, Hash: ZapHash(salt, name));
-    }).OrderBy(e => e.Hash).ToList();
-    int ChunksFor(byte[] name, byte[] value) => 1 + (name.Length + 1 + 20) / 21 + (value.Length + 20) / 21;
+    var hashed = records.OrderBy(e => e.Hash).ToList();
+    int ChunksFor(byte[] name, byte[] value) => 1 + (name.Length + 20) / 21 + (value.Length + 20) / 21;
 
     // Smallest prefix length whose leaves all fit.
     var prefix = 0;
@@ -521,8 +626,9 @@ internal sealed class ZfsWriter {
     BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(48), 0);
     BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(56), (ulong)(leaves + 1));      // zap_freeblk
     BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(64), (ulong)leaves);            // zap_num_leafs
-    BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(72), (ulong)entries.Count);     // zap_num_entries
+    BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(72), (ulong)hashed.Count);      // zap_num_entries
     BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(80), salt);                     // zap_salt
+    BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(96), flags);                    // zap_flags
     var table = header.AsSpan(FatZapBlock / 2);
     for (var i = 0; i < 1 << tableShift; ++i)
       BinaryPrimitives.WriteUInt64LittleEndian(table[(i * 8)..], (ulong)((i >> (tableShift - prefix)) + 1));
@@ -540,14 +646,11 @@ internal sealed class ZfsWriter {
       var chunks = leaf.AsSpan(leafHeader + (2 << leafHashShift));
       var nextChunk = 0;
       var cdByHash = new Dictionary<ulong, uint>();
-      foreach (var (name, intLength, value, hash) in members) {
+      foreach (var (nameBytes, nameInts, intLength, value, hash) in members) {
         var cd = cdByHash.TryGetValue(hash, out var used) ? used + 1 : 0;
         cdByHash[hash] = cd;
         var entry = nextChunk++;
-        // the name, NUL included, as 1-byte integers in array chunks
         var nameChunk = nextChunk;
-        var nameBytes = new byte[name.Length + 1];
-        name.CopyTo(nameBytes, 0);
         nextChunk = WriteArray(chunks, nextChunk, nameBytes, chunkBytes);
         var valueChunk = nextChunk;
         nextChunk = WriteArray(chunks, nextChunk, value, chunkBytes);
@@ -558,7 +661,7 @@ internal sealed class ZfsWriter {
         BinaryPrimitives.WriteUInt16LittleEndian(e[2..], BinaryPrimitives.ReadUInt16LittleEndian(buckets[(bucket * 2)..]));   // le_next
         BinaryPrimitives.WriteUInt16LittleEndian(buckets[(bucket * 2)..], (ushort)entry);
         BinaryPrimitives.WriteUInt16LittleEndian(e[4..], (ushort)nameChunk);
-        BinaryPrimitives.WriteUInt16LittleEndian(e[6..], (ushort)nameBytes.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(e[6..], (ushort)nameInts);                       // le_name_numints
         BinaryPrimitives.WriteUInt16LittleEndian(e[8..], (ushort)valueChunk);
         BinaryPrimitives.WriteUInt16LittleEndian(e[10..], (ushort)(value.Length / intLength));     // le_value_numints
         BinaryPrimitives.WriteUInt32LittleEndian(e[12..], cd);
@@ -707,13 +810,31 @@ internal sealed class ZfsWriter {
 
     if (this._parity > 0 && outputs.Count < this._parity + 2)
       throw new ArgumentException($"ZFS: RAID-Z{this._parity} needs at least {this._parity + 2} devices.", nameof(outputs));
+    if (this._stripe && this._parity > 0) throw new ArgumentException("ZFS: a pool is written striped or as RAID-Z, not both.");
+    this._draid = null;
+    if (this._draidLayout is { } layout) {
+      if (this._stripe || this._parity > 0) throw new ArgumentException("ZFS: a dRAID is written on its own, not striped or as RAID-Z.");
+      if (!this.Features) throw new ArgumentException("ZFS: a dRAID needs a version 5000 pool.");
+      var width = layout.Data + layout.Parity;
+      var spares = this._draidSpares;
+      if (outputs.Count < width + spares)
+        throw new ArgumentException($"ZFS: dRAID{layout.Parity} with {layout.Data} data columns and {spares} spares needs at least {width + spares} devices.", nameof(outputs));
+      var groups = 1;
+      while (width * groups % (outputs.Count - spares) != 0) ++groups;
+      this._draid = new ZfsDraidVdev([.. outputs.Select(_ => (ZfsVdev)new ZfsMissingVdev("draid child"))], layout.Data, layout.Parity, spares, groups, Ashift);
+    }
     this._devices = outputs.Count;
+    this._nexts = new long[this._stripe ? outputs.Count : 1];
+    this._rotor = 0;
     (this._compression, this._zstdLevel) = ZfsCompression.ParseWithLevel(this._compressionName, this._version);
     var poolGuid = Guid64();
     var leafGuids = outputs.Select(_ => Guid64()).ToArray();
     var raidz = this._parity > 0;
-    var mirror = outputs.Count > 1 && !raidz;
-    var topGuid = mirror || raidz ? Guid64() : leafGuids[0];
+    var draid = this._draid;
+    var stripe = this._stripe && outputs.Count > 1;
+    var mirror = outputs.Count > 1 && !raidz && !stripe && draid == null;
+    var topGuid = mirror || raidz || draid != null ? Guid64() : leafGuids[0];
+    var tops = stripe ? outputs.Count : 1;
     var now = (ulong)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
     // 1. the filesystem's objects and its object set
@@ -775,9 +896,17 @@ internal sealed class ZfsWriter {
 
     // device geometry: data, then MOS, then a margin; at least 64 MiB.
     // RAID-Z spreads the vdev's space over its devices: each holds 1/n of it
-    var estimate = (this._next + 4L * 1024 * 1024 * (this._parity + 1)) / (raidz ? outputs.Count : 1);
+    var estimate = (this._nexts.Max() + 4L * 1024 * 1024 * (this._parity + 1)) / (raidz ? outputs.Count : 1);
     var device = Math.Max(MinimumDevice, (estimate * 5 / 4 + 32L * 1024 * 1024 + 4L * 1024 * 1024 + 512 * 1024 + 0x3FFFF) & ~0x3FFFFL);
     var asize = (device - 4L * 1024 * 1024 - 512 * 1024) * (raidz ? outputs.Count : 1);
+    if (draid != null) {
+      // each child: whole 16 MiB rows after its labels and a 32 MiB reserve; the vdev: whole groups
+      var rows = (this._nexts.Max() * 5 / 4 + 8L * 1024 * 1024) * draid.GroupWidth / draid.Data / draid.Disks / ZfsDraidVdev.RowHeight + 2;
+      var child = rows * ZfsDraidVdev.RowHeight;
+      device = Math.Max(MinimumDevice, child + 32L * 1024 * 1024 + 4L * 1024 * 1024 + 512 * 1024);
+      child = (device - 4L * 1024 * 1024 - 512 * 1024 - 32L * 1024 * 1024) / ZfsDraidVdev.RowHeight * ZfsDraidVdev.RowHeight;
+      asize = child * draid.Disks / draid.GroupSize * draid.GroupSize;
+    }
     var metaslabShift = MetaslabShift;
     while ((asize >> metaslabShift) > 200)
       ++metaslabShift;
@@ -785,16 +914,21 @@ internal sealed class ZfsWriter {
     var metaslabSize = 1L << metaslabShift;
 
     // config and metaslab array objects: sizes fixed now, contents filled once numbers are known.
-    var metaslabArray = Add(this.NewObject(OtObjectArray, 0, [], (metaslabCount * 8 + Sector - 1) & ~(Sector - 1), [new byte[metaslabCount * 8]]));
-    // the top-level vdev: the device itself, or a mirror of the devices; it carries the metaslabs
-    NvList TopVdev(ulong arrayObject) {
+    var metaslabArrays = Enumerable.Range(0, tops)
+      .Select(_ => Add(this.NewObject(OtObjectArray, 0, [], (metaslabCount * 8 + Sector - 1) & ~(Sector - 1), [new byte[metaslabCount * 8]]))).ToArray();
+    // a top-level vdev: a device, or a mirror or RAID-Z of the devices; each carries its metaslabs
+    NvList TopVdev(int id) {
+      var arrayObject = metaslabArrays[id];
       var top = new NvList();
       if (mirror) top.Add("type", "mirror").Add("id", 0UL).Add("guid", topGuid);
       else if (raidz) top.Add("type", "raidz").Add("id", 0UL).Add("guid", topGuid).Add("nparity", (ulong)this._parity);
+      else if (draid != null) top.Add("type", "draid").Add("id", 0UL).Add("guid", topGuid).Add("nparity", (ulong)draid.Parity)
+        .Add("draid_ndata", (ulong)draid.Data).Add("draid_nspares", (ulong)draid.Spares).Add("draid_ngroups", (ulong)draid.Groups);
+      else if (stripe) top.Add("type", "file").Add("id", (ulong)id).Add("guid", leafGuids[id]).Add("path", $"/dev/{poolName}-{id}");
       else top.Add("type", "file").Add("id", 0UL).Add("guid", topGuid).Add("path", $"/dev/{poolName}");
       top.Add("metaslab_array", arrayObject).Add("metaslab_shift", (ulong)metaslabShift).Add("ashift", (ulong)Ashift)
         .Add("asize", (ulong)asize).Add("is_log", 0UL).Add("create_txg", Txg);
-      if (mirror || raidz)
+      if (mirror || raidz || draid != null)
         top.Add("children", leafGuids.Select((g, i) => new NvList().Add("type", "file").Add("id", (ulong)i).Add("guid", g)
           .Add("path", $"/dev/{poolName}-{i}").Add("create_txg", Txg)).ToArray());
       return top;
@@ -803,10 +937,11 @@ internal sealed class ZfsWriter {
       var l = new NvList().Add("version", this._version).Add("name", poolName).Add("state", 1UL).Add("txg", Txg)
         .Add("pool_guid", poolGuid).Add("errata", 0UL).Add("hostname", "cwb");
       if (device is { } d)
-        l.Add("top_guid", topGuid).Add("guid", leafGuids[d]).Add("vdev_children", 1UL).Add("vdev_tree", TopVdev(metaslabArray));
+        l.Add("top_guid", stripe ? leafGuids[d] : topGuid).Add("guid", leafGuids[d]).Add("vdev_children", (ulong)tops)
+          .Add("vdev_tree", TopVdev(stripe ? d : 0));
       else
-        l.Add("vdev_children", 1UL).Add("vdev_tree", new NvList().Add("type", "root").Add("id", 0UL).Add("guid", poolGuid)
-          .Add("create_txg", Txg).Add("children", new[] { TopVdev(metaslabArray) }));
+        l.Add("vdev_children", (ulong)tops).Add("vdev_tree", new NvList().Add("type", "root").Add("id", 0UL).Add("guid", poolGuid)
+          .Add("create_txg", Txg).Add("children", Enumerable.Range(0, tops).Select(TopVdev).ToArray()));
       // the active features needed to read the MOS (hole_birth, embedded_data), as booleans
       var forRead = new NvList();
       if (this.Features)
@@ -822,6 +957,19 @@ internal sealed class ZfsWriter {
     var configBlocks = configBytes.Chunk(ConfigBlock).Select(c => (byte[]?)c).ToList();
     var configObj = Add(this.NewObject(OtPackedNvList, OtPackedNvListSize, configBonus, ConfigBlock, configBlocks));
 
+    // a dRAID's distributed spares: the pool's spare list, a packed nvlist like the config
+    var spareEntries = new List<(string Name, ulong Value)>();
+    if (draid is { Spares: > 0 }) {
+      var list = new NvList().Add("spares", Enumerable.Range(0, draid.Spares).Select(i => new NvList()
+        .Add("type", "dspare").Add("guid", Guid64()).Add("path", $"draid{draid.Parity}-0-{i}").Add("top_guid", topGuid)
+        .Add("spareid", (ulong)i).Add("whole_disk", 1UL).Add("is_spare", 1UL).Add("ashift", (ulong)Ashift)).ToArray());
+      var sparesBytes = XdrNvListWriter.Pack(list);
+      var sparesBonus = new byte[8];
+      BinaryPrimitives.WriteUInt64LittleEndian(sparesBonus, (ulong)sparesBytes.Length);
+      spareEntries.Add(("spares", Add(this.NewObject(OtPackedNvList, OtPackedNvListSize, sparesBonus, ConfigBlock,
+        sparesBytes.Chunk(ConfigBlock).Select(c => (byte[]?)c).ToList()))));
+    }
+
     // feature flags: which are enabled (read / write lists, with their reference counts), their
     // descriptions and the txg each was enabled in. spacemap_histogram counts the space maps; its
     // count is filled in once they are known (it is the first entry of the write list).
@@ -830,7 +978,7 @@ internal sealed class ZfsWriter {
     if (this.Features) {
       ulong Refcount(string guid) => guid switch {
         "com.delphix:enabled_txg" => (ulong)FeatureTable.Length,
-        "com.delphix:hole_birth" or "com.delphix:embedded_data" or "org.illumos:lz4_compress" => 1,
+        "com.delphix:hole_birth" or "com.delphix:embedded_data" or "org.illumos:lz4_compress" or "org.openzfs:draid" => 1,
         // zstd blocks activate zstd_compress on their dataset, whose object becomes a ZAP (extensible)
         "com.delphix:extensible_dataset" or "org.freebsd:zstd_compress" => this._zstdUsed ? 1UL : 0,
         _ => 0,
@@ -850,45 +998,52 @@ internal sealed class ZfsWriter {
       ("root_dataset", rootDir), ("config", configObj), ("sync_bplist", syncBplist), ("free_bpobj", freeBpobj),
       ("deflate", 1), ("creation_version", this._version),
       .. featureEntries,
+      .. spareEntries,
     ]);
 
     // space maps: one per metaslab the pool's blocks reach, sized for a debug word and runs.
     // Everything still to come (space map blocks, MOS dnode blocks, MOS objset) is bounded.
-    var reserve = (metaslabCount * (long)Sector + ((long)mosNext + 64 + metaslabCount) * DnodeSize + 4L * IndirectSize + 4096) * (this._parity + 1)
-      + (long)metaslabCount * MaxDataBlock * (this._parity + 1);    // a skip to the next metaslab per boundary
-    var reach = this._next + reserve;
+    // what a sector of payload may take: RAID-Z adds parity, a dRAID a whole stripe per small block
+    var spread = draid != null ? draid.GroupWidth : this._parity + 1;
+    var reserve = (metaslabCount * (long)Sector + ((long)mosNext + 64 + metaslabCount) * DnodeSize + 4L * IndirectSize + 4096) * spread
+      + (long)metaslabCount * MaxDataBlock * spread;                // a skip to the next metaslab per boundary
+    var reach = this._nexts.Max() + reserve;
     var mapsNeeded = (int)Math.Min(metaslabCount, (reach + metaslabSize - 1) / metaslabSize);
     if (reach > (long)metaslabCount * metaslabSize)
       throw new InvalidOperationException("ZFS: device geometry too small for the content.");
-    var spaceMaps = new ulong[mapsNeeded];
-    for (var m = 0; m < mapsNeeded; ++m)
-    {
-      // version 28: three block pointers leave a 64-byte bonus, a header without histogram;
-      // spacemap_histogram: one block pointer and the whole 320-byte space_map_phys_t
-      var map = this.NewObject(OtSpaceMap, OtSpaceMapHeader, new byte[this.Features ? 320 : 24], Sector, [new byte[Sector]]);
-      map.BlockPointers = this.Features ? 1 : 3;
-      spaceMaps[m] = Add(map);
+    var spaceMaps = new ulong[tops][];
+    for (var v = 0; v < tops; ++v) {
+      spaceMaps[v] = new ulong[mapsNeeded];
+      for (var m = 0; m < mapsNeeded; ++m) {
+        // version 28: three block pointers leave a 64-byte bonus, a header without histogram;
+        // spacemap_histogram: one block pointer and the whole 320-byte space_map_phys_t
+        var map = this.NewObject(OtSpaceMap, OtSpaceMapHeader, new byte[this.Features ? 320 : 24], Sector, [new byte[Sector]]);
+        map.BlockPointers = this.Features ? 1 : 3;
+        spaceMaps[v][m] = Add(map);
+      }
     }
     if (featuresForWrite != null)
-      BinaryPrimitives.WriteUInt64LittleEndian(featuresForWrite.Level0[0]!.Data.AsSpan(64), (ulong)mapsNeeded);
+      BinaryPrimitives.WriteUInt64LittleEndian(featuresForWrite.Level0[0]!.Data.AsSpan(64), (ulong)(mapsNeeded * tops));
 
     this.AllocateObjectSet(mos, mosNext - 1);
-    if (this._next > reach)
+    if (this._nexts.Max() > reach)
       throw new InvalidOperationException("ZFS: allocation outgrew its reserve.");
 
     // 3. contents that depend on numbers and sizes
     // space maps: allocated space per metaslab (front to back, so one run per 32768 sectors)
     // the allocated ranges: blocks are contiguous except where one skipped to the next metaslab
+    for (var v = 0; v < tops; ++v) {
     var ranges = new List<(long Start, long End)>();
-    foreach (var b in this._blocks.OrderBy(b => b.Offset))
+    foreach (var b in this._blocks.Where(b => b.Vdev == v).OrderBy(b => b.Offset))
       if (ranges.Count > 0 && ranges[^1].End == b.Offset)
         ranges[^1] = (ranges[^1].Start, b.Offset + b.Allocated);
       else
         ranges.Add((b.Offset, b.Offset + b.Allocated));
     var metaslabArrayData = new byte[metaslabCount * 8];
     for (var m = 0; m < mapsNeeded; ++m) {
-      var start = m * metaslabSize;
-      var limit = start + metaslabSize;
+      // a dRAID metaslab starts at the next stripe boundary and keeps whole stripes
+      var start = AlignUp(m * metaslabSize, this.Alignment);
+      var limit = start + (metaslabSize - (start - m * metaslabSize)) / this.Alignment * this.Alignment;
       var words = new List<ulong> { 2UL << 62 | 1UL << 50 | Txg };     // debug entry: ALLOC, sync pass 1, txg
       long allocatedHere = 0;
       var here = new List<(long, long)>();
@@ -906,18 +1061,19 @@ internal sealed class ZfsWriter {
       if (words.Count * 8 > Sector)
         throw new InvalidOperationException("ZFS: a space map outgrew its block.");
       var end = start + allocatedHere;
-      var map = mos.Objects[spaceMaps[m]];
+      var map = mos.Objects[spaceMaps[v][m]];
       var data = map.Level0[0]!.Data;
       for (var i = 0; i < words.Count; ++i)
         BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(i * 8), words[i]);
-      BinaryPrimitives.WriteUInt64LittleEndian(map.Bonus, spaceMaps[m]);                       // smp_object
+      BinaryPrimitives.WriteUInt64LittleEndian(map.Bonus, spaceMaps[v][m]);                    // smp_object
       BinaryPrimitives.WriteUInt64LittleEndian(map.Bonus.AsSpan(8), (ulong)(words.Count * 8)); // smp_length
       BinaryPrimitives.WriteInt64LittleEndian(map.Bonus.AsSpan(16), end - start);             // smp_alloc
       if (this.Features)
         SpaceMapHistogram(map.Bonus.AsSpan(64), start, limit, here, Ashift);
-      BinaryPrimitives.WriteUInt64LittleEndian(metaslabArrayData.AsSpan(m * 8), spaceMaps[m]);
+      BinaryPrimitives.WriteUInt64LittleEndian(metaslabArrayData.AsSpan(m * 8), spaceMaps[v][m]);
     }
-    metaslabArrayData.CopyTo(mos.Objects[metaslabArray].Level0[0]!.Data, 0);
+    metaslabArrayData.CopyTo(mos.Objects[metaslabArrays[v]].Level0[0]!.Data, 0);
+    }
 
     // seal the filesystem first: the head dataset points at its objset block.
     SealObjectSet(fs);
@@ -983,13 +1139,34 @@ internal sealed class ZfsWriter {
     SealObjectSet(mos);
 
     // every vdev of the tree counts towards the uberblock's guid sum: root (the pool), top, leaves
-    var guidSum = unchecked(poolGuid + topGuid);
-    if (mirror || raidz)
+    var guidSum = stripe ? poolGuid : unchecked(poolGuid + topGuid);
+    if (mirror || raidz || stripe || draid != null)
       foreach (var g in leafGuids) guidSum = unchecked(guidSum + g);
     // RAID-Z: each block's columns (data and parity), by device
     var pieces = new List<(long At, byte[] Data)>[outputs.Count];
     for (var d = 0; d < outputs.Count; ++d) pieces[d] = [];
     foreach (var b in this._blocks) {
+      if (stripe) {
+        pieces[b.Vdev].Add((b.Offset, b.Data));
+        continue;
+      }
+      if (draid != null) {
+        // every column of every row, written to the parity column's length (zero-padded)
+        var at = 0;
+        foreach (var row in draid.Map(b.Offset, b.Size)) {
+          var rowColumns = row.Select(c => new ZfsRaidzVdev.Column(c.Child, c.Offset, c.Size, c.IsData)).ToArray();
+          var rowData = rowColumns.Where(c => c.IsData).Sum(c => c.Size);
+          var slice = b.Data.AsSpan(at, Math.Min(rowData, b.Data.Length - at)).ToArray();
+          at += rowData;
+          var rowEncoded = ZfsRaidzVdev.Encode(slice, rowColumns, draid.Parity);
+          for (var c = 0; c < rowColumns.Length; ++c) {
+            var padded = new byte[rowColumns[0].Size];
+            rowEncoded[c].CopyTo(padded, 0);
+            pieces[rowColumns[c].Child].Add((rowColumns[c].Offset, padded));
+          }
+        }
+        continue;
+      }
       if (!raidz) {
         foreach (var list in pieces) list.Add((b.Offset, b.Data));
         continue;

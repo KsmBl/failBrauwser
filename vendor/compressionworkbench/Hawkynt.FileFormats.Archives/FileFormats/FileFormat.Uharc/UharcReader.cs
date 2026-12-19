@@ -4,14 +4,14 @@ using Compression.Core.Checksums;
 namespace FileFormat.Uharc;
 
 /// <summary>
-/// Reads UHARC 0.6 archives (magic <c>UHA\x06</c>) as written by UHARC 0.6/0.6a/0.6b, UHARC 0.4
-/// archives (<c>UHA\x04</c>) and UHARC 0.2 archives (<c>UHA\x02</c>). Layout and codecs are
+/// Reads UHARC 0.6 archives (magic <c>UHA\x06</c>) as written by UHARC 0.6/0.6a/0.6b, UHARC 0.4 and
+/// 0.3 archives (<c>UHA\x04</c>, <c>UHA\x03</c>) and UHARC 0.2 archives (<c>UHA\x02</c>). Layout and codecs are
 /// described in docs/UHARC-ON-DISK.md.
 /// </summary>
 /// <remarks>
 /// The directory is always readable; file data decodes for every 0.6 method (store, RLE, LZ78,
-/// LZP, PPM and ALZ), every 0.4 mode but PPM and every 0.2 mode, and every extracted file is checked
-/// against its stored CRC-32.
+/// LZP, PPM and ALZ) and every 0.4, 0.3 and 0.2 mode,
+/// and every extracted file is checked against its stored CRC-32.
 /// </remarks>
 public sealed class UharcReader {
 
@@ -34,6 +34,9 @@ public sealed class UharcReader {
     return e;
   }
 
+  /// <summary>Where the archive starts: the length of a self-extractor stub in front of it, else 0.</summary>
+  internal int ArchiveStart => this._base;
+
   /// <summary>Gets the entries of the archive in stored order.</summary>
   public IReadOnlyList<UharcEntry> Entries => this._entries;
 
@@ -45,11 +48,13 @@ public sealed class UharcReader {
 
   /// <summary>Gets the name of the compression mode, as <c>uharc l</c> prints it (0.2: the mode switch).</summary>
   public string MethodName => this._legacy != null ? Uharc02Header.MethodName(this._legacy.Method)
+    : this._v04 is { Version: 3 } ? UharcMethods.Name03(this.Method)
     : this._v04 != null && this.Method is >= UharcMethods.Lz78First and <= UharcMethods.Lz78Last ? "LZW"
     : UharcMethods.Name(this.Method);
 
   /// <summary>Gets the dictionary size in bytes (0.2 and 0.4 LZW: codes), 0 for the store method.</summary>
   public int DictionarySize => this._legacy != null ? Uharc02Header.DictionarySize(this._legacy.Method)
+    : this._v04 is { Version: 3 } ? UharcMethods.DictionarySize03(this.Method)
     : this._v04 != null && this.Method is >= UharcMethods.Lz78First and <= UharcMethods.Lz78Last ? Uharc02Header.DictionarySize(this.Method)
     : UharcMethods.DictionarySize(this.Method);
 
@@ -63,10 +68,12 @@ public sealed class UharcReader {
 
   /// <summary>Gets whether the stream's method can be decoded by this reader.</summary>
   public bool CanDecodeMethod => this._legacy != null
-    ? this._legacy.Method is 0 or >= 2 and <= 43
+    ? this._legacy.Method is >= 0 and <= 43
+    : this._v04 is { Version: 3 }
+    ? this._v04.Method is UharcMethods.Store or UharcMethods.Store03Alias or UharcMethods.Rle
+      or >= UharcMethods.Lz78First and <= UharcMethods.Alz03Last
     : this._v04 != null
-    ? this._v04.Method is UharcMethods.Store or UharcMethods.Rle or >= UharcMethods.Lz78First and <= UharcMethods.LzpLast
-      or >= UharcMethods.AlzFirst and <= UharcMethods.AlzLast
+    ? this._v04.Method is UharcMethods.Store or UharcMethods.Rle or >= UharcMethods.Lz78First and <= UharcMethods.AlzLast
     : this._header.Method is UharcMethods.Store or UharcMethods.Rle
     or >= UharcMethods.Lz78First and <= UharcMethods.Lz78Last
     or >= UharcMethods.LzpFirst and <= UharcMethods.LzpLast
@@ -95,9 +102,6 @@ public sealed class UharcReader {
 
     this._password = string.IsNullOrEmpty(password) ? null : Encoding.Latin1.GetBytes(password);
     if (Uharc04Header.HasMagic(this._archive.AsSpan(this._base))) {
-      if (this._archive[this._base + 3] != 4)
-        throw new InvalidDataException($"UHARC: archive version {this._archive[this._base + 3]} is not supported.");
-
       this._v04 = Uharc04Header.Parse(this._archive.AsSpan(this._base));
       if ((this._v04.Flags & Uharc04Header.UsesPassword) != 0 && this._password == null)
         throw new InvalidOperationException("UHARC: the archive is password protected; a password is required.");
@@ -121,21 +125,7 @@ public sealed class UharcReader {
     if (UharcHeader.HasMagic(data) || data.Length < 0x40 || data[0] != 'M' || data[1] != 'Z')
       return 0;
 
-    var pe = BitConverter.ToInt32(data, 0x3C);
-    if (pe <= 0 || pe > data.Length - 24 || data[pe] != 'P' || data[pe + 1] != 'E')
-      return 0;
-
-    var sections = BitConverter.ToUInt16(data, pe + 6);
-    var optional = BitConverter.ToUInt16(data, pe + 20);
-    var table = pe + 24 + optional;
-    var end = 0L;
-    for (var i = 0; i < sections; ++i) {
-      var entry = table + i * 40;
-      if (entry + 40 > data.Length)
-        return 0;
-      end = Math.Max(end, (long)BitConverter.ToUInt32(data, entry + 20) + BitConverter.ToUInt32(data, entry + 16));
-    }
-
+    var end = UharcHeader.PeImageEnd(data);
     return end > 0 && end < data.Length && UharcHeader.HasMagic(data.AsSpan((int)end)) ? (int)end : 0;
   }
 
@@ -257,24 +247,33 @@ public sealed class UharcReader {
     if (this._legacy != null) {
       if (this._legacy.Method != 0)
         UharcExecutableFilter.RestoreLegacy(data);
-    } else if (this._v04 != null) {
-      if (this._v04.Method != UharcMethods.Store) {
-        if ((this._v04.Filters & UharcHeader.ExecutableFilter) != 0)
-          UharcExecutableFilter.Restore(data);
-        if ((this._v04.Filters & UharcHeader.MultimediaFilter) != 0)
-          UharcMultimediaFilter.Restore(data);
-      }
-    } else if (this._header.Method != UharcMethods.Store) {
-      if ((this._header.Filters & UharcHeader.ExecutableFilter) != 0)
-        UharcExecutableFilter.Restore(data, swapOperandBytes: this._header.Method is >= UharcMethods.PpmFirst and <= UharcMethods.PpmLast);
-      if ((this._header.Filters & UharcHeader.MultimediaFilter) != 0)
-        UharcMultimediaFilter.Restore(data);
-    }
+    } else if (this._v04 != null)
+      RestoreFilters(data, this._v04.Filters, this._v04.Method, swapOperandBytes: false);
+    else
+      RestoreFilters(data, this._header.Filters, this._header.Method, swapOperandBytes: this._header.Method is >= UharcMethods.PpmFirst and <= UharcMethods.PpmLast);
 
     if (Crc32.Compute(data) != entry.Crc32)
       throw new InvalidDataException($"UHARC: CRC mismatch in '{entry.FileName}'.");
 
     return data;
+  }
+
+  /// <summary>
+  /// Undoes the 0.4/0.6 preprocessing of one file: a fax page alone (stored archives too), else,
+  /// for compressed streams, executable then multimedia.
+  /// </summary>
+  private static void RestoreFilters(Span<byte> data, byte filters, int method, bool swapOperandBytes) {
+    if ((filters & UharcHeader.FaxFilter) != 0 && data.Length == UharcFaxFilter.PageSize) {
+      UharcFaxFilter.Restore(data);
+      return;
+    }
+
+    if (method == UharcMethods.Store)
+      return;
+    if ((filters & UharcHeader.ExecutableFilter) != 0)
+      UharcExecutableFilter.Restore(data, swapOperandBytes);
+    if ((filters & UharcHeader.MultimediaFilter) != 0)
+      UharcMultimediaFilter.Restore(data);
   }
 
   private byte[] DecodeStream() {
@@ -311,7 +310,8 @@ public sealed class UharcReader {
         UharcMethods.Rle => UharcRleDecoder.Decode(packed, offset, length, size),
         >= UharcMethods.Lz78First and <= UharcMethods.Lz78Last => UharcLz78Decoder.Decode(packed, offset, length, h.Method, size),
         >= UharcMethods.LzpFirst and <= UharcMethods.LzpLast => UharcLzpDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds),
-        >= UharcMethods.PpmFirst and <= UharcMethods.PpmLast => UharcPpmDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds),
+        >= UharcMethods.PpmFirst and <= UharcMethods.PpmLast => UharcPpmDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds,
+          recordModel: (h.Filters & UharcHeader.RecordFileModel) != 0),
         _ => UharcAlzDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds),
       };
     } catch (Exception e) when (e is IndexOutOfRangeException or ArgumentOutOfRangeException) {
@@ -411,6 +411,7 @@ public sealed class UharcReader {
       return h.Method switch {
         0 when length == size => this._archive.AsSpan(offset, size).ToArray(),
         0 => throw new InvalidDataException("UHARC: stored stream size does not match."),
+        1 => UharcRleDecoder.Decode(this._archive, offset, length, size, byteFirst: true),
         <= 7 => Uharc02LzwDecoder.Decode(this._archive, offset, length, h.Method, size),
         _ => Uharc02Decoder.Decode(this._archive, offset, length, h.Method, size),
       };
@@ -439,6 +440,7 @@ public sealed class UharcReader {
     UharcCipher.Apply(table, this.Password04);
     var plain = method switch {
       UharcMethods.Store => table,
+      UharcMethods.Table when this._v04!.Version == 3 => Uharc03LzpDecoder.Decode(table, 0, table.Length, method, unpackedSize, []),
       UharcMethods.Table => Uharc04LzpDecoder.Decode(table, 0, table.Length, method, unpackedSize, []),
       _ => Uharc02LzwDecoder.Decode(table, 0, table.Length, method, unpackedSize),
     };
@@ -517,7 +519,7 @@ public sealed class UharcReader {
   private byte[] DecodeStream04() {
     var h = this._v04!;
     if (!this.CanDecodeMethod)
-      throw new NotSupportedException($"UHARC: 0.{h.Version} {UharcMethods.Name(h.Method)} streams (method {h.Method}) are not supported.");
+      throw new NotSupportedException($"UHARC: 0.{h.Version} {this.MethodName} streams (method {h.Method}) are not supported.");
     if (h.UnpackedSize > Array.MaxLength)
       throw new NotSupportedException("UHARC: archive is too large to unpack in memory.");
 
@@ -533,11 +535,17 @@ public sealed class UharcReader {
     var size = (int)h.UnpackedSize;
     try {
       return h.Method switch {
-        UharcMethods.Store when length == size => packed.AsSpan(offset, size).ToArray(),
-        UharcMethods.Store => throw new InvalidDataException("UHARC: stored stream size does not match."),
+        UharcMethods.Store or UharcMethods.Store03Alias when length == size => packed.AsSpan(offset, size).ToArray(),
+        UharcMethods.Store or UharcMethods.Store03Alias => throw new InvalidDataException("UHARC: stored stream size does not match."),
         UharcMethods.Rle => UharcRleDecoder.Decode(packed, offset, length, size),
         <= UharcMethods.Lz78Last => Uharc02LzwDecoder.Decode(packed, offset, length, h.Method, size),
+        < UharcMethods.Ppm03First when h.Version == 3 => Uharc03LzpDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds),
+        < UharcMethods.Alz03First when h.Version == 3 => Uharc03PpmDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds,
+          recordModel: (h.Filters & UharcHeader.RecordFileModel) != 0),
+        >= UharcMethods.Alz03First when h.Version == 3 => Uharc03AlzDecoder.Decode(packed, offset, length, h.Method, size),
         <= UharcMethods.LzpLast => Uharc04LzpDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds),
+        <= UharcMethods.PpmLast => Uharc04PpmDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds,
+          recordModel: (h.Filters & UharcHeader.RecordFileModel) != 0),
         _ => Uharc04AlzDecoder.Decode(packed, offset, length, h.Method, size, this._fileEnds),
       };
     } catch (Exception e) when (e is IndexOutOfRangeException or ArgumentOutOfRangeException) {
